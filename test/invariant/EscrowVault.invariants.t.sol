@@ -10,6 +10,7 @@ import {EscrowVaultHarness} from "../mocks/EscrowVaultHarness.sol";
 ///   I2 fee/amount conservation
 ///   I3 no release while disputed
 ///   I5 optimistic-lock version bump
+///   I6 dispute resolution single winner
 ///   I7 replay idempotency
 contract EscrowVaultInvariants is Test {
     EscrowVaultHarness internal escrow;
@@ -25,7 +26,7 @@ contract EscrowVaultInvariants is Test {
 
     function _createAndFund(uint256 amount, uint256 fee) internal returns (bytes32 id) {
         id = escrow.createAgreement(BUYER, SELLER, amount, fee);
-        escrow.fund{value: amount}(id);
+        escrow.credit(id);
     }
 
     /// I1 — a second release reverts (BuyChat `count===0` abort).
@@ -89,13 +90,38 @@ contract EscrowVaultInvariants is Test {
         assertEq(escrow.held(), amount); // frozen, not moved
     }
 
-    /// I7 — replaying fund on a funded agreement reverts (no double fund).
-    function test_noDoubleFund(uint256 amount, uint256 fee) public {
+    /// I6 — dispute resolves once (single winner); second resolution reverts.
+    function test_disputeSingleResolution(uint256 amount, uint256 fee) public {
         amount = bound(amount, 1, MAX_AMOUNT);
         fee = bound(fee, 0, amount - 1);
         bytes32 id = _createAndFund(amount, fee);
-        vm.expectRevert("fund: not none");
-        escrow.fund{value: amount}(id);
+        escrow.raiseDispute(id);
+        escrow.resolveDispute(id, true); // buyer wins
+        assertTrue(escrow.conserved());
+        assertEq(escrow.totalRefunded(), amount);
+        vm.expectRevert("resolve: not disputed");
+        escrow.resolveDispute(id, false); // second resolution reverts
+    }
+
+    /// I6 — seller wins: fee carve-out + conservation hold.
+    function test_disputeSellerWins(uint256 amount, uint256 fee) public {
+        amount = bound(amount, 1, MAX_AMOUNT);
+        fee = bound(fee, 0, amount - 1);
+        bytes32 id = _createAndFund(amount, fee);
+        escrow.raiseDispute(id);
+        escrow.resolveDispute(id, false); // seller wins
+        assertTrue(escrow.conserved());
+        assertEq(escrow.totalSellerPaid(), amount - fee);
+        assertEq(escrow.totalFee(), fee);
+    }
+
+    /// I7 — replaying credit on a funded agreement reverts (no double fund).
+    function test_noDoubleCredit(uint256 amount, uint256 fee) public {
+        amount = bound(amount, 1, MAX_AMOUNT);
+        fee = bound(fee, 0, amount - 1);
+        bytes32 id = _createAndFund(amount, fee);
+        vm.expectRevert("credit: not none");
+        escrow.credit(id);
     }
 
     /// I1 + I7 — a deterministic post-fund mutation never breaks conservation.
@@ -108,13 +134,16 @@ contract EscrowVaultInvariants is Test {
         fee = bound(fee, 0, amount - 1);
         bytes32 id = _createAndFund(amount, fee);
 
-        uint256 action = actionSeed % 3; // 0=release, 1=dispute, 2=refund
+        uint256 action = actionSeed % 4; // 0=release, 1=dispute, 2=refund, 3=dispute+resolve
         if (action == 0) {
             escrow.release(id);
         } else if (action == 1) {
             escrow.raiseDispute(id);
-        } else {
+        } else if (action == 2) {
             escrow.refund(id);
+        } else {
+            escrow.raiseDispute(id);
+            escrow.resolveDispute(id, actionSeed % 2 == 0);
         }
 
         assertTrue(escrow.conserved(), "conservation broken");

@@ -14,15 +14,19 @@ Pin exact versions/addresses for every L0/L1 dependency. **Evidence rule:** an a
 | UMA registry | Finder | Base mainnet | `0x7E6d9618Ba8a87421609352d6e711958A97e2512` | same |
 | Dispute / oracle (test) | UMA OptimisticOracleV3 | Base Sepolia (84532) | `0x0F7fC5E6482f096380db6158f978167b57388deE` | UMA `packages/core/networks/84532.json` |
 
-## To pin (procedure)
+## To pin (procedure — candidates below are NOT verified until bytecode-checked)
 
 | Need | Candidate | Action |
 |---|---|---|
-| Smart accounts | eth-infinitism EntryPoint **v0.8** | pin release commit + address; verify bytecode on Base |
-| Attestations | EAS on Base (`0x4200…0021` EAS / `0x4200…0020` SchemaRegistry — standard OP-stack addresses) | confirm via `cast code`; pin package version |
-| Bases | OpenZeppelin (AccessControl, ReentrancyGuard, SafeERC20, TimelockController, ERC-721/1155, UUPS) | pin exact release in `foundry.toml` remappings; inherit |
+| Smart accounts | eth-infinitism EntryPoint **v0.8.0** — candidate `0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108` | pin exact release commit + address; `cast code <addr> --rpc-url base` must match the published v0.8 artifact |
+| Attestations | EAS on Base — `0x4200000000000000000000000000000000000021` (EAS), `0x4200000000000000000000000000000000000020` (SchemaRegistry) — standard OP-stack CREATE2 addresses | confirm via `cast code`; pin the EAS package version |
+| Bases | OpenZeppelin (AccessControl, ReentrancyGuard, SafeERC20, TimelockController, ERC-721/1155, UUPS) | pin exact release tag in `foundry.toml` remappings (inherit, never copy) |
 | Passkey / recovery | audited ERC-4337 passkey + social-recovery module (Safe or vetted) | select one; record audit link |
 | Splits | Seaport `consideration` / OZ PaymentSplitter | no new code |
+
+**Verification command (owner runs once an RPC is configured):**
+`cast code <address> --rpc-url base` → non-empty bytecode matching the published artifact;
+record the block number here.
 
 ## Deferred (re-pin at their phase — NOT Phase 0)
 
