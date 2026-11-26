@@ -20,6 +20,7 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 | `Resolver` | `@handle` ERC-721 registry |
 | `PolicyAdapter` | agent session-key gate (caps, expiry, kill switch) |
 | `ProtocolConfig` | timelocked parameters |
+| `FoodBarnVault` | L3 custody for food layaway — 90/10 split, food-only, pause-not-credit |
 
 `web/` is a Next.js + viem + Tailwind client for the v1 Shop surface (connect, create
 deal, deal room, approve/dispute).

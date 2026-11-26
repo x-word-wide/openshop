@@ -8,6 +8,7 @@ import {Resolver} from "../src/Resolver.sol";
 import {ProtocolConfig} from "../src/ProtocolConfig.sol";
 import {ReceiptMirrorAdapter} from "../src/ReceiptMirrorAdapter.sol";
 import {PolicyAdapter} from "../src/PolicyAdapter.sol";
+import {FoodBarnVault} from "../src/FoodBarnVault.sol";
 
 /// @notice Deploys the full v1 Shop on-chain core and wires the roles.
 /// Run: `PRIVATE_KEY=0x... forge script script/Deploy.s.sol:Deploy --rpc-url base --broadcast`
@@ -23,6 +24,7 @@ contract Deploy is Script {
         address resolver = address(new Resolver());
         address cfg = address(new ProtocolConfig(deployer));
         address policy = address(new PolicyAdapter(deployer));
+        address foodbarn = address(new FoodBarnVault(deployer));
 
         // v1 attestors: Anchor + OpenShop oracle (2-of-3 structure, 2 required).
         // Replace att[1] with the real oracle signer at deploy time.
@@ -46,5 +48,6 @@ contract Deploy is Script {
         console.log("ProtocolConfig:", cfg);
         console.log("PolicyAdapter:", policy);
         console.log("ReceiptMirrorAdapter:", mirror);
+        console.log("FoodBarnVault:", foodbarn);
     }
 }
