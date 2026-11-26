@@ -26,22 +26,24 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
     uint256 public constant MAX_MILESTONES = 10;
 
     bytes32 public constant RECEIPT_MIRROR_ROLE = keccak256("RECEIPT_MIRROR_ROLE");
-    bytes32 public constant UMA_ROLE = keccak256("UMA_ROLE");
 
     mapping(bytes32 => Agreement) private _agreements;
     mapping(bytes32 => bool) public consumedReceipts;
 
     address public policyAdapter; // set by admin; agent session-key gate (§4.9)
     address public kycRegistry; // set by admin; verified-identity gate (§4.3)
+    address public umaOracle; // the UMA OOv3 — sole dispute resolver (no admin discretion)
 
     uint256 private _nonce;
 
     constructor(address admin) {
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
-        // Roles are re-scoped at deployment: RECEIPT_MIRROR_ROLE -> ReceiptMirrorAdapter,
-        // UMA_ROLE -> the UMA OOv3 contract. The admin holds them only for the reference.
+        // RECEIPT_MIRROR_ROLE is re-scoped at deployment to the ReceiptMirrorAdapter;
+        // the admin holds it only for the reference.
         _grantRole(RECEIPT_MIRROR_ROLE, admin);
-        _grantRole(UMA_ROLE, admin);
+        // Dispute resolution is gated to the UMA OOv3. Until setUmaOracle points at the
+        // live OOv3, the admin is the temporary resolver (reference only).
+        umaOracle = admin;
     }
 
     /// @notice wire the agent policy gate (onlyRole admin).
@@ -52,6 +54,12 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
     /// @notice wire the KYC registry that gates deal creation (onlyRole admin).
     function setKycRegistry(address kycRegistry_) external onlyRole(DEFAULT_ADMIN_ROLE) {
         kycRegistry = kycRegistry_;
+    }
+
+    /// @notice point dispute resolution at the UMA OOv3 (onlyRole admin).
+    function setUmaOracle(address umaOracle_) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        require(umaOracle_ != address(0), "zero oracle");
+        umaOracle = umaOracle_;
     }
 
     // ---------------------------------------------------------------- create
@@ -183,9 +191,12 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
         emit Disputed(agreementId, assertionId);
     }
 
+    /// @dev sole dispute resolver is the UMA OOv3 (umaOracle) — no admin discretion.
+    /// In production this is called via the OOv3 `assertionResolvedCallback`; the reference
+    /// keeps a direct `resolveDispute` entry gated to the oracle address.
     function resolveDispute(bytes32 agreementId, bool buyerWins) external nonReentrant {
         Agreement storage a = _agreements[agreementId];
-        require(hasRole(UMA_ROLE, msg.sender), "not uma");
+        require(msg.sender == umaOracle, "not oracle");
         require(a.status == Status.DISPUTED, "not disputed");
         a.status = buyerWins ? Status.REFUNDED : Status.SETTLED;
         a.version += 1;

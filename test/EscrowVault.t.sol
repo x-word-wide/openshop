@@ -195,4 +195,14 @@ contract EscrowVaultTest is Test {
         vm.expectRevert("not funded");
         vault.approveMilestone(id, 0, "");
     }
+
+    function test_onlyOracleCanResolve() public {
+        bytes32 id = _createSingle(9900, 100, 7 days);
+        vault.credit(id, RECEIPT);
+        vm.prank(BUYER);
+        vault.raiseDispute(id);
+        vm.prank(address(0xDEAD));
+        vm.expectRevert("not oracle");
+        vault.resolveDispute(id, true); // no admin discretion — only the oracle resolves
+    }
 }
