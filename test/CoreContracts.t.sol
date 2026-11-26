@@ -42,6 +42,34 @@ contract CoreContractsTest is Test {
         kyc.setKyc(NULLIFIER, 2, bytes2("NG"));
     }
 
+    function test_linkAccountAndVerifiedAccount() public {
+        kyc.setKyc(NULLIFIER, 2, bytes2("NG"));
+        assertFalse(kyc.isVerifiedAccount(BUYER));
+        kyc.linkAccount(BUYER, NULLIFIER);
+        assertTrue(kyc.isVerifiedAccount(BUYER));
+    }
+
+    function test_kycGate() public {
+        vault.setKycRegistry(address(kyc));
+        kyc.setKyc(NULLIFIER, 2, bytes2("NG"));
+        kyc.linkAccount(BUYER, NULLIFIER);
+
+        IEscrowVault.Milestone[] memory ms = new IEscrowVault.Milestone[](1);
+        ms[0] = IEscrowVault.Milestone({amount: 9900, dueDateHash: bytes32(0), proofHash: bytes32(0), released: false});
+
+        // seller not verified -> deal cannot be created
+        vm.prank(BUYER);
+        vm.expectRevert("seller not KYC");
+        vault.createAgreement(BUYER, SELLER, ms, 100, 7 days, bytes32(0));
+
+        // link seller -> deal creates
+        bytes32 sellerNull = keccak256("seller-nullifier");
+        kyc.setKyc(sellerNull, 2, bytes2("NG"));
+        kyc.linkAccount(SELLER, sellerNull);
+        vm.prank(BUYER);
+        vault.createAgreement(BUYER, SELLER, ms, 100, 7 days, bytes32(0));
+    }
+
     // ---------------------------------------------------------------- Resolver
 
     function test_handleMintAndResolve() public {

@@ -5,6 +5,7 @@ import {AccessControl} from "openzeppelin-contracts/contracts/access/AccessContr
 import {ReentrancyGuard} from "openzeppelin-contracts/contracts/utils/ReentrancyGuard.sol";
 import {IEscrowVault} from "./interfaces/IEscrowVault.sol";
 import {IPolicyAdapter} from "./interfaces/IPolicyAdapter.sol";
+import {IKYCRegistry} from "./interfaces/IKYCRegistry.sol";
 
 /// @notice OpenShop EscrowVault — L3 custody, the money core of SHOP.
 /// @dev Reference implementation against the v1 build spec (§4.32) and IEscrowVault.
@@ -31,6 +32,7 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
     mapping(bytes32 => bool) public consumedReceipts;
 
     address public policyAdapter; // set by admin; agent session-key gate (§4.9)
+    address public kycRegistry; // set by admin; verified-identity gate (§4.3)
 
     uint256 private _nonce;
 
@@ -45,6 +47,11 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
     /// @notice wire the agent policy gate (onlyRole admin).
     function setPolicyAdapter(address policyAdapter_) external onlyRole(DEFAULT_ADMIN_ROLE) {
         policyAdapter = policyAdapter_;
+    }
+
+    /// @notice wire the KYC registry that gates deal creation (onlyRole admin).
+    function setKycRegistry(address kycRegistry_) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        kycRegistry = kycRegistry_;
     }
 
     // ---------------------------------------------------------------- create
@@ -63,8 +70,13 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
         require(milestones.length > 0 && milestones.length <= MAX_MILESTONES, "milestone count");
         require(feeBps < BPS, "feeBps >= BPS");
         require(disputeWindowSeconds > 0, "zero window");
-        // NOTE (deferred): KYC tier + @handle checks for both parties (Resolver + KYCRegistry)
-        // and agent session-key delegation via PolicyAdapter are added here when wired.
+        // Verified-identity gate: both parties must be KYC-verified (when wired).
+        if (kycRegistry != address(0)) {
+            require(IKYCRegistry(kycRegistry).isVerifiedAccount(buyer), "buyer not KYC");
+            require(IKYCRegistry(kycRegistry).isVerifiedAccount(seller), "seller not KYC");
+        }
+        // NOTE (deferred): @handle check via Resolver, and agent session-key delegation
+        // via PolicyAdapter for createAgreement, are added when those flows are wired.
 
         uint256 totalMilestone;
         for (uint256 i; i < milestones.length; i++) {

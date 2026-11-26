@@ -35,6 +35,7 @@ contract Deploy is Script {
         EscrowVault(vault).grantRole(EscrowVault(vault).RECEIPT_MIRROR_ROLE(), mirror);
         EscrowVault(vault).revokeRole(EscrowVault(vault).RECEIPT_MIRROR_ROLE(), deployer);
         EscrowVault(vault).setPolicyAdapter(policy);
+        EscrowVault(vault).setKycRegistry(kyc);
 
         vm.stopBroadcast();
 

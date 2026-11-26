@@ -447,6 +447,19 @@
   },
   {
     "type": "function",
+    "name": "kycRegistry",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "policyAdapter",
     "inputs": [],
     "outputs": [
@@ -543,6 +556,19 @@
       },
       {
         "name": "account",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "setKycRegistry",
+    "inputs": [
+      {
+        "name": "kycRegistry_",
         "type": "address",
         "internalType": "address"
       }
