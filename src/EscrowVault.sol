@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {AccessControl} from "openzeppelin-contracts/contracts/access/AccessControl.sol";
 import {ReentrancyGuard} from "openzeppelin-contracts/contracts/utils/ReentrancyGuard.sol";
 import {IEscrowVault} from "./interfaces/IEscrowVault.sol";
+import {IPolicyAdapter} from "./interfaces/IPolicyAdapter.sol";
 
 /// @notice OpenShop EscrowVault — L3 custody, the money core of SHOP.
 /// @dev Reference implementation against the v1 build spec (§4.32) and IEscrowVault.
@@ -29,6 +30,8 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
     mapping(bytes32 => Agreement) private _agreements;
     mapping(bytes32 => bool) public consumedReceipts;
 
+    address public policyAdapter; // set by admin; agent session-key gate (§4.9)
+
     uint256 private _nonce;
 
     constructor(address admin) {
@@ -37,6 +40,11 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
         // UMA_ROLE -> the UMA OOv3 contract. The admin holds them only for the reference.
         _grantRole(RECEIPT_MIRROR_ROLE, admin);
         _grantRole(UMA_ROLE, admin);
+    }
+
+    /// @notice wire the agent policy gate (onlyRole admin).
+    function setPolicyAdapter(address policyAdapter_) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        policyAdapter = policyAdapter_;
     }
 
     // ---------------------------------------------------------------- create
@@ -105,13 +113,27 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
         nonReentrant
     {
         Agreement storage a = _agreements[agreementId];
-        require(msg.sender == a.buyer, "not buyer"); // TODO: agent via PolicyAdapter session key
         require(a.status == Status.FUNDED, "not funded");
         require(seq < a.milestones.length, "seq oob");
+        uint256 amount = a.milestones[seq].amount;
+        _checkBuyerOrAgent(a, amount);
         if (a.milestones[seq].proofHash != bytes32(0)) {
             require(keccak256(proof) == a.milestones[seq].proofHash, "proof mismatch");
         }
+        if (msg.sender != a.buyer) {
+            // Agent acted within policy — record the spend against its daily cap.
+            IPolicyAdapter(policyAdapter).recordSpend(msg.sender, amount);
+        }
         _releaseMilestone(a, agreementId, seq);
+    }
+
+    /// @dev allows the buyer, or a session key bound to the buyer that passes policy.
+    function _checkBuyerOrAgent(Agreement storage a, uint256 amount) internal view {
+        if (msg.sender == a.buyer) return;
+        require(policyAdapter != address(0), "not buyer");
+        IPolicyAdapter pa = IPolicyAdapter(policyAdapter);
+        require(pa.principalOf(msg.sender) == a.buyer, "not buyer");
+        require(pa.assertAllowed(msg.sender, address(this), amount), "policy denied");
     }
 
     function autoReleaseAfterWindow(bytes32 agreementId, uint256 seq) external nonReentrant {
