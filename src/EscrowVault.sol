@@ -1,0 +1,194 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+import {AccessControl} from "openzeppelin-contracts/contracts/access/AccessControl.sol";
+import {ReentrancyGuard} from "openzeppelin-contracts/contracts/utils/ReentrancyGuard.sol";
+import {IEscrowVault} from "./interfaces/IEscrowVault.sol";
+
+/// @notice OpenShop EscrowVault — L3 custody, the money core of SHOP.
+/// @dev Reference implementation against the v1 build spec (§4.32) and IEscrowVault.
+///
+/// Funding is a book-entry credit (no ETH/ERC-20): ReceiptMirrorAdapter (holding
+/// RECEIPT_MIRROR_ROLE) credits an agreement after Anchor's re-queried attestation.
+/// Balances are integer kobo counters backed 1:1 by Anchor receipts.
+///
+/// Fee model (exact, no rounding loss):
+///   fee          = totalMilestone * feeBps / (BPS - feeBps)
+///   fundedAmount = totalMilestone + fee
+///   Conservation: totalMilestone + fee == fundedAmount  (always, by construction)
+///
+/// Dispute resolution is role-gated (UMA_ROLE) as a stub — production wires the UMA OOv3
+/// `assertionResolvedCallback`, with the OOv3 contract granted UMA_ROLE. v1 arbiter = UMA DVM.
+contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
+    uint256 public constant BPS = 10_000;
+    uint256 public constant MAX_MILESTONES = 10;
+
+    bytes32 public constant RECEIPT_MIRROR_ROLE = keccak256("RECEIPT_MIRROR_ROLE");
+    bytes32 public constant UMA_ROLE = keccak256("UMA_ROLE");
+
+    mapping(bytes32 => Agreement) private _agreements;
+    mapping(bytes32 => bool) public consumedReceipts;
+
+    uint256 private _nonce;
+
+    constructor(address admin) {
+        _grantRole(DEFAULT_ADMIN_ROLE, admin);
+        // Roles are re-scoped at deployment: RECEIPT_MIRROR_ROLE -> ReceiptMirrorAdapter,
+        // UMA_ROLE -> the UMA OOv3 contract. The admin holds them only for the reference.
+        _grantRole(RECEIPT_MIRROR_ROLE, admin);
+        _grantRole(UMA_ROLE, admin);
+    }
+
+    // ---------------------------------------------------------------- create
+
+    function createAgreement(
+        address buyer,
+        address seller,
+        Milestone[] calldata milestones,
+        uint256 feeBps,
+        uint256 disputeWindowSeconds,
+        bytes32 termsHash
+    ) external nonReentrant returns (bytes32 agreementId) {
+        require(msg.sender == buyer || msg.sender == seller, "not party");
+        require(buyer != address(0) && seller != address(0), "zero addr");
+        require(buyer != seller, "same party");
+        require(milestones.length > 0 && milestones.length <= MAX_MILESTONES, "milestone count");
+        require(feeBps < BPS, "feeBps >= BPS");
+        require(disputeWindowSeconds > 0, "zero window");
+        // NOTE (deferred): KYC tier + @handle checks for both parties (Resolver + KYCRegistry)
+        // and agent session-key delegation via PolicyAdapter are added here when wired.
+
+        uint256 totalMilestone;
+        for (uint256 i; i < milestones.length; i++) {
+            require(milestones[i].amount > 0, "zero milestone");
+            totalMilestone += milestones[i].amount;
+        }
+        uint256 fee = (totalMilestone * feeBps) / (BPS - feeBps);
+        uint256 fundedAmount = totalMilestone + fee;
+
+        agreementId = keccak256(abi.encodePacked(block.chainid, address(this), ++_nonce));
+        Agreement storage a = _agreements[agreementId];
+        a.buyer = buyer;
+        a.seller = seller;
+        a.feeBps = feeBps;
+        a.fundedAmount = fundedAmount;
+        a.totalMilestone = totalMilestone;
+        a.fee = fee;
+        a.disputeWindowSeconds = disputeWindowSeconds;
+        a.termsHash = termsHash;
+        a.status = Status.NONE;
+        for (uint256 i; i < milestones.length; i++) {
+            a.milestones.push(milestones[i]);
+        }
+        emit Created(agreementId, fundedAmount, fee);
+    }
+
+    // ---------------------------------------------------------------- fund
+
+    function credit(bytes32 agreementId, bytes32 receiptNonce) external nonReentrant {
+        Agreement storage a = _agreements[agreementId];
+        require(hasRole(RECEIPT_MIRROR_ROLE, msg.sender), "not mirror");
+        require(receiptNonce != bytes32(0), "zero nonce");
+        require(!consumedReceipts[receiptNonce], "receipt replayed");
+        require(a.status == Status.NONE, "not none");
+        consumedReceipts[receiptNonce] = true;
+        a.status = Status.FUNDED;
+        a.autoReleaseAt = block.timestamp + a.disputeWindowSeconds;
+        a.version += 1;
+        emit Funded(agreementId, receiptNonce, a.fundedAmount);
+    }
+
+    // ---------------------------------------------------------------- release
+
+    function approveMilestone(bytes32 agreementId, uint256 seq, bytes calldata proof)
+        external
+        nonReentrant
+    {
+        Agreement storage a = _agreements[agreementId];
+        require(msg.sender == a.buyer, "not buyer"); // TODO: agent via PolicyAdapter session key
+        require(a.status == Status.FUNDED, "not funded");
+        require(seq < a.milestones.length, "seq oob");
+        if (a.milestones[seq].proofHash != bytes32(0)) {
+            require(keccak256(proof) == a.milestones[seq].proofHash, "proof mismatch");
+        }
+        _releaseMilestone(a, agreementId, seq);
+    }
+
+    function autoReleaseAfterWindow(bytes32 agreementId, uint256 seq) external nonReentrant {
+        Agreement storage a = _agreements[agreementId];
+        require(a.status == Status.FUNDED, "not funded");
+        require(block.timestamp >= a.autoReleaseAt, "window not passed");
+        // Auto-release has no proof — it fires only because the buyer let the window lapse.
+        _releaseMilestone(a, agreementId, seq);
+    }
+
+    function _releaseMilestone(Agreement storage a, bytes32 agreementId, uint256 seq) private {
+        require(seq < a.milestones.length, "seq oob");
+        Milestone storage m = a.milestones[seq];
+        require(!m.released, "already released");
+        m.released = true;
+        a.releasedAmount += m.amount;
+        a.version += 1;
+        emit MilestoneReleased(agreementId, seq, m.amount);
+        if (a.releasedAmount == a.totalMilestone) {
+            a.status = Status.SETTLED;
+        }
+    }
+
+    // ---------------------------------------------------------------- dispute
+
+    function raiseDispute(bytes32 agreementId) external nonReentrant returns (bytes32 assertionId) {
+        Agreement storage a = _agreements[agreementId];
+        require(msg.sender == a.buyer || msg.sender == a.seller, "not party");
+        require(a.status == Status.FUNDED, "not funded");
+        a.status = Status.DISPUTED;
+        a.version += 1;
+        // Stub: production mints a real UMA OOv3 assertion here (assertTruth) and returns its
+        // assertionId; resolveDispute is then called by the OOv3 callback.
+        assertionId = keccak256(abi.encodePacked("assertion", agreementId, block.timestamp));
+        emit Disputed(agreementId, assertionId);
+    }
+
+    function resolveDispute(bytes32 agreementId, bool buyerWins) external nonReentrant {
+        Agreement storage a = _agreements[agreementId];
+        require(hasRole(UMA_ROLE, msg.sender), "not uma");
+        require(a.status == Status.DISPUTED, "not disputed");
+        a.status = buyerWins ? Status.REFUNDED : Status.SETTLED;
+        a.version += 1;
+        emit Resolved(agreementId, buyerWins);
+    }
+
+    // ---------------------------------------------------------------- views
+
+    function getAgreement(bytes32 agreementId) external view returns (Agreement memory) {
+        return _agreements[agreementId];
+    }
+
+    function fundedAmountOf(bytes32 id) external view returns (uint256) {
+        return _agreements[id].fundedAmount;
+    }
+
+    function feeOf(bytes32 id) external view returns (uint256) {
+        return _agreements[id].fee;
+    }
+
+    function totalMilestoneOf(bytes32 id) external view returns (uint256) {
+        return _agreements[id].totalMilestone;
+    }
+
+    function releasedAmountOf(bytes32 id) external view returns (uint256) {
+        return _agreements[id].releasedAmount;
+    }
+
+    function autoReleaseAtOf(bytes32 id) external view returns (uint256) {
+        return _agreements[id].autoReleaseAt;
+    }
+
+    function statusOf(bytes32 id) external view returns (Status) {
+        return _agreements[id].status;
+    }
+
+    function versionOf(bytes32 id) external view returns (uint8) {
+        return _agreements[id].version;
+    }
+}

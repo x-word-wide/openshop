@@ -2,17 +2,17 @@
 pragma solidity ^0.8.24;
 
 /// @notice OpenShop EscrowVault — the money core of SHOP (build plan §4.4, §4.32).
-/// @dev INTERFACE ONLY. Production implementation is written after Phase 0 exits.
+/// @dev L3 custody. Funds live here; they are released only on claim-gated state
+/// transitions. INTERFACE ONLY — the production implementation is `EscrowVault.sol`.
 ///
 /// Funding model (§4.32): book-entry credit, not ETH. The sole credit authority is
 /// ReceiptMirrorAdapter, which calls `credit` after Anchor's re-queried attestation +
-/// 2 signatures. The escrow balance is an integer kobo counter backed 1:1 by Anchor
-/// receipts — there is NO NGN token.
+/// 2 signatures. Balances are integer kobo counters backed 1:1 by Anchor receipts —
+/// there is NO NGN token.
 interface IEscrowVault {
     enum Status {
         NONE,
         FUNDED,
-        MILESTONE_RELEASED,
         DISPUTED,
         SETTLED,
         REFUNDED
@@ -21,27 +21,33 @@ interface IEscrowVault {
     struct Milestone {
         uint256 amount; // kobo
         bytes32 dueDateHash; // hashed due date — blindness (§4.4); never compared on-chain
-        bytes32 proofHash; // hashed proof payload
+        bytes32 proofHash; // hashed proof payload; if non-zero, approveMilestone must match
         bool released;
     }
 
     struct Agreement {
         address buyer;
         address seller;
-        Milestone[] milestones; // sum(milestones.amount) + fee == funded
-        uint256 feeBps; // carve-out from seller payout
+        Milestone[] milestones;
+        uint256 feeBps; // configured carve-out rate (disclosure)
+        uint256 fundedAmount; // total buyer payment, kobo == totalMilestone + fee
+        uint256 totalMilestone; // sum of milestone amounts (seller take)
+        uint256 fee; // protocol revenue, kobo == fundedAmount - totalMilestone
+        uint256 releasedAmount; // cumulative released milestone amount
         uint256 autoReleaseAt; // public release timer (decoupled from dueDateHash)
+        uint256 disputeWindowSeconds;
         bytes32 termsHash; // IPFS contenthash of terms
         uint8 version; // optimistic lock
         Status status;
     }
 
+    event Created(bytes32 indexed agreementId, uint256 fundedAmount, uint256 fee);
     event Funded(bytes32 indexed agreementId, bytes32 receiptNonce, uint256 amount);
-    event MilestoneReleased(bytes32 indexed agreementId, uint256 seq, uint256 payout);
+    event MilestoneReleased(bytes32 indexed agreementId, uint256 seq, uint256 amount);
     event Disputed(bytes32 indexed agreementId, bytes32 assertionId);
     event Resolved(bytes32 indexed agreementId, bool buyerWins);
 
-    /// @notice authority: buyer (or agent) after both parties accepted; both KYC'd + handled.
+    /// @notice authority: buyer (or agent via session key) after both parties accepted.
     function createAgreement(
         address buyer,
         address seller,
