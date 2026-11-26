@@ -71,4 +71,7 @@ interface IEscrowVault {
 
     /// @notice authority: UMA OOv3 assertion callback ONLY. Single winner (I6).
     function resolveDispute(bytes32 agreementId, bool buyerWins) external;
+
+    /// @notice the funded amount (kobo) an agreement must be credited with.
+    function fundedAmountOf(bytes32 agreementId) external view returns (uint256);
 }
