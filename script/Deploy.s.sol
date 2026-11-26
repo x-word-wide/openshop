@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {Script} from "forge-std/Script.sol";
+import {console} from "forge-std/console.sol";
 import {EscrowVault} from "../src/EscrowVault.sol";
 import {KYCRegistry} from "../src/KYCRegistry.sol";
 import {Resolver} from "../src/Resolver.sol";

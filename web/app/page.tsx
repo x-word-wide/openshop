@@ -13,6 +13,7 @@ import {
 import { baseSepolia } from "viem/chains";
 import {
   escrowAbi,
+  foodbarnAbi,
   CONTRACTS,
   RPC_URL,
   nairaToKobo,
@@ -203,6 +204,68 @@ export default function Page() {
 
   const statusNames: StatusName[] = ["NONE", "FUNDED", "DISPUTED", "SETTLED", "REFUNDED"];
 
+  // ---- FoodBarn ----
+  const [fb, setFb] = useState<{
+    available: bigint;
+    foodPool: bigint;
+    foodOnly: bigint;
+    pendingFee: bigint;
+  } | null>(null);
+  const [fbMark, setFbMark] = useState("5000");
+
+  async function loadFoodBarn() {
+    if (!account) return;
+    try {
+      const bal = (await publicClient.readContract({
+        address: CONTRACTS.foodbarn,
+        abi: foodbarnAbi,
+        functionName: "balanceOf",
+        args: [account],
+      })) as [bigint, bigint, bigint, bigint];
+      setFb({ available: bal[0], foodPool: bal[1], foodOnly: bal[2], pendingFee: bal[3] });
+    } catch (e: any) {
+      setError(e?.message ?? "foodbarn read failed");
+    }
+  }
+
+  async function markBoxes() {
+    if (!account) return;
+    setBusy(true);
+    try {
+      await walletClient().writeContract({
+        address: CONTRACTS.foodbarn,
+        abi: foodbarnAbi,
+        functionName: "markBoxes",
+        account,
+        args: [nairaToKobo(fbMark)],
+      });
+      await loadFoodBarn();
+    } catch (e: any) {
+      setError(e?.message ?? "mark failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function refundFoodBarn() {
+    if (!account) return;
+    setBusy(true);
+    try {
+      await walletClient().writeContract({
+        address: CONTRACTS.foodbarn,
+        abi: foodbarnAbi,
+        functionName: "refund",
+        account,
+        args: [],
+      });
+      await loadFoodBarn();
+    } catch (e: any) {
+      setError(e?.message ?? "refund failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <main className="mx-auto max-w-3xl p-6 font-sans">
       <header className="flex items-center justify-between border-b border-line pb-4">
@@ -324,6 +387,62 @@ export default function Page() {
               Raise dispute
             </button>
           </div>
+        </section>
+      )}
+
+      {account && (
+        <section className="mt-6 rounded-xl border border-line bg-white p-5">
+          <h2 className="text-sm font-medium uppercase tracking-wide text-ink-2">
+            FoodBarn
+          </h2>
+          <div className="mt-4 flex items-center gap-3">
+            <input
+              value={fbMark}
+              onChange={(e) => setFbMark(e.target.value)}
+              placeholder="Mark amount (NGN)"
+              className="w-48 rounded-lg border border-line px-3 py-2 font-mono text-sm"
+            />
+            <button
+              onClick={markBoxes}
+              disabled={busy}
+              className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+            >
+              Mark boxes
+            </button>
+            <button
+              onClick={loadFoodBarn}
+              className="rounded-lg border border-line px-4 py-2 text-sm text-ink-2"
+            >
+              Load balance
+            </button>
+            <button
+              onClick={refundFoodBarn}
+              disabled={busy}
+              className="rounded-lg border border-negative px-4 py-2 text-sm font-medium text-negative disabled:opacity-50"
+            >
+              Refund unused
+            </button>
+          </div>
+          {fb && (
+            <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+              <div>
+                <dt className="text-ink-2">Available (kobo)</dt>
+                <dd className="font-mono">{fb.available.toString()}</dd>
+              </div>
+              <div>
+                <dt className="text-ink-2">Food pool (kobo)</dt>
+                <dd className="font-mono">{fb.foodPool.toString()}</dd>
+              </div>
+              <div>
+                <dt className="text-ink-2">Food-only (kobo)</dt>
+                <dd className="font-mono">{fb.foodOnly.toString()}</dd>
+              </div>
+              <div>
+                <dt className="text-ink-2">Pending fee (kobo)</dt>
+                <dd className="font-mono">{fb.pendingFee.toString()}</dd>
+              </div>
+            </dl>
+          )}
         </section>
       )}
 
