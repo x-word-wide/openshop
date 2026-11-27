@@ -300,7 +300,7 @@ export default function Page() {
         </p>
       )}
 
-      {account && (
+      {true && (
         <section className="mt-6 rounded-xl border border-line bg-white p-5">
           <h2 className="text-sm font-medium uppercase tracking-wide text-ink-2">
             New deal
@@ -341,7 +341,7 @@ export default function Page() {
           </div>
           <button
             onClick={createAgreement}
-            disabled={busy}
+            disabled={busy || !account}
             className="mt-4 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
           >
             {busy ? "Signing…" : "Create agreement"}
@@ -374,14 +374,14 @@ export default function Page() {
           <div className="mt-4 flex gap-3">
             <button
               onClick={approveMilestone}
-              disabled={busy}
+              disabled={busy || !account}
               className="rounded-lg border border-positive px-4 py-2 text-sm font-medium text-positive disabled:opacity-50"
             >
               Approve milestone
             </button>
             <button
               onClick={raiseDispute}
-              disabled={busy}
+              disabled={busy || !account}
               className="rounded-lg border border-negative px-4 py-2 text-sm font-medium text-negative disabled:opacity-50"
             >
               Raise dispute
@@ -390,7 +390,7 @@ export default function Page() {
         </section>
       )}
 
-      {account && (
+      {true && (
         <section className="mt-6 rounded-xl border border-line bg-white p-5">
           <h2 className="text-sm font-medium uppercase tracking-wide text-ink-2">
             FoodBarn
@@ -404,7 +404,7 @@ export default function Page() {
             />
             <button
               onClick={markBoxes}
-              disabled={busy}
+              disabled={busy || !account}
               className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
             >
               Mark boxes
@@ -417,7 +417,7 @@ export default function Page() {
             </button>
             <button
               onClick={refundFoodBarn}
-              disabled={busy}
+              disabled={busy || !account}
               className="rounded-lg border border-negative px-4 py-2 text-sm font-medium text-negative disabled:opacity-50"
             >
               Refund unused
