@@ -1,0 +1,8 @@
+{
+  "name": "openshop-services",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "viem": "2.21.19"
+  }
+}

@@ -84,4 +84,9 @@ export const anchor = {
 
   getCustomer: (customerId) =>
     request(`/api/v1/customers/${encodeURIComponent(customerId)}`),
+
+  listAccounts: () => request('/api/v1/accounts'),
+
+  listTransactions: (accountId, { pageSize = 20 } = {}) =>
+    request(`/api/v1/transactions?accountId=${encodeURIComponent(accountId)}&page[size]=${pageSize}`),
 };
