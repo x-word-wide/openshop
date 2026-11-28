@@ -1,21 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import {
-  createPublicClient,
-  createWalletClient,
-  custom,
-  http,
-  decodeEventLog,
-  defineChain,
-  type Address,
-  type Hex,
-} from "viem";
+import { useState } from "react";
+import { decodeEventLog, type Address, type Hex } from "viem";
+import { ConnectButton } from "@rainbow-me/rainbowkit";
+import { useAccount, useWalletClient, usePublicClient } from "wagmi";
 import {
   escrowAbi,
   foodbarnAbi,
   CONTRACTS,
-  RPC_URL,
   CHAIN_ID,
   nairaToKobo,
   koboToNaira,
@@ -25,8 +17,10 @@ import {
 type StatusName = "NONE" | "FUNDED" | "DISPUTED" | "SETTLED" | "REFUNDED";
 
 export default function Page() {
-  const [account, setAccount] = useState<Address | null>(null);
-  const [chainOk, setChainOk] = useState(false);
+  const { address: account, isConnected } = useAccount();
+  const { data: walletClient } = useWalletClient();
+  const publicClient = usePublicClient();
+
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -44,41 +38,25 @@ export default function Page() {
   const [feeBps, setFeeBps] = useState("100");
   const [windowDays, setWindowDays] = useState("7");
 
-  const chain = defineChain({
-    id: CHAIN_ID,
-    name: "OpenShop",
-    nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
-    rpcUrls: { default: { http: [RPC_URL] } },
-  });
+  // FoodBarn
+  const [fb, setFb] = useState<{
+    available: bigint;
+    foodPool: bigint;
+    foodOnly: bigint;
+    pendingFee: bigint;
+  } | null>(null);
+  const [fbMark, setFbMark] = useState("5000");
 
-  const publicClient = createPublicClient({ chain, transport: http(RPC_URL) });
-
-  const connect = useCallback(async () => {
-    if (!window.ethereum) {
-      setError("No wallet found. Install MetaMask.");
-      return;
+  function requireReady() {
+    if (!account || !walletClient || !publicClient) {
+      setError("Connect a wallet first.");
+      return false;
     }
-    try {
-      const accounts: string[] = await window.ethereum.request({
-        method: "eth_requestAccounts",
-      });
-      setAccount(accounts[0] as Address);
-      setChainOk(true);
-      setError(null);
-    } catch {
-      setError("Wallet connection rejected.");
-    }
-  }, []);
-
-  const walletClient = useCallback(() => {
-    return createWalletClient({
-      chain,
-      transport: custom(window.ethereum),
-    });
-  }, []);
+    return true;
+  }
 
   async function createAgreement() {
-    if (!account) return connect();
+    if (!requireReady()) return;
     setBusy(true);
     setError(null);
     try {
@@ -89,13 +67,13 @@ export default function Page() {
         proofHash: EMPTY_BYTES32,
         released: false,
       };
-      const hash = await walletClient().writeContract({
+      const hash = await walletClient!.writeContract({
         address: CONTRACTS.escrow,
         abi: escrowAbi,
         functionName: "createAgreement",
-        account,
+        account: account!,
         args: [
-          account,
+          account!,
           seller,
           [milestone],
           BigInt(feeBps),
@@ -103,14 +81,14 @@ export default function Page() {
           EMPTY_BYTES32,
         ],
       });
-      const receipt = await publicClient.waitForTransactionReceipt({ hash });
-      // decode the Created event to surface the agreementId
+      const receipt = await publicClient!.waitForTransactionReceipt({ hash });
       for (const log of receipt.logs) {
         try {
           const decoded = decodeEventLog({ abi: escrowAbi, data: log.data, topics: log.topics });
           if (decoded.eventName === "Created") {
             const args = decoded.args as unknown as { agreementId: Hex };
             setAgreementId(args.agreementId);
+            await loadAgreement(args.agreementId);
             break;
           }
         } catch {
@@ -124,33 +102,14 @@ export default function Page() {
     }
   }
 
-  const loadAgreement = useCallback(async (id: Hex) => {
+  async function loadAgreement(id: Hex) {
+    if (!publicClient) return;
     try {
       const [fundedAmount, fee, releasedAmount, status] = await Promise.all([
-        publicClient.readContract({
-          address: CONTRACTS.escrow,
-          abi: escrowAbi,
-          functionName: "fundedAmountOf",
-          args: [id],
-        }),
-        publicClient.readContract({
-          address: CONTRACTS.escrow,
-          abi: escrowAbi,
-          functionName: "feeOf",
-          args: [id],
-        }),
-        publicClient.readContract({
-          address: CONTRACTS.escrow,
-          abi: escrowAbi,
-          functionName: "releasedAmountOf",
-          args: [id],
-        }),
-        publicClient.readContract({
-          address: CONTRACTS.escrow,
-          abi: escrowAbi,
-          functionName: "statusOf",
-          args: [id],
-        }),
+        publicClient.readContract({ address: CONTRACTS.escrow, abi: escrowAbi, functionName: "fundedAmountOf", args: [id] }),
+        publicClient.readContract({ address: CONTRACTS.escrow, abi: escrowAbi, functionName: "feeOf", args: [id] }),
+        publicClient.readContract({ address: CONTRACTS.escrow, abi: escrowAbi, functionName: "releasedAmountOf", args: [id] }),
+        publicClient.readContract({ address: CONTRACTS.escrow, abi: escrowAbi, functionName: "statusOf", args: [id] }),
       ]);
       setAgreement({
         fundedAmount: fundedAmount as bigint,
@@ -161,22 +120,18 @@ export default function Page() {
     } catch (e: any) {
       setError(e?.message ?? "read failed");
     }
-  }, [publicClient]);
-
-  useEffect(() => {
-    if (agreementId) loadAgreement(agreementId);
-  }, [agreementId, loadAgreement]);
+  }
 
   async function approveMilestone() {
-    if (!account || !agreementId) return;
+    if (!requireReady() || !agreementId) return;
     setBusy(true);
     setError(null);
     try {
-      await walletClient().writeContract({
+      await walletClient!.writeContract({
         address: CONTRACTS.escrow,
         abi: escrowAbi,
         functionName: "approveMilestone",
-        account,
+        account: account!,
         args: [agreementId, 0n, "0x"],
       });
       await loadAgreement(agreementId);
@@ -188,15 +143,15 @@ export default function Page() {
   }
 
   async function raiseDispute() {
-    if (!account || !agreementId) return;
+    if (!requireReady() || !agreementId) return;
     setBusy(true);
     setError(null);
     try {
-      await walletClient().writeContract({
+      await walletClient!.writeContract({
         address: CONTRACTS.escrow,
         abi: escrowAbi,
         functionName: "raiseDispute",
-        account,
+        account: account!,
         args: [agreementId],
       });
       await loadAgreement(agreementId);
@@ -207,19 +162,8 @@ export default function Page() {
     }
   }
 
-  const statusNames: StatusName[] = ["NONE", "FUNDED", "DISPUTED", "SETTLED", "REFUNDED"];
-
-  // ---- FoodBarn ----
-  const [fb, setFb] = useState<{
-    available: bigint;
-    foodPool: bigint;
-    foodOnly: bigint;
-    pendingFee: bigint;
-  } | null>(null);
-  const [fbMark, setFbMark] = useState("5000");
-
   async function loadFoodBarn() {
-    if (!account) return;
+    if (!account || !publicClient) return;
     try {
       const bal = (await publicClient.readContract({
         address: CONTRACTS.foodbarn,
@@ -234,14 +178,15 @@ export default function Page() {
   }
 
   async function markBoxes() {
-    if (!account) return;
+    if (!requireReady()) return;
     setBusy(true);
+    setError(null);
     try {
-      await walletClient().writeContract({
+      await walletClient!.writeContract({
         address: CONTRACTS.foodbarn,
         abi: foodbarnAbi,
         functionName: "markBoxes",
-        account,
+        account: account!,
         args: [nairaToKobo(fbMark)],
       });
       await loadFoodBarn();
@@ -253,14 +198,15 @@ export default function Page() {
   }
 
   async function refundFoodBarn() {
-    if (!account) return;
+    if (!requireReady()) return;
     setBusy(true);
+    setError(null);
     try {
-      await walletClient().writeContract({
+      await walletClient!.writeContract({
         address: CONTRACTS.foodbarn,
         abi: foodbarnAbi,
         functionName: "refund",
-        account,
+        account: account!,
         args: [],
       });
       await loadFoodBarn();
@@ -271,31 +217,20 @@ export default function Page() {
     }
   }
 
+  const statusNames: StatusName[] = ["NONE", "FUNDED", "DISPUTED", "SETTLED", "REFUNDED"];
+
   return (
     <main className="mx-auto max-w-3xl p-6 font-sans">
       <header className="flex items-center justify-between border-b border-line pb-4">
         <h1 className="text-2xl font-semibold tracking-tight">OpenShop</h1>
-        {account ? (
-          <button
-            onClick={() => setAccount(null)}
-            className="rounded-lg border border-line px-3 py-1.5 font-mono text-sm text-ink-2"
-          >
-            {account.slice(0, 6)}…{account.slice(-4)}
-          </button>
-        ) : (
-          <button
-            onClick={connect}
-            className="rounded-lg bg-accent px-4 py-1.5 text-sm font-medium text-white"
-          >
-            Connect wallet
-          </button>
-        )}
+        <ConnectButton />
       </header>
 
-      {!chainOk && (
+      {!isConnected && (
         <p className="mt-4 text-sm text-ink-2">
-          Connect a wallet on chain {CHAIN_ID} (point <code>NEXT_PUBLIC_RPC_URL</code> at
-          an Anvil node, or set <code>NEXT_PUBLIC_CHAIN_ID=84532</code> for Base Sepolia).
+          Connect a wallet (MetaMask, WalletConnect, or an in-app browser) on chain{" "}
+          {CHAIN_ID}. Point <code>NEXT_PUBLIC_RPC_URL</code> at an Anvil node, or set{" "}
+          <code>NEXT_PUBLIC_CHAIN_ID=84532</code> for Base Sepolia.
         </p>
       )}
 
@@ -305,54 +240,50 @@ export default function Page() {
         </p>
       )}
 
-      {true && (
-        <section className="mt-6 rounded-xl border border-line bg-white p-5">
-          <h2 className="text-sm font-medium uppercase tracking-wide text-ink-2">
-            New deal
-          </h2>
-          <div className="mt-4 grid grid-cols-2 gap-4">
-            <label className="text-sm">
-              <span className="block text-ink-2">Seller address</span>
-              <input
-                value={seller}
-                onChange={(e) => setSeller(e.target.value as Address)}
-                className="mt-1 w-full rounded-lg border border-line px-3 py-2 font-mono text-sm"
-              />
-            </label>
-            <label className="text-sm">
-              <span className="block text-ink-2">Amount (NGN)</span>
-              <input
-                value={amountNaira}
-                onChange={(e) => setAmountNaira(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-line px-3 py-2 font-mono text-sm"
-              />
-            </label>
-            <label className="text-sm">
-              <span className="block text-ink-2">Fee (bps, 100 = 1%)</span>
-              <input
-                value={feeBps}
-                onChange={(e) => setFeeBps(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-line px-3 py-2 font-mono text-sm"
-              />
-            </label>
-            <label className="text-sm">
-              <span className="block text-ink-2">Dispute window (days)</span>
-              <input
-                value={windowDays}
-                onChange={(e) => setWindowDays(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-line px-3 py-2 font-mono text-sm"
-              />
-            </label>
-          </div>
-          <button
-            onClick={createAgreement}
-            disabled={busy || !account}
-            className="mt-4 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-          >
-            {busy ? "Signing…" : "Create agreement"}
-          </button>
-        </section>
-      )}
+      <section className="mt-6 rounded-xl border border-line bg-white p-5">
+        <h2 className="text-sm font-medium uppercase tracking-wide text-ink-2">New deal</h2>
+        <div className="mt-4 grid grid-cols-2 gap-4">
+          <label className="text-sm">
+            <span className="block text-ink-2">Seller address</span>
+            <input
+              value={seller}
+              onChange={(e) => setSeller(e.target.value as Address)}
+              className="mt-1 w-full rounded-lg border border-line px-3 py-2 font-mono text-sm"
+            />
+          </label>
+          <label className="text-sm">
+            <span className="block text-ink-2">Amount (NGN)</span>
+            <input
+              value={amountNaira}
+              onChange={(e) => setAmountNaira(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-line px-3 py-2 font-mono text-sm"
+            />
+          </label>
+          <label className="text-sm">
+            <span className="block text-ink-2">Fee (bps, 100 = 1%)</span>
+            <input
+              value={feeBps}
+              onChange={(e) => setFeeBps(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-line px-3 py-2 font-mono text-sm"
+            />
+          </label>
+          <label className="text-sm">
+            <span className="block text-ink-2">Dispute window (days)</span>
+            <input
+              value={windowDays}
+              onChange={(e) => setWindowDays(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-line px-3 py-2 font-mono text-sm"
+            />
+          </label>
+        </div>
+        <button
+          onClick={createAgreement}
+          disabled={busy || !isConnected}
+          className="mt-4 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+        >
+          {busy ? "Signing…" : "Create agreement"}
+        </button>
+      </section>
 
       {agreementId && agreement && (
         <section className="mt-6 rounded-xl border border-line bg-white p-5">
@@ -379,14 +310,14 @@ export default function Page() {
           <div className="mt-4 flex gap-3">
             <button
               onClick={approveMilestone}
-              disabled={busy || !account}
+              disabled={busy}
               className="rounded-lg border border-positive px-4 py-2 text-sm font-medium text-positive disabled:opacity-50"
             >
               Approve milestone
             </button>
             <button
               onClick={raiseDispute}
-              disabled={busy || !account}
+              disabled={busy}
               className="rounded-lg border border-negative px-4 py-2 text-sm font-medium text-negative disabled:opacity-50"
             >
               Raise dispute
@@ -395,61 +326,57 @@ export default function Page() {
         </section>
       )}
 
-      {true && (
-        <section className="mt-6 rounded-xl border border-line bg-white p-5">
-          <h2 className="text-sm font-medium uppercase tracking-wide text-ink-2">
-            FoodBarn
-          </h2>
-          <div className="mt-4 flex items-center gap-3">
-            <input
-              value={fbMark}
-              onChange={(e) => setFbMark(e.target.value)}
-              placeholder="Mark amount (NGN)"
-              className="w-48 rounded-lg border border-line px-3 py-2 font-mono text-sm"
-            />
-            <button
-              onClick={markBoxes}
-              disabled={busy || !account}
-              className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-            >
-              Mark boxes
-            </button>
-            <button
-              onClick={loadFoodBarn}
-              className="rounded-lg border border-line px-4 py-2 text-sm text-ink-2"
-            >
-              Load balance
-            </button>
-            <button
-              onClick={refundFoodBarn}
-              disabled={busy || !account}
-              className="rounded-lg border border-negative px-4 py-2 text-sm font-medium text-negative disabled:opacity-50"
-            >
-              Refund unused
-            </button>
-          </div>
-          {fb && (
-            <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-              <div>
-                <dt className="text-ink-2">Available (kobo)</dt>
-                <dd className="font-mono">{fb.available.toString()}</dd>
-              </div>
-              <div>
-                <dt className="text-ink-2">Food pool (kobo)</dt>
-                <dd className="font-mono">{fb.foodPool.toString()}</dd>
-              </div>
-              <div>
-                <dt className="text-ink-2">Food-only (kobo)</dt>
-                <dd className="font-mono">{fb.foodOnly.toString()}</dd>
-              </div>
-              <div>
-                <dt className="text-ink-2">Pending fee (kobo)</dt>
-                <dd className="font-mono">{fb.pendingFee.toString()}</dd>
-              </div>
-            </dl>
-          )}
-        </section>
-      )}
+      <section className="mt-6 rounded-xl border border-line bg-white p-5">
+        <h2 className="text-sm font-medium uppercase tracking-wide text-ink-2">FoodBarn</h2>
+        <div className="mt-4 flex items-center gap-3">
+          <input
+            value={fbMark}
+            onChange={(e) => setFbMark(e.target.value)}
+            placeholder="Mark amount (NGN)"
+            className="w-48 rounded-lg border border-line px-3 py-2 font-mono text-sm"
+          />
+          <button
+            onClick={markBoxes}
+            disabled={busy || !isConnected}
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          >
+            Mark boxes
+          </button>
+          <button
+            onClick={loadFoodBarn}
+            className="rounded-lg border border-line px-4 py-2 text-sm text-ink-2"
+          >
+            Load balance
+          </button>
+          <button
+            onClick={refundFoodBarn}
+            disabled={busy || !isConnected}
+            className="rounded-lg border border-negative px-4 py-2 text-sm font-medium text-negative disabled:opacity-50"
+          >
+            Refund unused
+          </button>
+        </div>
+        {fb && (
+          <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <dt className="text-ink-2">Available (kobo)</dt>
+              <dd className="font-mono">{fb.available.toString()}</dd>
+            </div>
+            <div>
+              <dt className="text-ink-2">Food pool (kobo)</dt>
+              <dd className="font-mono">{fb.foodPool.toString()}</dd>
+            </div>
+            <div>
+              <dt className="text-ink-2">Food-only (kobo)</dt>
+              <dd className="font-mono">{fb.foodOnly.toString()}</dd>
+            </div>
+            <div>
+              <dt className="text-ink-2">Pending fee (kobo)</dt>
+              <dd className="font-mono">{fb.pendingFee.toString()}</dd>
+            </div>
+          </dl>
+        )}
+      </section>
 
       <footer className="mt-10 border-t border-line pt-4 text-xs text-ink-2">
         <p>

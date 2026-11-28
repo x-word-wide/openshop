@@ -23,7 +23,10 @@ mainnet/testnet addresses to use a public chain.
 
 ## What it does (v1)
 
-- **Connect wallet** (injected `window.ethereum`).
+- **Connect wallet** — RainbowKit (MetaMask, WalletConnect, Coinbase, in-app browsers).
+  WalletConnect needs a project id: set `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID`
+  (free from cloud.walletconnect.com). The injected connector (desktop MetaMask /
+  mobile in-app browser) works without it.
 - **Create agreement** — buyer + seller, amount (NGN→kobo), fee bps, dispute window.
   Decodes the `Created` event to surface the `agreementId`.
 - **Deal room** — reads `fundedAmount`, `fee`, `releasedAmount`, `status` on-chain.
