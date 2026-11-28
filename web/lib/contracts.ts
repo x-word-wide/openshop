@@ -16,19 +16,24 @@ export const cfgAbi = cfgAbiJson as Abi;
 export const policyAbi = policyAbiJson as Abi;
 export const foodbarnAbi = foodbarnAbiJson as Abi;
 
-// Contract addresses — set after `forge script script/Deploy.s.sol`.
-export const CONTRACTS: Record<string, Address> = {
-  escrow: "0x0000000000000000000000000000000000000000",
-  mirror: "0x0000000000000000000000000000000000000000",
-  kyc: "0x0000000000000000000000000000000000000000",
-  resolver: "0x0000000000000000000000000000000000000000",
-  config: "0x0000000000000000000000000000000000000000",
-  policy: "0x0000000000000000000000000000000000000000",
-  foodbarn: "0x0000000000000000000000000000000000000000",
-};
-
+// Chain — default to local Anvil (31337); override for Base Sepolia (84532) via env.
+export const CHAIN_ID = Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? 31337);
 export const RPC_URL =
   process.env.NEXT_PUBLIC_RPC_URL ?? "http://localhost:8545";
+
+const env = (k: string, d: string) => (process.env[k] ?? d) as Address;
+
+// Deterministic Anvil addresses from `forge script script/Deploy.s.sol:Deploy --broadcast`
+// (deployer = anvil account 0). Override per-deployment with NEXT_PUBLIC_*.
+export const CONTRACTS: Record<string, Address> = {
+  escrow: env("NEXT_PUBLIC_ESCROW", "0x5FbDB2315678afecb367f032d93F642f64180aa3"),
+  kyc: env("NEXT_PUBLIC_KYC", "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512"),
+  resolver: env("NEXT_PUBLIC_RESOLVER", "0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0"),
+  config: env("NEXT_PUBLIC_CONFIG", "0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9"),
+  policy: env("NEXT_PUBLIC_POLICY", "0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9"),
+  foodbarn: env("NEXT_PUBLIC_FOODBARN", "0x5FC8d32690cc91D4c39d9d3abcBD16989F875707"),
+  mirror: env("NEXT_PUBLIC_MIRROR", "0x0165878A594ca255338adfa4d48449f69242Eb8F"),
+};
 
 export const EMPTY_BYTES32 = ("0x" + "0".repeat(64)) as `0x${string}`;
 

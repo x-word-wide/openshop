@@ -7,15 +7,16 @@ import {
   custom,
   http,
   decodeEventLog,
+  defineChain,
   type Address,
   type Hex,
 } from "viem";
-import { baseSepolia } from "viem/chains";
 import {
   escrowAbi,
   foodbarnAbi,
   CONTRACTS,
   RPC_URL,
+  CHAIN_ID,
   nairaToKobo,
   koboToNaira,
   EMPTY_BYTES32,
@@ -43,10 +44,14 @@ export default function Page() {
   const [feeBps, setFeeBps] = useState("100");
   const [windowDays, setWindowDays] = useState("7");
 
-  const publicClient = createPublicClient({
-    chain: baseSepolia,
-    transport: http(RPC_URL),
+  const chain = defineChain({
+    id: CHAIN_ID,
+    name: "OpenShop",
+    nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+    rpcUrls: { default: { http: [RPC_URL] } },
   });
+
+  const publicClient = createPublicClient({ chain, transport: http(RPC_URL) });
 
   const connect = useCallback(async () => {
     if (!window.ethereum) {
@@ -67,7 +72,7 @@ export default function Page() {
 
   const walletClient = useCallback(() => {
     return createWalletClient({
-      chain: baseSepolia,
+      chain,
       transport: custom(window.ethereum),
     });
   }, []);
@@ -289,8 +294,8 @@ export default function Page() {
 
       {!chainOk && (
         <p className="mt-4 text-sm text-ink-2">
-          Connect a wallet on Base Sepolia (or point <code>NEXT_PUBLIC_RPC_URL</code> at an
-          Anvil node) to use OpenShop.
+          Connect a wallet on chain {CHAIN_ID} (point <code>NEXT_PUBLIC_RPC_URL</code> at
+          an Anvil node, or set <code>NEXT_PUBLIC_CHAIN_ID=84532</code> for Base Sepolia).
         </p>
       )}
 
