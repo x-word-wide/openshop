@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
 import {EscrowVault, IEscrowVault} from "../src/EscrowVault.sol";
+import {MockOptimisticOracleV3} from "./mocks/MockOptimisticOracleV3.sol";
 
 /// @notice Tests for the production EscrowVault reference implementation.
 /// Covers the v1 build spec (§4.32): credit funding, fee carve-out, claim-gated
@@ -173,15 +174,21 @@ contract EscrowVaultTest is Test {
     // ---- dispute ----
 
     function test_disputeSingleResolution() public {
+        MockOptimisticOracleV3 oov3 = new MockOptimisticOracleV3();
+        vault.setUmaOracle(address(oov3));
+
         bytes32 id = _createSingle(9900, 100, 7 days);
         vault.credit(id, RECEIPT);
         vm.prank(BUYER);
         vault.raiseDispute(id);
         assertEq(uint256(vault.statusOf(id)), uint256(IEscrowVault.Status.DISPUTED));
 
-        vault.resolveDispute(id, true); // admin holds UMA_ROLE
+        // direct resolution path (gated to the oracle address)
+        vm.prank(address(oov3));
+        vault.resolveDispute(id, true);
         assertEq(uint256(vault.statusOf(id)), uint256(IEscrowVault.Status.REFUNDED));
 
+        vm.prank(address(oov3));
         vm.expectRevert("not disputed");
         vault.resolveDispute(id, false); // second resolution reverts (I6 single winner)
     }
@@ -204,5 +211,25 @@ contract EscrowVaultTest is Test {
         vm.prank(address(0xDEAD));
         vm.expectRevert("not oracle");
         vault.resolveDispute(id, true); // no admin discretion — only the oracle resolves
+    }
+
+    function test_umaAssertionFlow() public {
+        MockOptimisticOracleV3 oov3 = new MockOptimisticOracleV3();
+        vault.setUmaOracle(address(oov3));
+
+        bytes32 id = _createSingle(9900, 100, 7 days);
+        vault.credit(id, RECEIPT);
+
+        vm.prank(BUYER);
+        bytes32 assertionId = vault.raiseDispute(id); // mints the UMA assertion
+        assertEq(uint256(vault.statusOf(id)), uint256(IEscrowVault.Status.DISPUTED));
+
+        // OOv3 resolves → assertionResolvedCallback → REFUNDED (buyer wins)
+        oov3.settle(address(vault), assertionId, true);
+        assertEq(uint256(vault.statusOf(id)), uint256(IEscrowVault.Status.REFUNDED));
+
+        // assertion is consumed — a second resolution reverts
+        vm.expectRevert("unknown assertion");
+        oov3.settle(address(vault), assertionId, false);
     }
 }

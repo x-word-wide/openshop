@@ -1,5 +1,6 @@
 // Minimal OpenShop Anchor client (sandbox). Ports the proven BuyChat AnchorProvider
 // patterns: `x-anchor-key` auth, JSON:API payloads, integer-kobo amounts.
+import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -7,15 +8,23 @@ import { dirname, join } from 'node:path';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const BASE_URL = process.env.ANCHOR_BASE_URL ?? 'https://api.sandbox.getanchor.co';
 
-function apiKey() {
-  if (process.env.ANCHOR_API_KEY) return process.env.ANCHOR_API_KEY;
+function envVar(name) {
+  if (process.env[name]) return process.env[name];
   try {
     const text = readFileSync(join(__dirname, '..', '..', '.env'), 'utf8');
-    const m = text.match(/^ANCHOR_API_KEY=(.+)$/m);
+    const m = text.match(new RegExp(`^${name}=(.+)$`, 'm'));
     return m ? m[1].trim() : undefined;
   } catch {
     return undefined;
   }
+}
+
+function apiKey() {
+  return envVar('ANCHOR_API_KEY');
+}
+
+function webhookSecret() {
+  return envVar('ANCHOR_WEBHOOK_SECRET');
 }
 
 async function request(path, { method = 'GET', body, idempotencyKey } = {}) {
@@ -89,4 +98,82 @@ export const anchor = {
 
   listTransactions: (accountId, { pageSize = 20 } = {}) =>
     request(`/api/v1/transactions?accountId=${encodeURIComponent(accountId)}&page[size]=${pageSize}`),
+
+  // ---- payouts (ported from BuyChat anchor.provider.ts) ----
+
+  // Internal book transfer between two org accounts.
+  bookTransfer: ({ source, destination, amountKobo, reason, reference }) =>
+    request('/api/v1/transfers', {
+      method: 'POST',
+      idempotencyKey: reference,
+      body: {
+        data: {
+          type: 'BookTransfer',
+          attributes: { currency: 'NGN', amount: Number(amountKobo), reason, reference },
+          relationships: {
+            account: { data: { id: source.id, type: source.type } },
+            destinationAccount: { data: { id: destination.id, type: destination.type } },
+          },
+        },
+      },
+    }),
+
+  // External NIP transfer to a counterparty (seller/supplier bank account).
+  outboundTransfer: ({ source, counterparty, amountKobo, reason, reference }) =>
+    request('/api/v1/transfers', {
+      method: 'POST',
+      idempotencyKey: reference,
+      body: {
+        data: {
+          type: 'NIPTransfer',
+          attributes: { currency: 'NGN', amount: Number(amountKobo), reason, reference },
+          relationships: {
+            account: { data: { id: source.id, type: source.type } },
+            counterParty: { data: { id: counterparty.id, type: 'CounterParty' } },
+          },
+        },
+      },
+    }),
+
+  createCounterparty: ({ bankCode, accountNumber, accountName }) =>
+    request('/api/v1/counterparties', {
+      method: 'POST',
+      body: {
+        data: {
+          type: 'CounterParty',
+          attributes: { bankCode, accountNumber, accountName: accountName ?? '', verifyName: true },
+        },
+      },
+    }),
+
+  verifyTransfer: (transferId) =>
+    request(`/api/v1/transfers/verify/${encodeURIComponent(transferId)}`),
+
+  // ---- webhook verification (ported from BuyChat, HMAC-SHA1) ----
+  //
+  // Documented scheme: Base64(HMAC_SHA1_hexdigest(rawBody, secret)) — base64 wraps the
+  // hex STRING, not the raw digest bytes. Timing-safe compare. Returns the parsed event.
+  verifyWebhook: (rawBody, signatureHeader) => {
+    const secret = webhookSecret();
+    if (!secret) return { verified: false };
+    if (!signatureHeader) return { verified: false };
+    const signature = Array.isArray(signatureHeader) ? signatureHeader[0] : signatureHeader;
+
+    const expected = Buffer.from(
+      crypto.createHmac('sha1', secret).update(rawBody).digest('hex'),
+    ).toString('base64');
+    const a = Buffer.from(signature);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      return { verified: false };
+    }
+    let payload;
+    try {
+      payload = JSON.parse(rawBody.toString('utf8'));
+    } catch {
+      return { verified: false };
+    }
+    const event = payload?.data ?? payload;
+    return { verified: true, eventId: event?.id, eventType: event?.type, payload };
+  },
 };

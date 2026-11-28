@@ -6,6 +6,7 @@ import {ReentrancyGuard} from "openzeppelin-contracts/contracts/utils/Reentrancy
 import {IEscrowVault} from "./interfaces/IEscrowVault.sol";
 import {IPolicyAdapter} from "./interfaces/IPolicyAdapter.sol";
 import {IKYCRegistry} from "./interfaces/IKYCRegistry.sol";
+import {IOptimisticOracleV3} from "./interfaces/IOptimisticOracleV3.sol";
 
 /// @notice OpenShop EscrowVault — L3 custody, the money core of SHOP.
 /// @dev Reference implementation against the v1 build spec (§4.32) and IEscrowVault.
@@ -34,6 +35,13 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
     address public kycRegistry; // set by admin; verified-identity gate (§4.3)
     address public umaOracle; // the UMA OOv3 — sole dispute resolver (no admin discretion)
 
+    // UMA dispute config (settled via timelocked config in production).
+    mapping(bytes32 => bytes32) public assertionToAgreement; // assertionId -> agreementId
+    uint256 public disputeLiveness = 24 hours;
+    bytes32 public disputeIdentifier = keccak256("OPENSHOP_DISPUTE");
+    uint256 public disputeBond; // 0 in v1 — the treasury posts the real UMA bond
+    address public disputeCurrency; // 0 in v1 — USDC once live
+
     uint256 private _nonce;
 
     constructor(address admin) {
@@ -41,9 +49,8 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
         // RECEIPT_MIRROR_ROLE is re-scoped at deployment to the ReceiptMirrorAdapter;
         // the admin holds it only for the reference.
         _grantRole(RECEIPT_MIRROR_ROLE, admin);
-        // Dispute resolution is gated to the UMA OOv3. Until setUmaOracle points at the
-        // live OOv3, the admin is the temporary resolver (reference only).
-        umaOracle = admin;
+        // Dispute resolution is gated to the UMA OOv3. No resolver until setUmaOracle
+        // points at the live OOv3 — no admin discretion.
     }
 
     /// @notice wire the agent policy gate (onlyRole admin).
@@ -185,18 +192,43 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
         require(a.status == Status.FUNDED, "not funded");
         a.status = Status.DISPUTED;
         a.version += 1;
-        // Stub: production mints a real UMA OOv3 assertion here (assertTruth) and returns its
-        // assertionId; resolveDispute is then called by the OOv3 callback.
-        assertionId = keccak256(abi.encodePacked("assertion", agreementId, block.timestamp));
+
+        // Mint a UMA OOv3 assertion ("the buyer should win this dispute"). With a live
+        // OOv3 wired, `assertTruth` posts the bond; the hash is a reference fallback.
+        bytes memory claim = abi.encode(agreementId);
+        if (umaOracle != address(0)) {
+            assertionId = IOptimisticOracleV3(umaOracle).assertTruth(
+                claim, address(this), address(this), address(0),
+                uint64(disputeLiveness), disputeCurrency, disputeBond, disputeIdentifier, bytes32(0)
+            );
+        } else {
+            assertionId = keccak256(abi.encodePacked("assertion", agreementId, block.timestamp));
+        }
+        assertionToAgreement[assertionId] = agreementId;
         emit Disputed(agreementId, assertionId);
     }
 
-    /// @dev sole dispute resolver is the UMA OOv3 (umaOracle) — no admin discretion.
-    /// In production this is called via the OOv3 `assertionResolvedCallback`; the reference
-    /// keeps a direct `resolveDispute` entry gated to the oracle address.
-    function resolveDispute(bytes32 agreementId, bool buyerWins) external nonReentrant {
-        Agreement storage a = _agreements[agreementId];
+    /// @dev UMA OOv3 callback — the sole dispute resolver (no admin discretion).
+    /// `assertedTruthfully` true means the "buyer wins" claim held → REFUNDED; else SETTLED.
+    function assertionResolvedCallback(bytes32 assertionId, bool assertedTruthfully)
+        external
+        nonReentrant
+    {
         require(msg.sender == umaOracle, "not oracle");
+        bytes32 agreementId = assertionToAgreement[assertionId];
+        require(agreementId != bytes32(0), "unknown assertion");
+        _resolveDispute(agreementId, assertedTruthfully);
+        delete assertionToAgreement[assertionId];
+    }
+
+    /// @dev direct resolution entry (reference/mock oracle path), gated to the oracle address.
+    function resolveDispute(bytes32 agreementId, bool buyerWins) external nonReentrant {
+        require(msg.sender == umaOracle, "not oracle");
+        _resolveDispute(agreementId, buyerWins);
+    }
+
+    function _resolveDispute(bytes32 agreementId, bool buyerWins) private {
+        Agreement storage a = _agreements[agreementId];
         require(a.status == Status.DISPUTED, "not disputed");
         a.status = buyerWins ? Status.REFUNDED : Status.SETTLED;
         a.version += 1;
