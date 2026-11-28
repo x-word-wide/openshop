@@ -41,6 +41,7 @@ contract Demo is Script {
         vault.revokeRole(vault.RECEIPT_MIRROR_ROLE(), deployer);
         vault.setPolicyAdapter(address(policy));
         vault.setKycRegistry(address(kyc));
+        vault.setUmaOracle(deployer); // demo only — the deployer is the temporary oracle
 
         // ---- identity ----
         bytes32 buyerNull = keccak256("buyer-nullifier");

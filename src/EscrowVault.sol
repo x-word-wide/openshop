@@ -196,7 +196,7 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
         // Mint a UMA OOv3 assertion ("the buyer should win this dispute"). With a live
         // OOv3 wired, `assertTruth` posts the bond; the hash is a reference fallback.
         bytes memory claim = abi.encode(agreementId);
-        if (umaOracle != address(0)) {
+        if (umaOracle.code.length > 0) {
             assertionId = IOptimisticOracleV3(umaOracle).assertTruth(
                 claim, address(this), address(this), address(0),
                 uint64(disputeLiveness), disputeCurrency, disputeBond, disputeIdentifier, bytes32(0)
