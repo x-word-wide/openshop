@@ -1,0 +1,93 @@
+# OpenShop — Audit & Pre-Launch Package (v1)
+
+Audit-ready summary. This is the reference the two commissioned audits (custom code +
+integration-with-bases) and Nigerian counsel review should work from. Nothing ships real
+money until the Phase-0 exit gate clears (§10 of the build plan).
+
+## 1. Scope — contracts to audit
+
+| Contract | Layer | Lines | Funds? |
+|---|---|---|---|
+| `src/EscrowVault.sol` | L3 custody | ~360 | ✅ holds kobo balances |
+| `src/FoodBarnVault.sol` | L3 custody | ~180 | ✅ holds kobo balances |
+| `src/ReceiptMirrorAdapter.sol` | L2 (fiat bridge) | ~130 | ❌ authorisation only |
+| `src/KYCRegistry.sol` | L2 identity | ~70 | ❌ |
+| `src/Resolver.sol` | L2 handles (ERC-721) | ~90 | ❌ |
+| `src/PolicyAdapter.sol` | L2 agent gate | ~100 | ❌ |
+| `src/ProtocolConfig.sol` | L2 params | ~40 | ❌ |
+
+L0 (Seaport/UMA/EntryPoint/EAS) and L1 (OpenZeppelin) are **imported, not modified** —
+the integration audit checks only that we call them correctly.
+
+## 2. Core invariants (each has a Foundry test)
+
+**EscrowVault** (ported from BuyChat's audited escrow, `docs/superpowers/audits/2026-10-04-full-audit.md §7`):
+- **I1** claim-gated release — `(id, version)`; a second release reverts (BuyChat `count===0`).
+- **I2** conservation — `totalMilestone + fee == fundedAmount`, exact, no rounding.
+- **I3** no release while `DISPUTED`.
+- **I4** terms/plan immutable after funding (`termsHash`, milestone amounts locked).
+- **I5** version bump on every mutation (optimistic lock).
+- **I6** dispute single winner — `assertionResolvedCallback` claim-gated, consumed after one resolution.
+- **I7** idempotency — replaying any mutation no-ops/reverts, never double-pays.
+
+**FoodBarnVault**:
+- 90/10 split exact (`food = amount*9000/10000`, `fee = amount - food`).
+- Global conservation: `totalCredited == totalBalance + totalTreasury + totalPaidOut + totalRefunded`.
+- `foodOnly` never withdrawable as cash (refund excludes it).
+
+**ReceiptMirrorAdapter**:
+- Single-use `receiptNonce` (consumed-nonce set; replay reverts).
+- 2-of-N EIP-712 `FundsHeld` attestation, distinct attestors, expiry enforced.
+- `amountKobo == escrow.fundedAmountOf(agreementId)`.
+
+## 3. Threat model (summary — full in `docs/THREAT-MODEL.md`)
+
+1. Double-release race → I1/I5. 2. Fee tamper → I2. 3. Release-while-disputed → I3.
+4. Replayed fiat receipt → single-use nonce. 5. Agent over-spend → PolicyAdapter caps +
+kill switch. 6. Unverified party → KYC gate in `createAgreement`. 7. Admin-discretion
+refund → `resolveDispute` gated to `umaOracle` only. 8. Food-only leak → allowlist +
+refund path excludes `foodOnly`.
+
+## 4. Test coverage (evidence)
+
+```
+forge test — 60 tests, 0 failed (7 suites)
+  - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd)
+  - fuzz (conservation, fee carve-out)
+  - handler-based invariants (EscrowVault + FoodBarnVault, 4k random calls, 0 reverts)
+  - UMA assertion flow (assertTruth → assertionResolvedCallback, via mock OOv3)
+```
+
+Off-chain (real Anchor sandbox): wallet provisioning (customer/KYC/NUBAN), EIP-712
+`FundsHeld` digest matches contract exactly, `attestAndCredit` → escrow FUNDED, HMAC-SHA1
+webhook verification (tampered body rejected).
+
+## 5. Deployment model
+
+- Config via `ProtocolConfig` (timelocked in production — reference grants OPERATOR_ROLE).
+- L2 logic via guarded UUPS (reference is non-upgradeable for audit clarity).
+- L3 custody immutable; voluntary migration for any change.
+- Emergency: no drain key; `resolveDispute` requires the oracle; `credit` requires the
+  ReceiptMirrorAdapter.
+
+## 6. Known assumptions / open items for counsel
+
+1. **Receipt Mirror is a claim, not a deposit** — Anchor holds segregated NGN; the chain
+   records an attested claim. Counsel must confirm this avoids deposit-taking rules.
+2. **KYC via nullifier** — only `tier` + `countryCode` on-chain; ZK proof off-chain.
+3. **UMA DVM as v1 arbiter** — live deployment needs the treasury to fund the USDC
+   assertion bond (`disputeCurrency`/`disputeBond`, currently `0`).
+4. **Anchor proof-of-reserves** — requires Anchor to sign a daily statement (§4.5); a
+   contract term to secure, with fallback (weekly reconciliation + receipt cap).
+5. **Fee rates** — Shop 100 bps carve-out (seller-paid), FoodBarn 90/10, ₦1,000 slot
+   fee; all in §4.31 of the build plan.
+
+## 7. Deploy (one command, when funded)
+
+```sh
+PRIVATE_KEY=<funded-account> forge script script/Deploy.s.sol:Deploy \
+  --rpc-url https://sepolia.base.org --broadcast --verify
+```
+
+Then set the emitted addresses in `web/lib/contracts.ts` (via `NEXT_PUBLIC_*`) or
+`.env.local`, and set `NEXT_PUBLIC_CHAIN_ID=84532`.
