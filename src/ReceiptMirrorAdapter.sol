@@ -61,7 +61,8 @@ contract ReceiptMirrorAdapter is AccessControl, EIP712, ReentrancyGuard {
     }
 
     function _activeAttestorCount() internal view returns (uint256 count) {
-        for (uint256 i; i < attestors.length; i++) {
+        uint256 len = attestors.length;
+        for (uint256 i; i < len; i++) {
             if (isAttestor[attestors[i]]) count++;
         }
     }

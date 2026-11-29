@@ -55,11 +55,13 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
 
     /// @notice wire the agent policy gate (onlyRole admin).
     function setPolicyAdapter(address policyAdapter_) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        require(policyAdapter_ != address(0), "zero adapter");
         policyAdapter = policyAdapter_;
     }
 
     /// @notice wire the KYC registry that gates deal creation (onlyRole admin).
     function setKycRegistry(address kycRegistry_) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        require(kycRegistry_ != address(0), "zero registry");
         kycRegistry = kycRegistry_;
     }
 
@@ -147,11 +149,11 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
         if (a.milestones[seq].proofHash != bytes32(0)) {
             require(keccak256(proof) == a.milestones[seq].proofHash, "proof mismatch");
         }
+        _releaseMilestone(a, agreementId, seq);
         if (msg.sender != a.buyer) {
-            // Agent acted within policy — record the spend against its daily cap.
+            // Agent acted within policy — record the spend against its daily cap (CEI: after effect).
             IPolicyAdapter(policyAdapter).recordSpend(msg.sender, amount);
         }
-        _releaseMilestone(a, agreementId, seq);
     }
 
     /// @dev allows the buyer, or a session key bound to the buyer that passes policy.
