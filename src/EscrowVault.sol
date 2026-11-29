@@ -71,6 +71,18 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
         umaOracle = umaOracle_;
     }
 
+    /// @notice configure live UMA dispute params (onlyRole admin): liveness, identifier,
+    /// bond (in disputeCurrency), and the bond currency (USDC once live).
+    function setDisputeConfig(uint256 liveness, bytes32 identifier, uint256 bond, address currency)
+        external
+        onlyRole(DEFAULT_ADMIN_ROLE)
+    {
+        disputeLiveness = liveness;
+        disputeIdentifier = identifier;
+        disputeBond = bond;
+        disputeCurrency = currency;
+    }
+
     // ---------------------------------------------------------------- create
 
     function createAgreement(
