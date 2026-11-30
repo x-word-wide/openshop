@@ -34,6 +34,15 @@ contract FoodBarnHandler {
         try vault.dispatch(address(this), amount) {} catch {}
     }
 
+    function contributeToPot(uint256 amount) external {
+        amount = (amount % 1_000_000 ether) + 1;
+        try vault.contributeToPot(amount) {} catch {}
+    }
+
+    function dispatchUnit() external {
+        try vault.dispatchUnit() {} catch {}
+    }
+
     function refund() external {
         vault.refund();
     }
@@ -45,6 +54,7 @@ contract FoodBarnInvariantHarness is Test {
 
     function setUp() public {
         vault = new FoodBarnVault(address(this));
+        vault.setUnitTarget(9_000);
         handler = new FoodBarnHandler(vault);
         vault.grantRole(vault.RECEIPT_MIRROR_ROLE(), address(handler));
         vault.grantRole(vault.DISPATCHER_ROLE(), address(handler));

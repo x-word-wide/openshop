@@ -38,11 +38,19 @@ contract FoodBarnVault is AccessControl, ReentrancyGuard {
     uint256 public totalPaidOut; // foodPool moved to supplier on dispatch
     uint256 public totalRefunded; // returned to users (cash-equivalent only)
 
+    // Group pot (§4.15): collective funding toward a wholesale unit.
+    uint256 public unitTarget; // kobo — wholesale unit cost
+    uint256 public currentPot; // accumulated kobo toward the next unit
+    uint256 public unlockedUnits; // count of 100%-funded units awaiting dispatch
+
     event Funded(address indexed user, uint256 amount, bytes32 nonce);
     event FoodOnlyMinted(address indexed user, uint256 amount, bytes32 nonce);
     event BoxesMarked(address indexed user, uint256 amount, uint256 food, uint256 fee);
     event Dispatched(address indexed user, uint256 food, uint256 fee);
     event Refunded(address indexed user, uint256 amount);
+    event PotContributed(address indexed user, uint256 amount, uint256 currentPot, uint256 unlockedUnits);
+    event UnitUnlocked(uint256 indexed unit);
+    event UnitDispatched(uint256 unitTarget);
 
     constructor(address admin) {
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
@@ -125,6 +133,39 @@ contract FoodBarnVault is AccessControl, ReentrancyGuard {
         emit Refunded(msg.sender, refundAmount);
     }
 
+    // ---------------------------------------------------------------- group pot
+
+    function setUnitTarget(uint256 kobo) external onlyRole(DISPATCHER_ROLE) {
+        require(kobo > 0, "zero target");
+        unitTarget = kobo;
+    }
+
+    /// @dev contribute foodPool to the shared pot; a unit auto-unlocks at 100% of unitTarget.
+    /// No partial-pot dispatch: a unit unlocks only when fully funded.
+    function contributeToPot(uint256 amountKobo) external {
+        require(unitTarget > 0, "no target");
+        require(amountKobo > 0, "zero amount");
+        Wallet storage w = wallets[msg.sender];
+        require(w.foodPool >= amountKobo, "insufficient pool");
+        w.foodPool -= amountKobo;
+        currentPot += amountKobo;
+        totalBalance -= amountKobo;
+        while (currentPot >= unitTarget) {
+            currentPot -= unitTarget;
+            unlockedUnits += 1;
+            emit UnitUnlocked(unlockedUnits);
+        }
+        emit PotContributed(msg.sender, amountKobo, currentPot, unlockedUnits);
+    }
+
+    /// @dev dispatch an unlocked wholesale unit to the supplier (DISPATCHER_ROLE).
+    function dispatchUnit() external onlyRole(DISPATCHER_ROLE) {
+        require(unlockedUnits >= 1, "no unlocked unit");
+        unlockedUnits -= 1;
+        totalPaidOut += unitTarget;
+        emit UnitDispatched(unitTarget);
+    }
+
     function balanceOf(address user)
         external
         view
@@ -134,8 +175,11 @@ contract FoodBarnVault is AccessControl, ReentrancyGuard {
         return (w.available, w.foodPool, w.foodOnly, w.pendingFee);
     }
 
-    /// @dev conservation: money in == accounted, always.
+    /// @dev conservation: money in == accounted, always. The group pot (currentPot +
+    /// unlockedUnits × unitTarget) is foodPool that left wallets but is still in-system.
     function conserved() external view returns (bool) {
-        return totalCredited == totalBalance + totalTreasury + totalPaidOut + totalRefunded;
+        return
+            totalCredited ==
+            totalBalance + currentPot + unlockedUnits * unitTarget + totalTreasury + totalPaidOut + totalRefunded;
     }
 }

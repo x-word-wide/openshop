@@ -90,4 +90,55 @@ contract FoodBarnVaultTest is Test {
         vault.dispatch(USER, (mark * 9_000) / 10_000);
         assertTrue(vault.conserved());
     }
+
+    // ---- group pot (§4.15) ----
+
+    function test_groupPotAutoUnlock() public {
+        vault.setUnitTarget(9_000);
+        vault.fundWallet(USER, 10_000, keccak256("n1"));
+        vm.prank(USER);
+        vault.markBoxes(10_000); // foodPool = 9000
+        vm.prank(USER);
+        vault.contributeToPot(9_000); // 9000 >= 9000 → unlock
+        assertEq(vault.unlockedUnits(), 1);
+        assertEq(vault.currentPot(), 0);
+        assertTrue(vault.conserved());
+    }
+
+    function test_groupPotMultipleUnlocks() public {
+        vault.setUnitTarget(9_000);
+        vault.fundWallet(USER, 20_000, keccak256("n1"));
+        vm.prank(USER);
+        vault.markBoxes(20_000); // foodPool = 18000
+        vm.prank(USER);
+        vault.contributeToPot(18_000); // 18000 = 2 × 9000
+        assertEq(vault.unlockedUnits(), 2);
+        assertEq(vault.currentPot(), 0);
+        assertTrue(vault.conserved());
+    }
+
+    function test_groupPotNoPartialUnlock() public {
+        vault.setUnitTarget(9_000);
+        vault.fundWallet(USER, 5_000, keccak256("n1"));
+        vm.prank(USER);
+        vault.markBoxes(5_000); // foodPool = 4500
+        vm.prank(USER);
+        vault.contributeToPot(4_500); // 4500 < 9000 → no unlock
+        assertEq(vault.unlockedUnits(), 0);
+        assertEq(vault.currentPot(), 4_500);
+        assertTrue(vault.conserved());
+    }
+
+    function test_groupPotDispatchUnit() public {
+        vault.setUnitTarget(9_000);
+        vault.fundWallet(USER, 10_000, keccak256("n1"));
+        vm.prank(USER);
+        vault.markBoxes(10_000);
+        vm.prank(USER);
+        vault.contributeToPot(9_000);
+        vault.dispatchUnit(); // admin holds DISPATCHER_ROLE
+        assertEq(vault.unlockedUnits(), 0);
+        assertEq(vault.totalPaidOut(), 9_000);
+        assertTrue(vault.conserved());
+    }
 }
