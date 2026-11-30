@@ -7,6 +7,9 @@ import resolverAbiJson from "@/abi/Resolver.json";
 import cfgAbiJson from "@/abi/ProtocolConfig.json";
 import policyAbiJson from "@/abi/PolicyAdapter.json";
 import foodbarnAbiJson from "@/abi/FoodBarnVault.json";
+import slotTradeAbiJson from "@/abi/SlotTrade.json";
+import hubRedemptionAbiJson from "@/abi/HubRedemption.json";
+import circleAbiJson from "@/abi/Circle.json";
 
 export const escrowAbi = escrowAbiJson as Abi;
 export const mirrorAbi = mirrorAbiJson as Abi;
@@ -15,6 +18,9 @@ export const resolverAbi = resolverAbiJson as Abi;
 export const cfgAbi = cfgAbiJson as Abi;
 export const policyAbi = policyAbiJson as Abi;
 export const foodbarnAbi = foodbarnAbiJson as Abi;
+export const slotTradeAbi = slotTradeAbiJson as Abi;
+export const hubRedemptionAbi = hubRedemptionAbiJson as Abi;
+export const circleAbi = circleAbiJson as Abi;
 
 // Chain — default to local Anvil (31337); override for Base Sepolia (84532) via env.
 export const CHAIN_ID = Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? 31337);
@@ -33,6 +39,9 @@ export const CONTRACTS: Record<string, Address> = {
   policy: env("NEXT_PUBLIC_POLICY", "0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9"),
   foodbarn: env("NEXT_PUBLIC_FOODBARN", "0x5FC8d32690cc91D4c39d9d3abcBD16989F875707"),
   mirror: env("NEXT_PUBLIC_MIRROR", "0x0165878A594ca255338adfa4d48449f69242Eb8F"),
+  slotTrade: env("NEXT_PUBLIC_SLOTTRADE", "0x0000000000000000000000000000000000000000"),
+  hubRedemption: env("NEXT_PUBLIC_HUBREDEMPTION", "0x0000000000000000000000000000000000000000"),
+  circle: env("NEXT_PUBLIC_CIRCLE", "0x0000000000000000000000000000000000000000"),
 };
 
 export const EMPTY_BYTES32 = ("0x" + "0".repeat(64)) as `0x${string}`;

@@ -7,6 +7,7 @@ import { useAccount, useWalletClient, usePublicClient } from "wagmi";
 import {
   escrowAbi,
   foodbarnAbi,
+  circleAbi,
   CONTRACTS,
   CHAIN_ID,
   nairaToKobo,
@@ -219,6 +220,69 @@ export default function Page() {
 
   const statusNames: StatusName[] = ["NONE", "FUNDED", "DISPUTED", "SETTLED", "REFUNDED"];
 
+  // ---- Circle (no-bid ROSCA) ----
+  const [circleState, setCircleState] = useState<{
+    cycle: bigint; collected: bigint; capacity: bigint; contribution: bigint; totalPaidOut: bigint; hasTaken: boolean;
+  } | null>(null);
+
+  async function loadCircle() {
+    if (!publicClient || !account) return;
+    try {
+      const [cycle, collected, capacity, contribution, totalPaidOut, hasTaken] = await Promise.all([
+        publicClient.readContract({ address: CONTRACTS.circle, abi: circleAbi, functionName: "cycle" }),
+        publicClient.readContract({ address: CONTRACTS.circle, abi: circleAbi, functionName: "collected" }),
+        publicClient.readContract({ address: CONTRACTS.circle, abi: circleAbi, functionName: "capacity" }),
+        publicClient.readContract({ address: CONTRACTS.circle, abi: circleAbi, functionName: "contribution" }),
+        publicClient.readContract({ address: CONTRACTS.circle, abi: circleAbi, functionName: "totalPaidOut" }),
+        publicClient.readContract({ address: CONTRACTS.circle, abi: circleAbi, functionName: "hasTaken", args: [account] }),
+      ]);
+      setCircleState({ cycle: cycle as bigint, collected: collected as bigint, capacity: capacity as bigint, contribution: contribution as bigint, totalPaidOut: totalPaidOut as bigint, hasTaken: hasTaken as boolean });
+    } catch (e: any) { setError(e?.message ?? "circle read failed"); }
+  }
+
+  async function joinCircle() {
+    if (!requireReady()) return;
+    setBusy(true); setError(null);
+    try {
+      await walletClient!.writeContract({ address: CONTRACTS.circle, abi: circleAbi, functionName: "join", account: account!, args: [] });
+      await loadCircle();
+    } catch (e: any) { setError(e?.message ?? "join failed"); } finally { setBusy(false); }
+  }
+
+  async function settleCircle() {
+    if (!requireReady()) return;
+    setBusy(true); setError(null);
+    try {
+      await walletClient!.writeContract({ address: CONTRACTS.circle, abi: circleAbi, functionName: "settle", account: account!, args: [] });
+      await loadCircle();
+    } catch (e: any) { setError(e?.message ?? "settle failed"); } finally { setBusy(false); }
+  }
+
+  // ---- Group pot ----
+  const [potState, setPotState] = useState<{ unitTarget: bigint; currentPot: bigint; unlockedUnits: bigint } | null>(null);
+  const [potAmount, setPotAmount] = useState("5000");
+
+  async function loadPot() {
+    if (!publicClient) return;
+    try {
+      const [unitTarget, currentPot, unlockedUnits] = await Promise.all([
+        publicClient.readContract({ address: CONTRACTS.foodbarn, abi: foodbarnAbi, functionName: "unitTarget" }),
+        publicClient.readContract({ address: CONTRACTS.foodbarn, abi: foodbarnAbi, functionName: "currentPot" }),
+        publicClient.readContract({ address: CONTRACTS.foodbarn, abi: foodbarnAbi, functionName: "unlockedUnits" }),
+      ]);
+      setPotState({ unitTarget: unitTarget as bigint, currentPot: currentPot as bigint, unlockedUnits: unlockedUnits as bigint });
+    } catch (e: any) { setError(e?.message ?? "pot read failed"); }
+  }
+
+  async function contributeToPot() {
+    if (!requireReady()) return;
+    setBusy(true); setError(null);
+    try {
+      await walletClient!.writeContract({ address: CONTRACTS.foodbarn, abi: foodbarnAbi, functionName: "contributeToPot", account: account!, args: [nairaToKobo(potAmount)] });
+      await loadPot();
+    } catch (e: any) { setError(e?.message ?? "contribute failed"); } finally { setBusy(false); }
+  }
+
   return (
     <main className="mx-auto max-w-3xl p-6 font-sans">
       <header className="flex items-center justify-between border-b border-line pb-4">
@@ -374,6 +438,72 @@ export default function Page() {
               <dt className="text-ink-2">Pending fee (kobo)</dt>
               <dd className="font-mono">{fb.pendingFee.toString()}</dd>
             </div>
+          </dl>
+        )}
+      </section>
+
+      <section className="mt-6 rounded-xl border border-line bg-white p-5">
+        <h2 className="text-sm font-medium uppercase tracking-wide text-ink-2">Group pot</h2>
+        <div className="mt-4 flex items-center gap-3">
+          <input
+            value={potAmount}
+            onChange={(e) => setPotAmount(e.target.value)}
+            placeholder="Contribute (NGN)"
+            className="w-48 rounded-lg border border-line px-3 py-2 font-mono text-sm"
+          />
+          <button
+            onClick={contributeToPot}
+            disabled={busy || !isConnected}
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          >
+            Contribute
+          </button>
+          <button
+            onClick={loadPot}
+            className="rounded-lg border border-line px-4 py-2 text-sm text-ink-2"
+          >
+            Load pot
+          </button>
+        </div>
+        {potState && (
+          <dl className="mt-4 grid grid-cols-3 gap-3 text-sm">
+            <div><dt className="text-ink-2">Unit target</dt><dd className="font-mono">{potState.unitTarget.toString()}</dd></div>
+            <div><dt className="text-ink-2">Current pot</dt><dd className="font-mono">{potState.currentPot.toString()}</dd></div>
+            <div><dt className="text-ink-2">Unlocked units</dt><dd className="font-mono">{potState.unlockedUnits.toString()}</dd></div>
+          </dl>
+        )}
+      </section>
+
+      <section className="mt-6 rounded-xl border border-line bg-white p-5">
+        <h2 className="text-sm font-medium uppercase tracking-wide text-ink-2">Circle (Ajo)</h2>
+        <div className="mt-4 flex items-center gap-3">
+          <button
+            onClick={joinCircle}
+            disabled={busy || !isConnected}
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          >
+            Join circle
+          </button>
+          <button
+            onClick={settleCircle}
+            disabled={busy || !isConnected}
+            className="rounded-lg border border-positive px-4 py-2 text-sm font-medium text-positive disabled:opacity-50"
+          >
+            Settle (longest waiter)
+          </button>
+          <button
+            onClick={loadCircle}
+            className="rounded-lg border border-line px-4 py-2 text-sm text-ink-2"
+          >
+            Load circle
+          </button>
+        </div>
+        {circleState && (
+          <dl className="mt-4 grid grid-cols-3 gap-3 text-sm">
+            <div><dt className="text-ink-2">Cycle</dt><dd className="font-mono">{circleState.cycle.toString()}</dd></div>
+            <div><dt className="text-ink-2">Collected / target</dt><dd className="font-mono">{circleState.collected.toString()} / {(circleState.capacity * circleState.contribution).toString()}</dd></div>
+            <div><dt className="text-ink-2">Paid out</dt><dd className="font-mono">{circleState.totalPaidOut.toString()}</dd></div>
+            <div><dt className="text-ink-2">You took the pot</dt><dd className="font-mono">{circleState.hasTaken ? "yes" : "no"}</dd></div>
           </dl>
         )}
       </section>
