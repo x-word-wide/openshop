@@ -10,6 +10,9 @@ import {ProtocolConfig} from "../src/ProtocolConfig.sol";
 import {ReceiptMirrorAdapter} from "../src/ReceiptMirrorAdapter.sol";
 import {PolicyAdapter} from "../src/PolicyAdapter.sol";
 import {FoodBarnVault} from "../src/FoodBarnVault.sol";
+import {SlotTrade} from "../src/SlotTrade.sol";
+import {HubRedemption} from "../src/HubRedemption.sol";
+import {Circle} from "../src/Circle.sol";
 
 /// @notice Deploys the full v1 Shop on-chain core and wires the roles.
 /// Run: `PRIVATE_KEY=0x... forge script script/Deploy.s.sol:Deploy --rpc-url base --broadcast`
@@ -26,6 +29,9 @@ contract Deploy is Script {
         address cfg = address(new ProtocolConfig(deployer));
         address policy = address(new PolicyAdapter(deployer));
         address foodbarn = address(new FoodBarnVault(deployer));
+        address slotTrade = address(new SlotTrade(deployer));
+        address hubRedemption = address(new HubRedemption(deployer));
+        address circle = address(new Circle(30, 100, deployer)); // 30 seats, ₦1.00/cycle (demo)
 
         // v1 attestors: Anchor + OpenShop oracle (2-of-3 structure, 2 required).
         // Replace att[1] with the real oracle signer at deploy time.
@@ -50,5 +56,8 @@ contract Deploy is Script {
         console.log("PolicyAdapter:", policy);
         console.log("ReceiptMirrorAdapter:", mirror);
         console.log("FoodBarnVault:", foodbarn);
+        console.log("SlotTrade:", slotTrade);
+        console.log("HubRedemption:", hubRedemption);
+        console.log("Circle:", circle);
     }
 }
