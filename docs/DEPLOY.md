@@ -19,6 +19,9 @@ PRIVATE_KEY=0x<funded-key> forge script script/Deploy.s.sol:Deploy \
 #    (web/lib/contracts.ts, or set NEXT_PUBLIC_* env vars)
 # 4. point the web app at Sepolia
 NEXT_PUBLIC_CHAIN_ID=84532 NEXT_PUBLIC_RPC_URL=https://sepolia.base.org npm run dev
+# 5. bootstrap KYC (createAgreement enforces isVerifiedAccount on buyer+seller)
+PRIVATE_KEY=0x<verifier> forge script script/Kyc.s.sol:Kyc \
+  --rpc-url https://sepolia.base.org --broadcast
 ```
 
 The `Deploy.s.sol` already wires roles correctly: the `ReceiptMirrorAdapter` becomes the
