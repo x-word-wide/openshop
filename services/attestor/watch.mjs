@@ -6,9 +6,9 @@ import { attestAndCredit } from './attestor.mjs';
 
 function isCredit(tx, amountKobo) {
   const a = tx?.attributes ?? {};
-  // Anchor credits are positive amounts on a DepositAccount; match on amount.
+  // Anchor credits: `direction: "Credit"` with an `amount` in kobo.
   const amt = a.amount ?? a.value;
-  return amt !== undefined && BigInt(amt) >= BigInt(amountKobo) && /credit/i.test(a.type ?? '');
+  return amt !== undefined && BigInt(amt) >= BigInt(amountKobo) && /credit/i.test(a.direction ?? '');
 }
 
 export async function watchForFunding({
