@@ -15,8 +15,8 @@ export const cfgAbi = cfgAbiJson as Abi;
 export const policyAbi = policyAbiJson as Abi;
 export const mirrorAbi = mirrorAbiJson as Abi;
 
-// WalletConnect project id — create one free at cloud.walletconnect.com and paste it here.
-export const WC_PROJECT_ID = "00000000000000000000000000000000";
+// WalletConnect (Reown) project id — from dashboard.reown.com.
+export const WC_PROJECT_ID = "6485812047a9a04d8be5f1474f72a3ab";
 
 // Chain — Base Sepolia (84532), a public testnet.
 export const CHAIN_ID = 84532;
