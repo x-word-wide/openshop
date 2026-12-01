@@ -1,8 +1,9 @@
 # OpenShop — Deployment & Launch Runbook (v1)
 
-Covers the three remaining gated steps: **deploy to Base Sepolia**, **wire live UMA
-disputes**, and **hand off to auditors**. Each is a short command/set once the one
-external input per step exists.
+**Status:** Base Sepolia is deployed (10 contracts), the fiat rail (Anchor → attest →
+credit) is code-complete and its 2-of-2 attestor keys are verified against the live
+mirror. Remaining gates: **live UMA disputes** (treasury USDC), **Anchor sandbox IP
+whitelist** (for the live funding run), and **auditor + counsel handoff**.
 
 ## 1. Deploy to Base Sepolia
 
@@ -66,11 +67,36 @@ Commission **two** audits (build plan §8):
 Plus **Nigerian counsel** for: the Anchor partnership contract, CBN 2026 framework, the
 Receipt-Mirror-as-claim (not deposit) design, and the EAS attestation.
 
-## The one remaining unknown
+## 4. Fiat rail on Sepolia (code-complete)
 
-The Anchor API key still returns `403 Forbidden` (account-level, being handled with Anchor).
-Once that clears, the live funding loop is one command:
+The Anchor → attest → credit loop is wired to the live Sepolia deployment:
+
+- `services/config.mjs` — Sepolia chain/addresses + the 2-of-2 attestor keys
+  (`[deployer, keccak256("open-shop-oracle")]`), matching `Deploy.s.sol`.
+- `services/attestor/sepolia-live.mjs` — full `provision NUBAN → BookTransfer ₦ →
+  detect inbound → attest → credit → FUNDED` against live Sepolia.
+
+Run it with:
 
 ```sh
-node services/attestor/watch-demo.mjs   # real detectInbound → attest → credit
+node services/attestor/sepolia-live.mjs
+```
+
+**One external blocker remains:** the Anchor sandbox key (`K0nP8`) is IP-whitelisted and
+the dev machine's IP rotates (mobile/carrier). For the live run, either clear the sandbox
+key's IP whitelist (recommended — sandbox has no real funds) or develop through a
+fixed-IP VPN.
+
+## Remaining gates (not yet done)
+
+| Gate | Input needed |
+|---|---|
+| Live UMA disputes (§2) | treasury USDC on Base |
+| Live fiat funding run | Anchor sandbox IP whitelist cleared |
+| Audits + counsel (§3) | engagement |
+
+The one command once Anchor is open:
+
+```sh
+node services/attestor/sepolia-live.mjs   # real detectInbound → attest → credit on Sepolia
 ```
