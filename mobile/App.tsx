@@ -55,7 +55,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const [seller, setSeller] = useState("0x0000000000000000000000000000000000000000");
+  const [seller, setSeller] = useState("0x000000000000000000000000000000000000dEaD");
   const [amountNaira, setAmountNaira] = useState("9900");
   const [feeBps, setFeeBps] = useState("100");
   const [windowDays, setWindowDays] = useState("7");

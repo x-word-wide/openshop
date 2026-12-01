@@ -35,7 +35,7 @@ export default function Page() {
   } | null>(null);
 
   // form
-  const [seller, setSeller] = useState<Address>("0x0000000000000000000000000000000000000000");
+  const [seller, setSeller] = useState<Address>("0x000000000000000000000000000000000000dEaD");
   const [amountNaira, setAmountNaira] = useState("9900");
   const [feeBps, setFeeBps] = useState("100");
   const [windowDays, setWindowDays] = useState("7");
