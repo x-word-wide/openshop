@@ -18,19 +18,22 @@ export const mirrorAbi = mirrorAbiJson as Abi;
 // WalletConnect project id — create one free at cloud.walletconnect.com and paste it here.
 export const WC_PROJECT_ID = "00000000000000000000000000000000";
 
-// Chain — default local Anvil; switch to 84532 (Base Sepolia) for a public testnet.
-export const CHAIN_ID = 31337;
-export const RPC_URL = "http://localhost:8545";
+// Chain — Base Sepolia (84532), a public testnet.
+export const CHAIN_ID = 84532;
+export const RPC_URL = "https://sepolia.base.org";
 
-// Deterministic Anvil addresses (forge script script/Deploy.s.sol). Override for a live chain.
+// Base Sepolia deployment (forge script script/Deploy.s.sol:Deploy --broadcast).
 export const CONTRACTS: Record<string, Address> = {
-  escrow: "0x5FbDB2315678afecb367f032d93F642f64180aa3",
-  kyc: "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512",
-  resolver: "0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0",
-  config: "0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9",
-  policy: "0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9",
-  foodbarn: "0x5FC8d32690cc91D4c39d9d3abcBD16989F875707",
-  mirror: "0x0165878A594ca255338adfa4d48449f69242Eb8F",
+  escrow: "0xFb128C555925B39D12C6119283103A4777bb3B00",
+  kyc: "0xFEA95aAacC1433aa01967DCD4aF7b1CEdB67dD7e",
+  resolver: "0xc341c46B707008c63cF5990eef5Cd0704923a253",
+  config: "0x14ca0C0c7Bf095bc4AF2255c2b62Fa886C092aC8",
+  policy: "0x9D313e335Dd59EbEAb17B404Ca31A3d1DfdDBF55",
+  foodbarn: "0x73f1741268974233C7fF08273B491f84cf9305E0",
+  mirror: "0x1CA1eF8fFe5a57b16746E55807D242Cf9D81D8fD",
+  slotTrade: "0xd167B5CD6835898465e49A0523e7a7d1816ef772",
+  hubRedemption: "0x42Eb3C4D3f1ce0c4B20D2FA756ddDD2699932B6A",
+  circle: "0xe64dF971e57c8333F677BB6c6e2bc80B047AAADA",
 };
 
 export const EMPTY_BYTES32 = ("0x" + "0".repeat(64)) as `0x${string}`;
