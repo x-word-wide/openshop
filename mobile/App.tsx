@@ -25,6 +25,7 @@ import {
 import {
   escrowAbi,
   foodbarnAbi,
+  circleAbi,
   CONTRACTS,
   CHAIN_ID,
   RPC_URL,
@@ -67,6 +68,13 @@ export default function App() {
 
   const [fb, setFb] = useState<{ available: bigint; foodPool: bigint; foodOnly: bigint; pendingFee: bigint } | null>(null);
   const [fbMark, setFbMark] = useState("5000");
+
+  const [circleState, setCircleState] = useState<{
+    cycle: bigint; collected: bigint; capacity: bigint; contribution: bigint; totalPaidOut: bigint; hasTaken: boolean;
+  } | null>(null);
+
+  const [potState, setPotState] = useState<{ unitTarget: bigint; currentPot: bigint; unlockedUnits: bigint } | null>(null);
+  const [potAmount, setPotAmount] = useState("5000");
 
   function walletClient() {
     return createWalletClient({ chain, transport: custom(provider as any) });
@@ -206,6 +214,84 @@ export default function App() {
     }
   }
 
+  async function loadCircle() {
+    if (!isConnected) return;
+    try {
+      const [cycle, collected, capacity, contribution, totalPaidOut, hasTaken] = await Promise.all([
+        publicClient.readContract({ address: CONTRACTS.circle, abi: circleAbi, functionName: "cycle" }),
+        publicClient.readContract({ address: CONTRACTS.circle, abi: circleAbi, functionName: "collected" }),
+        publicClient.readContract({ address: CONTRACTS.circle, abi: circleAbi, functionName: "capacity" }),
+        publicClient.readContract({ address: CONTRACTS.circle, abi: circleAbi, functionName: "contribution" }),
+        publicClient.readContract({ address: CONTRACTS.circle, abi: circleAbi, functionName: "totalPaidOut" }),
+        publicClient.readContract({ address: CONTRACTS.circle, abi: circleAbi, functionName: "hasTaken", args: [account] }),
+      ]);
+      setCircleState({ cycle: cycle as bigint, collected: collected as bigint, capacity: capacity as bigint, contribution: contribution as bigint, totalPaidOut: totalPaidOut as bigint, hasTaken: hasTaken as boolean });
+    } catch (e: any) {
+      setError(e?.message ?? "circle read failed");
+    }
+  }
+
+  async function joinCircle() {
+    if (!requireReady()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await walletClient().writeContract({
+        address: CONTRACTS.circle, abi: circleAbi, functionName: "join", account, args: [],
+      });
+      await loadCircle();
+    } catch (e: any) {
+      setError(e?.message ?? "join failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function settleCircle() {
+    if (!requireReady()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await walletClient().writeContract({
+        address: CONTRACTS.circle, abi: circleAbi, functionName: "settle", account, args: [],
+      });
+      await loadCircle();
+    } catch (e: any) {
+      setError(e?.message ?? "settle failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadPot() {
+    try {
+      const [unitTarget, currentPot, unlockedUnits] = await Promise.all([
+        publicClient.readContract({ address: CONTRACTS.foodbarn, abi: foodbarnAbi, functionName: "unitTarget" }),
+        publicClient.readContract({ address: CONTRACTS.foodbarn, abi: foodbarnAbi, functionName: "currentPot" }),
+        publicClient.readContract({ address: CONTRACTS.foodbarn, abi: foodbarnAbi, functionName: "unlockedUnits" }),
+      ]);
+      setPotState({ unitTarget: unitTarget as bigint, currentPot: currentPot as bigint, unlockedUnits: unlockedUnits as bigint });
+    } catch (e: any) {
+      setError(e?.message ?? "pot read failed");
+    }
+  }
+
+  async function contributeToPot() {
+    if (!requireReady()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await walletClient().writeContract({
+        address: CONTRACTS.foodbarn, abi: foodbarnAbi, functionName: "contributeToPot", account, args: [nairaToKobo(potAmount)],
+      });
+      await loadPot();
+    } catch (e: any) {
+      setError(e?.message ?? "contribute failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <View style={styles.root}>
       <WalletConnectModal
@@ -275,6 +361,45 @@ export default function App() {
             <Text style={styles.mono}>Food pool: {fb.foodPool.toString()}</Text>
             <Text style={styles.mono}>Food-only: {fb.foodOnly.toString()}</Text>
             <Text style={styles.mono}>Pending fee: {fb.pendingFee.toString()}</Text>
+          </View>
+        )}
+
+        <Text style={styles.sectionTitle}>Group pot</Text>
+        <TextInput style={styles.input} value={potAmount} onChangeText={setPotAmount} placeholder="Contribute (NGN)" placeholderTextColor="#999" keyboardType="numeric" />
+        <View style={styles.row}>
+          <Pressable style={styles.primaryBtn} onPress={contributeToPot} disabled={!isConnected || busy}>
+            <Text style={styles.primaryBtnText}>Contribute</Text>
+          </Pressable>
+          <Pressable style={styles.secondaryBtn} onPress={loadPot}>
+            <Text style={styles.secondaryBtnText}>Load pot</Text>
+          </Pressable>
+        </View>
+        {potState && (
+          <View style={styles.card}>
+            <Text style={styles.mono}>Unit target: {potState.unitTarget.toString()}</Text>
+            <Text style={styles.mono}>Current pot: {potState.currentPot.toString()}</Text>
+            <Text style={styles.mono}>Unlocked units: {potState.unlockedUnits.toString()}</Text>
+          </View>
+        )}
+
+        <Text style={styles.sectionTitle}>Circle (Ajo)</Text>
+        <View style={styles.row}>
+          <Pressable style={styles.primaryBtn} onPress={joinCircle} disabled={!isConnected || busy}>
+            <Text style={styles.primaryBtnText}>Join</Text>
+          </Pressable>
+          <Pressable style={styles.secondaryBtn} onPress={settleCircle} disabled={!isConnected || busy}>
+            <Text style={styles.secondaryBtnText}>Settle</Text>
+          </Pressable>
+        </View>
+        <Pressable style={styles.secondaryBtn} onPress={loadCircle}>
+          <Text style={styles.secondaryBtnText}>Load circle</Text>
+        </Pressable>
+        {circleState && (
+          <View style={styles.card}>
+            <Text style={styles.mono}>Cycle: {circleState.cycle.toString()}</Text>
+            <Text style={styles.mono}>Collected / target: {circleState.collected.toString()} / {(circleState.capacity * circleState.contribution).toString()}</Text>
+            <Text style={styles.mono}>Paid out: {circleState.totalPaidOut.toString()}</Text>
+            <Text style={styles.mono}>You took the pot: {circleState.hasTaken ? "yes" : "no"}</Text>
           </View>
         )}
       </ScrollView>

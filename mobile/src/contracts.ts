@@ -6,6 +6,7 @@ import resolverAbiJson from "../abi/Resolver.json";
 import cfgAbiJson from "../abi/ProtocolConfig.json";
 import policyAbiJson from "../abi/PolicyAdapter.json";
 import mirrorAbiJson from "../abi/ReceiptMirrorAdapter.json";
+import circleAbiJson from "../abi/Circle.json";
 
 export const escrowAbi = escrowAbiJson as Abi;
 export const foodbarnAbi = foodbarnAbiJson as Abi;
@@ -14,6 +15,7 @@ export const resolverAbi = resolverAbiJson as Abi;
 export const cfgAbi = cfgAbiJson as Abi;
 export const policyAbi = policyAbiJson as Abi;
 export const mirrorAbi = mirrorAbiJson as Abi;
+export const circleAbi = circleAbiJson as Abi;
 
 // WalletConnect (Reown) project id — from dashboard.reown.com.
 export const WC_PROJECT_ID = "6485812047a9a04d8be5f1474f72a3ab";
