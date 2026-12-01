@@ -26,6 +26,7 @@ import {
   escrowAbi,
   foodbarnAbi,
   circleAbi,
+  slotTradeAbi,
   CONTRACTS,
   CHAIN_ID,
   RPC_URL,
@@ -45,6 +46,7 @@ const chain = defineChain({
 const publicClient = createPublicClient({ chain, transport: http(RPC_URL) });
 
 const statusNames = ["NONE", "FUNDED", "DISPUTED", "SETTLED", "REFUNDED"];
+const slotStatusNames = ["OPEN", "BID", "ACCEPTED", "DECLINED", "FROZEN"];
 
 export default function App() {
   const { open, provider, isConnected, address } = useWalletConnectModal();
@@ -75,6 +77,11 @@ export default function App() {
 
   const [potState, setPotState] = useState<{ unitTarget: bigint; currentPot: bigint; unlockedUnits: bigint } | null>(null);
   const [potAmount, setPotAmount] = useState("5000");
+
+  const [slotBalance, setSlotBalance] = useState<bigint | null>(null);
+  const [slotId, setSlotId] = useState("");
+  const [slotAsk, setSlotAsk] = useState("");
+  const [slot, setSlot] = useState<{ seller: Address; askPrice: bigint; bidder: Address; bid: bigint; bidFee: bigint; status: number } | null>(null);
 
   function walletClient() {
     return createWalletClient({ chain, transport: custom(provider as any) });
@@ -292,6 +299,114 @@ export default function App() {
     }
   }
 
+  async function loadSlotBalance() {
+    if (!isConnected) return;
+    try {
+      const b = await publicClient.readContract({ address: CONTRACTS.slotTrade, abi: slotTradeAbi, functionName: "balances", args: [account] });
+      setSlotBalance(b as bigint);
+    } catch (e: any) {
+      setError(e?.message ?? "slot balance read failed");
+    }
+  }
+
+  async function loadSlot() {
+    try {
+      const s = (await publicClient.readContract({ address: CONTRACTS.slotTrade, abi: slotTradeAbi, functionName: "slots", args: [BigInt(slotId)] })) as [Address, bigint, Address, bigint, bigint, number];
+      setSlot({ seller: s[0], askPrice: s[1], bidder: s[2], bid: s[3], bidFee: s[4], status: s[5] });
+    } catch (e: any) {
+      setError(e?.message ?? "slot read failed");
+    }
+  }
+
+  async function listSlot() {
+    if (!requireReady()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const hash = await walletClient().writeContract({
+        address: CONTRACTS.slotTrade, abi: slotTradeAbi, functionName: "listSlot", account, args: [nairaToKobo(slotAsk)],
+      });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      for (const log of receipt.logs) {
+        try {
+          const d = decodeEventLog({ abi: slotTradeAbi, data: log.data, topics: log.topics });
+          if (d.eventName === "SlotListed") { setSlotId((d.args as any).slotId.toString()); break; }
+        } catch {}
+      }
+      await loadSlotBalance();
+    } catch (e: any) {
+      setError(e?.message ?? "list failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function bidSlot() {
+    if (!requireReady()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await walletClient().writeContract({
+        address: CONTRACTS.slotTrade, abi: slotTradeAbi, functionName: "bidOnSlot", account, args: [BigInt(slotId)],
+      });
+      await loadSlot();
+      await loadSlotBalance();
+    } catch (e: any) {
+      setError(e?.message ?? "bid failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function acceptSlot() {
+    if (!requireReady()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await walletClient().writeContract({
+        address: CONTRACTS.slotTrade, abi: slotTradeAbi, functionName: "acceptSlot", account, args: [BigInt(slotId)],
+      });
+      await loadSlot();
+      await loadSlotBalance();
+    } catch (e: any) {
+      setError(e?.message ?? "accept failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function declineSlot() {
+    if (!requireReady()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await walletClient().writeContract({
+        address: CONTRACTS.slotTrade, abi: slotTradeAbi, functionName: "declineSlot", account, args: [BigInt(slotId)],
+      });
+      await loadSlot();
+    } catch (e: any) {
+      setError(e?.message ?? "decline failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function freezeSlot() {
+    if (!requireReady()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await walletClient().writeContract({
+        address: CONTRACTS.slotTrade, abi: slotTradeAbi, functionName: "freezeSlot", account, args: [BigInt(slotId)],
+      });
+      await loadSlot();
+    } catch (e: any) {
+      setError(e?.message ?? "freeze failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <View style={styles.root}>
       <WalletConnectModal
@@ -400,6 +515,50 @@ export default function App() {
             <Text style={styles.mono}>Collected / target: {circleState.collected.toString()} / {(circleState.capacity * circleState.contribution).toString()}</Text>
             <Text style={styles.mono}>Paid out: {circleState.totalPaidOut.toString()}</Text>
             <Text style={styles.mono}>You took the pot: {circleState.hasTaken ? "yes" : "no"}</Text>
+          </View>
+        )}
+
+        <Text style={styles.sectionTitle}>Slot trading</Text>
+        <TextInput style={styles.input} value={slotAsk} onChangeText={setSlotAsk} placeholder="Ask price (NGN)" placeholderTextColor="#999" keyboardType="numeric" />
+        <View style={styles.row}>
+          <Pressable style={styles.primaryBtn} onPress={listSlot} disabled={!isConnected || busy}>
+            <Text style={styles.primaryBtnText}>List slot</Text>
+          </Pressable>
+          <Pressable style={styles.secondaryBtn} onPress={loadSlotBalance}>
+            <Text style={styles.secondaryBtnText}>Load balance</Text>
+          </Pressable>
+        </View>
+        <TextInput style={styles.input} value={slotId} onChangeText={setSlotId} placeholder="Slot #" placeholderTextColor="#999" keyboardType="numeric" />
+        <View style={styles.row}>
+          <Pressable style={styles.primaryBtn} onPress={bidSlot} disabled={!isConnected || busy}>
+            <Text style={styles.primaryBtnText}>Bid</Text>
+          </Pressable>
+          <Pressable style={styles.secondaryBtn} onPress={loadSlot}>
+            <Text style={styles.secondaryBtnText}>Load slot</Text>
+          </Pressable>
+        </View>
+        <View style={styles.row}>
+          <Pressable style={styles.secondaryBtn} onPress={acceptSlot} disabled={!isConnected || busy}>
+            <Text style={styles.secondaryBtnText}>Accept</Text>
+          </Pressable>
+          <Pressable style={[styles.secondaryBtn, styles.danger]} onPress={declineSlot} disabled={!isConnected || busy}>
+            <Text style={styles.dangerText}>Decline</Text>
+          </Pressable>
+          <Pressable style={styles.secondaryBtn} onPress={freezeSlot} disabled={!isConnected || busy}>
+            <Text style={styles.secondaryBtnText}>Freeze</Text>
+          </Pressable>
+        </View>
+        {slotBalance !== null && (
+          <Text style={styles.mono}>Balance: {slotBalance.toString()} kobo</Text>
+        )}
+        {slot && (
+          <View style={styles.card}>
+            <Text style={styles.mono}>Seller: {slot.seller}</Text>
+            <Text style={styles.mono}>Ask: {slot.askPrice.toString()} kobo</Text>
+            <Text style={styles.mono}>Bidder: {slot.bidder === "0x0000000000000000000000000000000000000000" ? "—" : slot.bidder}</Text>
+            <Text style={styles.mono}>Bid: {slot.bid.toString()} kobo</Text>
+            <Text style={styles.mono}>Bid fee: {slot.bidFee.toString()} kobo</Text>
+            <Text style={styles.mono}>Status: {slotStatusNames[slot.status] ?? slot.status}</Text>
           </View>
         )}
       </ScrollView>

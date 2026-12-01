@@ -8,6 +8,7 @@ import {
   escrowAbi,
   foodbarnAbi,
   circleAbi,
+  slotTradeAbi,
   CONTRACTS,
   CHAIN_ID,
   nairaToKobo,
@@ -219,6 +220,7 @@ export default function Page() {
   }
 
   const statusNames: StatusName[] = ["NONE", "FUNDED", "DISPUTED", "SETTLED", "REFUNDED"];
+  const slotStatusNames = ["OPEN", "BID", "ACCEPTED", "DECLINED", "FROZEN"];
 
   // ---- Circle (no-bid ROSCA) ----
   const [circleState, setCircleState] = useState<{
@@ -262,6 +264,12 @@ export default function Page() {
   const [potState, setPotState] = useState<{ unitTarget: bigint; currentPot: bigint; unlockedUnits: bigint } | null>(null);
   const [potAmount, setPotAmount] = useState("5000");
 
+  // ---- Slot trading ----
+  const [slotBalance, setSlotBalance] = useState<bigint | null>(null);
+  const [slotId, setSlotId] = useState("");
+  const [slotAsk, setSlotAsk] = useState("");
+  const [slot, setSlot] = useState<{ seller: Address; askPrice: bigint; bidder: Address; bid: bigint; bidFee: bigint; status: number } | null>(null);
+
   async function loadPot() {
     if (!publicClient) return;
     try {
@@ -281,6 +289,75 @@ export default function Page() {
       await walletClient!.writeContract({ address: CONTRACTS.foodbarn, abi: foodbarnAbi, functionName: "contributeToPot", account: account!, args: [nairaToKobo(potAmount)] });
       await loadPot();
     } catch (e: any) { setError(e?.message ?? "contribute failed"); } finally { setBusy(false); }
+  }
+
+  // ---- Slot trading ----
+  async function loadSlotBalance() {
+    if (!account || !publicClient) return;
+    try {
+      const b = await publicClient.readContract({ address: CONTRACTS.slotTrade, abi: slotTradeAbi, functionName: "balances", args: [account] });
+      setSlotBalance(b as bigint);
+    } catch (e: any) { setError(e?.message ?? "slot balance read failed"); }
+  }
+
+  async function loadSlot() {
+    if (!publicClient) return;
+    try {
+      const s = (await publicClient.readContract({ address: CONTRACTS.slotTrade, abi: slotTradeAbi, functionName: "slots", args: [BigInt(slotId)] })) as [Address, bigint, Address, bigint, bigint, number];
+      setSlot({ seller: s[0], askPrice: s[1], bidder: s[2], bid: s[3], bidFee: s[4], status: s[5] });
+    } catch (e: any) { setError(e?.message ?? "slot read failed"); }
+  }
+
+  async function listSlot() {
+    if (!requireReady()) return;
+    setBusy(true); setError(null);
+    try {
+      const hash = await walletClient!.writeContract({ address: CONTRACTS.slotTrade, abi: slotTradeAbi, functionName: "listSlot", account: account!, args: [nairaToKobo(slotAsk)] });
+      const receipt = await publicClient!.waitForTransactionReceipt({ hash });
+      for (const log of receipt.logs) {
+        try {
+          const d = decodeEventLog({ abi: slotTradeAbi, data: log.data, topics: log.topics });
+          if (d.eventName === "SlotListed") { setSlotId((d.args as any).slotId.toString()); break; }
+        } catch { /* not this log */ }
+      }
+      await loadSlotBalance();
+    } catch (e: any) { setError(e?.message ?? "list failed"); } finally { setBusy(false); }
+  }
+
+  async function bidSlot() {
+    if (!requireReady()) return;
+    setBusy(true); setError(null);
+    try {
+      await walletClient!.writeContract({ address: CONTRACTS.slotTrade, abi: slotTradeAbi, functionName: "bidOnSlot", account: account!, args: [BigInt(slotId)] });
+      await loadSlot(); await loadSlotBalance();
+    } catch (e: any) { setError(e?.message ?? "bid failed"); } finally { setBusy(false); }
+  }
+
+  async function acceptSlot() {
+    if (!requireReady()) return;
+    setBusy(true); setError(null);
+    try {
+      await walletClient!.writeContract({ address: CONTRACTS.slotTrade, abi: slotTradeAbi, functionName: "acceptSlot", account: account!, args: [BigInt(slotId)] });
+      await loadSlot(); await loadSlotBalance();
+    } catch (e: any) { setError(e?.message ?? "accept failed"); } finally { setBusy(false); }
+  }
+
+  async function declineSlot() {
+    if (!requireReady()) return;
+    setBusy(true); setError(null);
+    try {
+      await walletClient!.writeContract({ address: CONTRACTS.slotTrade, abi: slotTradeAbi, functionName: "declineSlot", account: account!, args: [BigInt(slotId)] });
+      await loadSlot();
+    } catch (e: any) { setError(e?.message ?? "decline failed"); } finally { setBusy(false); }
+  }
+
+  async function freezeSlot() {
+    if (!requireReady()) return;
+    setBusy(true); setError(null);
+    try {
+      await walletClient!.writeContract({ address: CONTRACTS.slotTrade, abi: slotTradeAbi, functionName: "freezeSlot", account: account!, args: [BigInt(slotId)] });
+      await loadSlot();
+    } catch (e: any) { setError(e?.message ?? "freeze failed"); } finally { setBusy(false); }
   }
 
   return (
@@ -504,6 +581,42 @@ export default function Page() {
             <div><dt className="text-ink-2">Collected / target</dt><dd className="font-mono">{circleState.collected.toString()} / {(circleState.capacity * circleState.contribution).toString()}</dd></div>
             <div><dt className="text-ink-2">Paid out</dt><dd className="font-mono">{circleState.totalPaidOut.toString()}</dd></div>
             <div><dt className="text-ink-2">You took the pot</dt><dd className="font-mono">{circleState.hasTaken ? "yes" : "no"}</dd></div>
+          </dl>
+        )}
+      </section>
+
+      <section className="mt-6 rounded-xl border border-line bg-white p-5">
+        <h2 className="text-sm font-medium uppercase tracking-wide text-ink-2">Slot trading</h2>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <label className="text-sm">
+            <span className="block text-ink-2">Ask price (NGN)</span>
+            <input value={slotAsk} onChange={(e) => setSlotAsk(e.target.value)} className="mt-1 w-40 rounded-lg border border-line px-3 py-2 font-mono text-sm" />
+          </label>
+          <button onClick={listSlot} disabled={busy || !isConnected} className="mt-5 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50">List slot</button>
+          <label className="text-sm">
+            <span className="block text-ink-2">Slot #</span>
+            <input value={slotId} onChange={(e) => setSlotId(e.target.value)} className="mt-1 w-40 rounded-lg border border-line px-3 py-2 font-mono text-sm" />
+          </label>
+          <button onClick={loadSlot} className="mt-5 rounded-lg border border-line px-4 py-2 text-sm text-ink-2">Load slot</button>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button onClick={bidSlot} disabled={busy || !isConnected} className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50">Bid</button>
+          <button onClick={acceptSlot} disabled={busy || !isConnected} className="rounded-lg border border-positive px-4 py-2 text-sm font-medium text-positive disabled:opacity-50">Accept</button>
+          <button onClick={declineSlot} disabled={busy || !isConnected} className="rounded-lg border border-negative px-4 py-2 text-sm font-medium text-negative disabled:opacity-50">Decline</button>
+          <button onClick={freezeSlot} disabled={busy || !isConnected} className="rounded-lg border border-line px-4 py-2 text-sm text-ink-2 disabled:opacity-50">Freeze</button>
+          <button onClick={loadSlotBalance} className="rounded-lg border border-line px-4 py-2 text-sm text-ink-2">Load balance</button>
+        </div>
+        {slotBalance !== null && (
+          <p className="mt-3 text-sm text-ink-2">Your balance: <span className="font-mono">{slotBalance.toString()}</span> kobo</p>
+        )}
+        {slot && (
+          <dl className="mt-4 grid grid-cols-3 gap-3 text-sm">
+            <div><dt className="text-ink-2">Seller</dt><dd className="break-all font-mono text-xs">{slot.seller}</dd></div>
+            <div><dt className="text-ink-2">Ask (kobo)</dt><dd className="font-mono">{slot.askPrice.toString()}</dd></div>
+            <div><dt className="text-ink-2">Bidder</dt><dd className="break-all font-mono text-xs">{slot.bidder === "0x0000000000000000000000000000000000000000" ? "—" : slot.bidder}</dd></div>
+            <div><dt className="text-ink-2">Bid (kobo)</dt><dd className="font-mono">{slot.bid.toString()}</dd></div>
+            <div><dt className="text-ink-2">Bid fee (kobo)</dt><dd className="font-mono">{slot.bidFee.toString()}</dd></div>
+            <div><dt className="text-ink-2">Status</dt><dd className="font-mono">{slotStatusNames[slot.status] ?? slot.status}</dd></div>
           </dl>
         )}
       </section>
