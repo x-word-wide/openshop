@@ -14,6 +14,7 @@ import {SlotTrade} from "../src/SlotTrade.sol";
 import {HubRedemption} from "../src/HubRedemption.sol";
 import {Circle} from "../src/Circle.sol";
 import {OpenShopAccountFactory} from "../src/OpenShopAccountFactory.sol";
+import {OpenShopPaymaster} from "../src/OpenShopPaymaster.sol";
 import {ReputationStake} from "../src/ReputationStake.sol";
 import {StakeMarketFactory} from "../src/StakeMarketFactory.sol";
 import {StakeAMM} from "../src/StakeAMM.sol";
@@ -46,6 +47,7 @@ contract Deploy is Script {
         address hubRedemption = address(new HubRedemption(deployer));
         address circle = address(new Circle(30, 100, deployer)); // 30 seats, ₦1.00/cycle (demo)
         address accountFactory = address(new OpenShopAccountFactory(IEntryPoint(entryPoint), recoveryTimelock));
+        address paymaster = address(new OpenShopPaymaster(IEntryPoint(entryPoint))); // gas sponsorship (§4.4)
 
         // Reputation vouch pools (§4.6). Stake token = USDC (Base Sepolia default).
         // The vault is the sole slasher (lost disputes) + FEE_ROLE accrual is driven by
@@ -91,6 +93,7 @@ contract Deploy is Script {
         console.log("HubRedemption:", hubRedemption);
         console.log("Circle:", circle);
         console.log("OpenShopAccountFactory:", accountFactory);
+        console.log("OpenShopPaymaster:", paymaster);
         console.log("ReputationStake:", reputation);
         console.log("StakeMarketFactory:", stakeMarket);
         console.log("StakeAMM:", stakeAmm);

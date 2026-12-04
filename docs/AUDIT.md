@@ -17,6 +17,7 @@ money until the Phase-0 exit gate clears (§10 of the build plan).
 | `src/ProtocolConfig.sol` | L2 params | ~40 | ❌ |
 | `src/OpenShopAccount.sol` | L3 smart wallet (ERC-4337) | ~210 | ✅ holds user funds (owner/session-key gated) |
 | `src/OpenShopAccountFactory.sol` | L2 factory | ~50 | ❌ |
+| `src/OpenShopPaymaster.sol` | L2 paymaster (gas) | ~70 | ✅ holds ETH deposit for gas |
 | `src/ReputationStake.sol` | L3 vouch pool | ~150 | ✅ holds stake token (fee-share / slashing) |
 | `src/StakeMarketFactory.sol` | L2 market (L3 outcome tokens in CTF) | ~250 | ✅ holds collateral (split into CTF outcome tokens) |
 | `src/StakeAMM.sol` | L2 pricing (constant-product AMM) | ~130 | ✅ holds LP collateral |
@@ -70,6 +71,11 @@ the integration audit checks only that we call them correctly.
 - Passkey signer (§4.1): a WebAuthn assertion (0x01-prefixed signature) is verified with
   Daimo's Veridise-audited `WebAuthn`/`P256` libraries (never hand-coded) against the
   stored P-256 key; `requireUserVerification = true`. No passkey set → rejected.
+
+**OpenShopPaymaster** (§4.4):
+- Sponsors gas only for UserOps whose `execute` target is whitelisted (never arbitrary
+  transfers); non-whitelisted targets return `SIG_VALIDATION_FAILED`. No postOp charge
+  (free sponsorship funded by the 7% treasury).
 
 **ReputationStake** (§4.6):
 - Share-price vault (`totalAssets`/`totalShares`): `accrueFee` raises the share price
@@ -167,7 +173,7 @@ refund path excludes `foodOnly`.
 ## 4. Test coverage (evidence)
 
 ```
-forge test — 237 tests, 0 failed (24 suites)
+forge test — 240 tests, 0 failed (25 suites)
   - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake, ReputationIntegration, StakeMarketFactory, StakeAMM, CommissionSplit, DealTemplateRegistry, RentalVault, SwapVault, TaskVault, SubscriptionVault, JurisdictionEscalationManager)
   - fuzz (conservation, fee carve-out)
   - handler-based invariants (EscrowVault + FoodBarnVault, 4k random calls, 0 reverts)
