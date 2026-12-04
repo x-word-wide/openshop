@@ -103,6 +103,21 @@ contract CoreContractsTest is Test {
         resolver.mint("admin", BUYER, NULLIFIER);
     }
 
+    function test_setContentHash() public {
+        resolver.mint("kemi", BUYER, NULLIFIER);
+        bytes memory ch = hex"e30101701220abcdefabcdefabcdefabcdefabcdefabcdefabcdef";
+        vm.prank(BUYER);
+        resolver.setContentHash("kemi", ch);
+        assertEq(resolver.contenthashOf("kemi"), ch);
+    }
+
+    function test_setContentHash_onlyOwner() public {
+        resolver.mint("kemi", BUYER, NULLIFIER);
+        vm.prank(address(0xDEAD));
+        vm.expectRevert("not owner");
+        resolver.setContentHash("kemi", hex"abcdef");
+    }
+
     // ---------------------------------------------------------------- ProtocolConfig
 
     function test_configSet() public {

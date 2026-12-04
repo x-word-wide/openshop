@@ -17,7 +17,7 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 | `EscrowVault` | L3 custody — credit funding, fee carve-out, claim-gated milestones, oracle-gated disputes |
 | `ReceiptMirrorAdapter` | fiat bridge — EIP-712 2-of-N attestation → credit |
 | `KYCRegistry` | privacy-preserving identity (tier/country/nullifier) + account link |
-| `Resolver` | `@handle` ERC-721 registry |
+| `Resolver` | `@handle` ERC-721 registry — resolves to account + nullifier + IPFS storefront contenthash |
 | `PolicyAdapter` | agent session-key gate (caps, expiry, kill switch, **allowed-contract allow-list**, **recovery freeze**) |
 | `OpenShopAccount` | ERC-4337 Smart Account (eth-infinitism `SimpleAccount` base) — session keys + 24–48h recovery timelock + guardians |
 | `OpenShopAccountFactory` | CREATE2 factory for `OpenShopAccount` |
@@ -32,7 +32,7 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 `web/` is a Next.js + viem + Tailwind client for the v1 Shop surface (connect, create
 deal, deal room, approve/dispute).
 
-**Tests:** `forge test` — 138 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets).
+**Tests:** `forge test` — 140 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets).
 
 ## Layout
 

@@ -21,8 +21,10 @@ contract Resolver is ERC721, AccessControl {
     mapping(bytes32 => bytes32) public nullifierToKey; // nullifier -> name key (one per nullifier)
     mapping(bytes32 => bool) public nameTaken; // name key -> taken
     mapping(bytes32 => bool) public reservedNames;
+    mapping(bytes32 => bytes) public contenthashes; // name key -> IPFS contenthash (storefront)
 
     event HandleMinted(string indexed name, address indexed account, bytes32 key);
+    event ContentHashSet(string indexed name, bytes32 key);
 
     constructor() ERC721("OpenShop Handle", "OSH") {
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
@@ -56,6 +58,21 @@ contract Resolver is ERC721, AccessControl {
 
     function reserveName(string calldata name) external onlyRole(DEFAULT_ADMIN_ROLE) {
         reservedNames[keccak256(bytes(name))] = true;
+    }
+
+    /// @notice set the IPFS contenthash (storefront) for a handle — build plan §4.2.
+    /// Only the handle's account (or a minter) may set it.
+    function setContentHash(string calldata name, bytes calldata contenthash) external {
+        bytes32 key = keccak256(bytes(name));
+        Handle storage h = handles[key];
+        require(h.account != address(0), "unknown handle");
+        require(msg.sender == h.account || hasRole(MINTER_ROLE, msg.sender), "not owner");
+        contenthashes[key] = contenthash;
+        emit ContentHashSet(name, key);
+    }
+
+    function contenthashOf(string calldata name) external view returns (bytes memory) {
+        return contenthashes[keccak256(bytes(name))];
     }
 
     function resolve(string calldata name)
