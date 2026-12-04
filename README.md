@@ -17,6 +17,7 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 | `EscrowVault` | L3 custody — credit funding, fee carve-out, claim-gated milestones, oracle-gated disputes, **post-completion holdback + disputes** |
 | `ReceiptMirrorAdapter` | fiat bridge — EIP-712 2-of-N attestation → credit |
 | `KYCRegistry` | privacy-preserving identity (tier/country/nullifier) + account link |
+| `CountryBadge` | Country EAS badge (§4.8) — verifier-attested EAS badge carrying the account's countryCode |
 | `Resolver` | `@handle` ERC-721 registry — resolves to account + nullifier + IPFS storefront contenthash |
 | `PolicyAdapter` | agent session-key gate (caps, expiry, kill switch, **allowed-contract allow-list**, **recovery freeze**) |
 | `OpenShopAccount` | ERC-4337 Smart Account (eth-infinitism `SimpleAccount` base) — session keys + 24–48h recovery timelock + guardians + **WebAuthn passkey signer** (Daimo P256) |
@@ -44,7 +45,7 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 `web/` is a Next.js + viem + Tailwind client for the v1 Shop surface (connect, create
 deal, deal room, approve/dispute).
 
-**Tests:** `forge test` — 240 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets + AMM + post-completion disputes + commissions + deal engine + rentals + swaps + tasks + subscriptions + jurors + paymaster).
+**Tests:** `forge test` — 243 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets + AMM + post-completion disputes + commissions + deal engine + rentals + swaps + tasks + subscriptions + jurors + paymaster + country badge).
 
 ## Layout
 

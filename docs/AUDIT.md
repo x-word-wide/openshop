@@ -12,6 +12,7 @@ money until the Phase-0 exit gate clears (§10 of the build plan).
 | `src/FoodBarnVault.sol` | L3 custody | ~180 | ✅ holds kobo balances |
 | `src/ReceiptMirrorAdapter.sol` | L2 (fiat bridge) | ~130 | ❌ authorisation only |
 | `src/KYCRegistry.sol` | L2 identity | ~70 | ❌ |
+| `src/CountryBadge.sol` | L2 EAS badge | ~55 | ❌ authorisation only (EAS is the record) |
 | `src/Resolver.sol` | L2 handles (ERC-721) | ~90 | ❌ |
 | `src/PolicyAdapter.sol` | L2 agent gate | ~130 | ❌ |
 | `src/ProtocolConfig.sol` | L2 params | ~40 | ❌ |
@@ -173,7 +174,7 @@ refund path excludes `foodOnly`.
 ## 4. Test coverage (evidence)
 
 ```
-forge test — 240 tests, 0 failed (25 suites)
+forge test — 243 tests, 0 failed (26 suites)
   - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake, ReputationIntegration, StakeMarketFactory, StakeAMM, CommissionSplit, DealTemplateRegistry, RentalVault, SwapVault, TaskVault, SubscriptionVault, JurisdictionEscalationManager)
   - fuzz (conservation, fee carve-out)
   - handler-based invariants (EscrowVault + FoodBarnVault, 4k random calls, 0 reverts)
