@@ -20,6 +20,7 @@ money until the Phase-0 exit gate clears (§10 of the build plan).
 | `src/ReputationStake.sol` | L3 vouch pool | ~150 | ✅ holds stake token (fee-share / slashing) |
 | `src/StakeMarketFactory.sol` | L2 market (L3 outcome tokens in CTF) | ~250 | ✅ holds collateral (split into CTF outcome tokens) |
 | `src/StakeAMM.sol` | L2 pricing (constant-product AMM) | ~130 | ✅ holds LP collateral |
+| `src/lib/CommissionSplit.sol` | L2 pure split (library) | ~75 | ❌ pure — no state, no funds |
 
 L0 (Seaport/UMA/EntryPoint/EAS) and L1 (OpenZeppelin) are **imported, not modified** —
 the integration audit checks only that we call them correctly.
@@ -101,8 +102,8 @@ refund path excludes `foodOnly`.
 ## 4. Test coverage (evidence)
 
 ```
-forge test — 158 tests, 0 failed (15 suites)
-  - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake, ReputationIntegration, StakeMarketFactory, StakeAMM)
+forge test — 163 tests, 0 failed (16 suites)
+  - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake, ReputationIntegration, StakeMarketFactory, StakeAMM, CommissionSplit)
   - fuzz (conservation, fee carve-out)
   - handler-based invariants (EscrowVault + FoodBarnVault, 4k random calls, 0 reverts)
   - UMA assertion flow (assertTruth → assertionResolvedCallback, via mock OOv3)

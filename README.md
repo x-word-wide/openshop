@@ -24,6 +24,7 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 | `ReputationStake` | vouch pools per handle — stake, fee-share on settled escrows, slash on lost disputes (one KYC nullifier = one staker) |
 | `StakeMarketFactory` | Stake markets (Phase 3) — binary performance markets on Gnosis CTF: prepare/split/redeem/report, KYC cap + subject-YES-only, blind commit-reveal, UMA resolution, creator bond |
 | `StakeAMM` | Stake pricing layer — fixed-product (FPMM-style) AMM + taker fee ∝ shares·rate·p·(1−p) |
+| `CommissionSplit` (lib) | pure commission split (§4.26) — REVENUE_SHARE from seller, REFERRAL from protocol (expiry) |
 | `ProtocolConfig` | timelocked parameters |
 | `FoodBarnVault` | L3 custody for food layaway — 90/10 split, food-only, pause-not-credit, **group pot** |
 | `SlotTrade` | food slot trading — list/bid/accept/decline/freeze, ₦1,000 flat fee |
@@ -33,7 +34,7 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 `web/` is a Next.js + viem + Tailwind client for the v1 Shop surface (connect, create
 deal, deal room, approve/dispute).
 
-**Tests:** `forge test` — 158 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets + AMM + post-completion disputes).
+**Tests:** `forge test` — 163 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets + AMM + post-completion disputes + commissions).
 
 ## Layout
 
@@ -99,6 +100,5 @@ buckets — none is a code gap in the current phases.
 
 **Deferred (later phases per the plan, §4.32 / §10):**
 - Stake **secondary trading** (post-counsel, Phase 4).
-- **Commissions** (§4.26), **user ₦500 dispute bond**, **Deal Engine** (§4.27),
-  **rentals/swaps/tasks/subscriptions**, **Paystack + other country adapters**,
-  **jurisdiction-matched jurors**.
+- **User ₦500 dispute bond**, **Deal Engine** (§4.27), **rentals/swaps/tasks/subscriptions**,
+  **Paystack + other country adapters**, **jurisdiction-matched jurors**.
