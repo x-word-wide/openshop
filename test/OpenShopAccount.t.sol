@@ -9,6 +9,8 @@ import {ERC1967Proxy} from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.s
 import {OpenShopAccount} from "../src/OpenShopAccount.sol";
 import {OpenShopAccountFactory} from "../src/OpenShopAccountFactory.sol";
 import {PolicyAdapter} from "../src/PolicyAdapter.sol";
+import {P256Verifier} from "p256-verifier/src/P256Verifier.sol";
+import {P256} from "p256-verifier/src/P256.sol";
 
 contract OpenShopAccountTest is Test {
     EntryPoint internal entryPoint;
@@ -25,11 +27,21 @@ contract OpenShopAccountTest is Test {
     address internal constant TARGET = address(0xCAFE);
     address internal constant OTHER = address(0xBEEF);
 
+    // P256 WebAuthn test vector (generated with a deterministic P256 key, signed over
+    // sha256(authenticatorData || sha256(clientDataJSON))). requireUserVerification = true.
+    bytes32 internal constant PASSKEY_USER_OP_HASH = 0xef3000fd05be7443919cf8327599b2349e9f3cf432a1f0b728566a964e41509f;
+    uint256 internal constant PASSKEY_X = 0x7268876e19db7d7a651d55d5f3cd08b0f14f0f2d99ac383d56e705cc58b2de09;
+    uint256 internal constant PASSKEY_Y = 0x272f3460d10844d9d8a77c0f6f5754c8e1c7fa3a58c6671f9199d8710af43878;
+    uint256 internal constant PASSKEY_R = 0xe45601a2b9e547f4dd586a589026ba4116e5930aee7f39b0935f08ce22bb3b96;
+    uint256 internal constant PASSKEY_S = 0x38805cff7bd580b9c40f2a996276c5ea13efbf4baa37f0a3f4e7bb821e77e890;
+
     function setUp() public {
         entryPoint = new EntryPoint();
         implementation = new OpenShopAccount(entryPoint);
         policy = new PolicyAdapter(address(this));
         account = _deployAccount(owner, address(policy));
+        // deploy the audited P256 verifier at its deterministic CREATE2 address
+        vm.etch(P256.VERIFIER, type(P256Verifier).runtimeCode);
     }
 
     function _deployAccount(address anOwner, address policy_) internal returns (OpenShopAccount) {
@@ -281,5 +293,49 @@ contract OpenShopAccountTest is Test {
         assertEq(address(created), expected);
         assertEq(created.owner(), owner);
         assertEq(address(created.policy()), address(policy));
+    }
+
+    // ------------------------------------------------------------- passkey (WebAuthn)
+
+    function _passkeySig() internal pure returns (bytes memory) {
+        OpenShopAccount.PasskeySignature memory ps = OpenShopAccount.PasskeySignature({
+            authenticatorData: hex"6264aebdc1ec94d5300a32bb3e1dd311cb05d95ffb5890e8211f055eeb2988d10500000000",
+            clientDataJSON: '{"type":"webauthn.get","challenge":"7zAA_QW-dEORnPgydZmyNJ6fPPQyofC3KFZqlk5BUJ8","origin":"https://openshop.app"}',
+            challengeLocation: 23,
+            responseTypeLocation: 1,
+            r: PASSKEY_R,
+            s: PASSKEY_S
+        });
+        return abi.encodePacked(bytes1(0x01), abi.encode(ps));
+    }
+
+    function test_passkey_valid() public {
+        vm.prank(owner);
+        account.setPasskey(PASSKEY_X, PASSKEY_Y);
+        assertEq(_validateAsEntryPoint("", _passkeySig(), PASSKEY_USER_OP_HASH), 0);
+    }
+
+    function test_passkey_wrongChallenge_rejected() public {
+        vm.prank(owner);
+        account.setPasskey(PASSKEY_X, PASSKEY_Y);
+        // same assertion, but a different userOpHash -> challenge mismatch -> rejected
+        assertEq(_validateAsEntryPoint("", _passkeySig(), keccak256("different-op")), 1);
+    }
+
+    function test_passkey_noPasskeySet_rejected() public {
+        // WebAuthn signature with no passkey configured -> rejected
+        assertEq(_validateAsEntryPoint("", _passkeySig(), PASSKEY_USER_OP_HASH), 1);
+    }
+
+    function test_setAndClearPasskey() public {
+        vm.prank(owner);
+        account.setPasskey(PASSKEY_X, PASSKEY_Y);
+        assertEq(account.passkeyX(), PASSKEY_X);
+        assertEq(account.passkeyY(), PASSKEY_Y);
+
+        vm.prank(owner);
+        account.clearPasskey();
+        assertEq(account.passkeyX(), 0);
+        assertEq(account.passkeyY(), 0);
     }
 }

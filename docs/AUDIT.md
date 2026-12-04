@@ -66,6 +66,9 @@ the integration audit checks only that we call them correctly.
   recovery epoch; queued pre-signed ops are invalidated by key-burn + owner rotation.
 - `finalizeRecovery` only after the 24–48h timelock; only `owner` or a guardian can
   initiate/cancel; the single-arg `initialize` is blocked (no policy-less account).
+- Passkey signer (§4.1): a WebAuthn assertion (0x01-prefixed signature) is verified with
+  Daimo's Veridise-audited `WebAuthn`/`P256` libraries (never hand-coded) against the
+  stored P-256 key; `requireUserVerification = true`. No passkey set → rejected.
 
 **ReputationStake** (§4.6):
 - Share-price vault (`totalAssets`/`totalShares`): `accrueFee` raises the share price
@@ -156,7 +159,7 @@ refund path excludes `foodOnly`.
 ## 4. Test coverage (evidence)
 
 ```
-forge test — 227 tests, 0 failed (23 suites)
+forge test — 231 tests, 0 failed (23 suites)
   - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake, ReputationIntegration, StakeMarketFactory, StakeAMM, CommissionSplit, DealTemplateRegistry, RentalVault, SwapVault, TaskVault, SubscriptionVault, JurisdictionEscalationManager)
   - fuzz (conservation, fee carve-out)
   - handler-based invariants (EscrowVault + FoodBarnVault, 4k random calls, 0 reverts)

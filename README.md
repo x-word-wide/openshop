@@ -19,7 +19,7 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 | `KYCRegistry` | privacy-preserving identity (tier/country/nullifier) + account link |
 | `Resolver` | `@handle` ERC-721 registry — resolves to account + nullifier + IPFS storefront contenthash |
 | `PolicyAdapter` | agent session-key gate (caps, expiry, kill switch, **allowed-contract allow-list**, **recovery freeze**) |
-| `OpenShopAccount` | ERC-4337 Smart Account (eth-infinitism `SimpleAccount` base) — session keys + 24–48h recovery timelock + guardians |
+| `OpenShopAccount` | ERC-4337 Smart Account (eth-infinitism `SimpleAccount` base) — session keys + 24–48h recovery timelock + guardians + **WebAuthn passkey signer** (Daimo P256) |
 | `OpenShopAccountFactory` | CREATE2 factory for `OpenShopAccount` |
 | `ReputationStake` | vouch pools per handle — stake, fee-share on settled escrows, slash on lost disputes (one KYC nullifier = one staker) |
 | `StakeMarketFactory` | Stake markets (Phase 3) — binary performance markets on Gnosis CTF: prepare/split/redeem/report, KYC cap + subject-YES-only, blind commit-reveal, UMA resolution, creator bond |
@@ -42,7 +42,7 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 `web/` is a Next.js + viem + Tailwind client for the v1 Shop surface (connect, create
 deal, deal room, approve/dispute).
 
-**Tests:** `forge test` — 227 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets + AMM + post-completion disputes + commissions + deal engine + rentals + swaps + tasks + subscriptions + jurors).
+**Tests:** `forge test` — 231 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets + AMM + post-completion disputes + commissions + deal engine + rentals + swaps + tasks + subscriptions + jurors).
 
 ## Layout
 
@@ -86,8 +86,9 @@ PRIVATE_KEY=0x... forge script script/Deploy.s.sol:Deploy --rpc-url base --broad
 
 ## Not yet done (gated)
 
-The on-chain work for Phases 0–3 + FoodBarn is complete. What remains falls into three
-buckets — none is a code gap in the current phases.
+The on-chain work for Phases 0–3 + FoodBarn is complete, and the off-chain surface is
+code-complete (IPFS pinning, anomaly/jail detection, Chat agent + tab, MCP wire server,
+Anchor + Paystack rails). What remains is gated on external input — none is a code gap:
 
 **External (needs a partner/credential/fund):**
 - **Anchor live funding run** — needs the sandbox API key unblocked (IP allowlist / wrong
@@ -95,17 +96,8 @@ buckets — none is a code gap in the current phases.
 - **UMA OOv3 live wiring** — `raiseDispute`/`assertMarketOutcome` assert via the OOv3; live
   resolution needs a treasury-funded bond (USDC).
 - **Audits + Nigerian counsel** — required before any mainnet deployment (plan §8).
-- **EntryPoint v0.8 + CTF bytecode verification** — `cast code` checks against published
-  artifacts before mainnet (§docs/DEPENDENCIES.md).
-
-**Off-chain (not Solidity):**
-- **Passkey/WebAuthn signer** — a vetted P-256 module for `OpenShopAccount.owner` (plan §3:
-  never hand-code WebAuthn).
-
-The rest of the off-chain surface is code-complete and tested: IPFS storefront pinning
-(`services/ipfs/`), the anomaly detector / jail-cluster logic (`services/anomaly/`), the
-Chat NL→Agreement parser + web Chat tab (`services/chat/` + `web/components/ChatDeal.tsx`),
-and the MCP agent-discovery wire server (`services/mcp/server.mjs`).
+- **EntryPoint v0.8 + CTF + P256-verifier bytecode verification** — `cast code` checks
+  against published artifacts before mainnet (§docs/DEPENDENCIES.md).
 
 **Deferred (later phases per the plan, §4.32 / §10):**
 - Stake **secondary trading** (post-counsel, Phase 4).

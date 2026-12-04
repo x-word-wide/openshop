@@ -21,7 +21,7 @@ Pin exact versions/addresses for every L0/L1 dependency. **Evidence rule:** an a
 | Smart accounts | eth-infinitism `account-abstraction` **v0.8.0** (installed as `lib/account-abstraction` @ commit `4cbc060`); EntryPoint **v0.8.0** at `0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108` (deterministic CREATE2) | `OpenShopAccountFactory` references this EntryPoint (never redeployed). **Bytecode-verify before mainnet:** `cast code 0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108 --rpc-url base` must match the published v0.8 artifact; record the block number |
 | Attestations | EAS on Base — `0x4200000000000000000000000000000000000021` (EAS), `0x4200000000000000000000000000000000000020` (SchemaRegistry) — standard OP-stack CREATE2 addresses | confirm via `cast code`; pin the EAS package version |
 | Bases | OpenZeppelin (AccessControl, ReentrancyGuard, SafeERC20, TimelockController, ERC-721/1155, UUPS) | pin exact release tag in `foundry.toml` remappings (inherit, never copy) |
-| Passkey / recovery | audited ERC-4337 passkey + social-recovery module (Safe or vetted) | select one; record audit link |
+| Passkey / WebAuthn | **Daimo `p256-verifier`** (installed as `lib/p256-verifier`; Veridise-audited P256 + WebAuthn); P256 verifier at deterministic CREATE2 `0xc2b78104907F722DABAc4C69f826a522B2754De4` | `OpenShopAccount` verifies WebAuthn assertions via Daimo's `WebAuthn.sol` (never hand-coded). **Bytecode-verify** the P256 verifier before mainnet. NOTE: the vendored pragma was relaxed `0.8.21 → ^0.8.21` (non-logic change) so it compiles at solc 0.8.28. |
 | Splits | Seaport `consideration` / OZ PaymentSplitter | no new code |
 
 **Verification command (owner runs once an RPC is configured):**

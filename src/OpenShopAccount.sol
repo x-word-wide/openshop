@@ -6,6 +6,7 @@ import {SimpleAccount} from "account-abstraction/accounts/SimpleAccount.sol";
 import {PackedUserOperation} from "account-abstraction/interfaces/PackedUserOperation.sol";
 import {IEntryPoint} from "account-abstraction/interfaces/IEntryPoint.sol";
 import {SIG_VALIDATION_FAILED, SIG_VALIDATION_SUCCESS} from "account-abstraction/core/Helpers.sol";
+import {WebAuthn} from "p256-verifier/src/WebAuthn.sol";
 import {IPolicyAdapter} from "./interfaces/IPolicyAdapter.sol";
 
 /// @notice OpenShop ERC-4337 Smart Account (build plan §4.1, §4.28).
@@ -24,9 +25,9 @@ import {IPolicyAdapter} from "./interfaces/IPolicyAdapter.sol";
 ///     epoch. `finalizeRecovery()` rotates the owner signer; `cancelRecovery()` unwinds.
 ///     Optional guardians (≤3) can also initiate/cancel, for the lost-device case.
 ///
-/// The passkey/WebAuthn signer is deliberately NOT hand-coded here (build plan §3:
-/// "never hand-code WebAuthn verification"). `owner` is a standard ECDSA signer; a vetted
-/// passkey module plugs in later by replacing the owner-credential path.
+///  3. Passkey signer — the account can be owned by a WebAuthn passkey (a P-256 public
+///     key). WebAuthn assertions are verified with Daimo's audited `WebAuthn` library
+///     (Veridise-audited P256 + WebAuthn), never hand-coded (build plan §3).
 contract OpenShopAccount is SimpleAccount {
     using ECDSA for bytes32;
 
@@ -46,6 +47,20 @@ contract OpenShopAccount is SimpleAccount {
     // Optional guardians (≤3) that may initiate/cancel recovery.
     address[] public guardians;
     mapping(address => bool) public isGuardian;
+
+    // Passkey signer (WebAuthn, §4.1): the P-256 public key that owns the account.
+    // (0,0) = no passkey set (fall back to the ECDSA owner).
+    uint256 public passkeyX;
+    uint256 public passkeyY;
+
+    struct PasskeySignature {
+        bytes authenticatorData;
+        string clientDataJSON;
+        uint256 challengeLocation;
+        uint256 responseTypeLocation;
+        uint256 r;
+        uint256 s;
+    }
 
     event OpenShopAccountInitialized(IEntryPoint indexed entryPoint, address indexed owner, IPolicyAdapter policy, uint256 recoveryTimelock);
     event RecoveryInitiated(address indexed pendingSigner, uint256 initiatedAt, uint256 finalizeAt, uint256 epoch);
@@ -140,6 +155,20 @@ contract OpenShopAccount is SimpleAccount {
         emit GuardiansSet(newGuardians);
     }
 
+    // --------------------------------------------------------------- passkey (WebAuthn)
+
+    /// @dev Set the P-256 passkey that owns the account (owner-only). Clearing sets (0,0)
+    /// and falls back to the ECDSA owner.
+    function setPasskey(uint256 x, uint256 y) external onlyOwner {
+        passkeyX = x;
+        passkeyY = y;
+    }
+
+    function clearPasskey() external onlyOwner {
+        passkeyX = 0;
+        passkeyY = 0;
+    }
+
     // -------------------------------------------------------------- session keys
 
     /// @dev A session-key signature is 85 bytes: 65-byte ECDSA sig by the session key,
@@ -158,6 +187,27 @@ contract OpenShopAccount is SimpleAccount {
             if (sessionKey != ECDSA.recover(userOpHash, bytes(sig[0:65]))) return SIG_VALIDATION_FAILED;
             if (policy.principalOf(sessionKey) != address(this)) return SIG_VALIDATION_FAILED;
             if (!_sessionKeyTargetsAllowed(sessionKey, userOp.callData)) return SIG_VALIDATION_FAILED;
+            return SIG_VALIDATION_SUCCESS;
+        }
+
+        // Passkey (WebAuthn) signature: a 0x01 prefix + the encoded PasskeySignature.
+        if (sig.length > 0 && sig[0] == 0x01) {
+            if (passkeyX == 0 && passkeyY == 0) return SIG_VALIDATION_FAILED; // no passkey set
+            PasskeySignature memory ps = abi.decode(sig[1:], (PasskeySignature));
+            if (
+                !WebAuthn.verifySignature(
+                    abi.encodePacked(userOpHash),
+                    ps.authenticatorData,
+                    true, // require user verification
+                    ps.clientDataJSON,
+                    ps.challengeLocation,
+                    ps.responseTypeLocation,
+                    ps.r,
+                    ps.s,
+                    passkeyX,
+                    passkeyY
+                )
+            ) return SIG_VALIDATION_FAILED;
             return SIG_VALIDATION_SUCCESS;
         }
 
