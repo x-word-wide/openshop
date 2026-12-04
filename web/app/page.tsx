@@ -15,6 +15,7 @@ import {
   koboToNaira,
   EMPTY_BYTES32,
 } from "@/lib/contracts";
+import ChatDeal from "@/components/ChatDeal";
 
 type StatusName = "NONE" | "FUNDED" | "DISPUTED" | "SETTLED" | "REFUNDED";
 
@@ -366,6 +367,10 @@ export default function Page() {
         <h1 className="text-2xl font-semibold tracking-tight">OpenShop</h1>
         <ConnectButton />
       </header>
+
+      <section className="mt-6">
+        <ChatDeal />
+      </section>
 
       {!isConnected && (
         <p className="mt-4 text-sm text-ink-2">
