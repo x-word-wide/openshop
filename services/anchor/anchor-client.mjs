@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { SocksProxyAgent } from 'socks-proxy-agent';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const BASE_URL = process.env.ANCHOR_BASE_URL ?? 'https://api.sandbox.getanchor.co';
@@ -23,6 +24,15 @@ function apiKey() {
   return envVar('ANCHOR_API_KEY');
 }
 
+/// Optional SOCKS/HTTP proxy dispatcher (build plan §4.8 note): route Anchor requests
+/// through a fixed-IP tunnel (e.g. `ANCHOR_PROXY=socks5h://127.0.0.1:1080` after
+/// `ssh -D 1080 -N user@whitelisted-server`) so the API sees a whitelisted IP.
+function proxyDispatcher() {
+  const proxy = envVar('ANCHOR_PROXY');
+  if (!proxy) return undefined;
+  return new SocksProxyAgent(proxy);
+}
+
 function webhookSecret() {
   return envVar('ANCHOR_WEBHOOK_SECRET');
 }
@@ -38,6 +48,7 @@ async function request(path, { method = 'GET', body, idempotencyKey } = {}) {
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
+    ...(proxyDispatcher() ? { dispatcher: proxyDispatcher() } : {}),
   });
   const text = await res.text();
   let json;
