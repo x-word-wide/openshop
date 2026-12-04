@@ -39,7 +39,8 @@ the integration audit checks only that we call them correctly.
   for `postCompletionWindow`; `releaseHoldback` only after the window and only if no
   dispute is open; `resolvePostCompletionDispute` (oracle) is single-shot — uphold forfeits
   the holdback, malicious sanctions the raiser (blocked from future deals), inconclusive
-  releases it.
+  releases it. An optional flat dispute bond (`disputeFeeToken`/`postDisputeFee`) is locked
+  on raising and refunded (uphold/inconclusive) or forfeited to the treasury (malicious).
 
 **FoodBarnVault**:
 - 90/10 split exact (`food = amount*9000/10000`, `fee = amount - food`).
@@ -102,7 +103,7 @@ refund path excludes `foodOnly`.
 ## 4. Test coverage (evidence)
 
 ```
-forge test — 163 tests, 0 failed (16 suites)
+forge test — 166 tests, 0 failed (16 suites)
   - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake, ReputationIntegration, StakeMarketFactory, StakeAMM, CommissionSplit)
   - fuzz (conservation, fee carve-out)
   - handler-based invariants (EscrowVault + FoodBarnVault, 4k random calls, 0 reverts)

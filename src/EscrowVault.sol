@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {AccessControl} from "openzeppelin-contracts/contracts/access/AccessControl.sol";
 import {ReentrancyGuard} from "openzeppelin-contracts/contracts/utils/ReentrancyGuard.sol";
+import {IERC20} from "openzeppelin-contracts/contracts/token/ERC20/IERC20.sol";
 import {IEscrowVault} from "./interfaces/IEscrowVault.sol";
 import {IPolicyAdapter} from "./interfaces/IPolicyAdapter.sol";
 import {IKYCRegistry} from "./interfaces/IKYCRegistry.sol";
@@ -54,6 +55,13 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
     mapping(bytes32 => bool) public postDisputed;
     mapping(bytes32 => address) public postDisputeRaiser;
     mapping(address => bool) public sanctioned;
+
+    // User dispute bond (§4.30): flat fee locked on raising a post-completion dispute;
+    // refunded on uphold/inconclusive, forfeited to `feeTreasury` on malicious.
+    IERC20 public disputeFeeToken;
+    uint256 public postDisputeFee; // in the fee token's units; 0 = disabled
+    address public feeTreasury;
+    mapping(bytes32 => uint256) public paidDisputeFee; // agreementId -> fee paid by the raiser
 
     // UMA dispute config (settled via timelocked config in production).
     mapping(bytes32 => bytes32) public assertionToAgreement; // assertionId -> agreementId
@@ -108,6 +116,15 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
         require(holdbackBps_ < BPS, "holdback >= 100%");
         holdbackBps = holdbackBps_;
         postCompletionWindow = postCompletionWindow_;
+    }
+
+    /// @notice configure the user dispute bond (§4.30) (admin). A non-zero `postDisputeFee`
+    /// enables a flat fee (in `disputeFeeToken`) locked on raising a post-completion dispute.
+    function setDisputeFeeConfig(IERC20 token, uint256 fee, address treasury) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        require((fee == 0) || (address(token) != address(0) && treasury != address(0)), "bad fee config");
+        disputeFeeToken = token;
+        postDisputeFee = fee;
+        feeTreasury = treasury;
     }
 
     /// @notice record the seller's @handle (vouch-pool key) for an agreement, pre-funding.
@@ -352,6 +369,13 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
         require(block.timestamp < settledAtOf[agreementId] + postCompletionWindow, "window closed");
         postDisputed[agreementId] = true;
         postDisputeRaiser[agreementId] = msg.sender;
+
+        // Lock the flat dispute bond (§4.30); refunded on uphold/inconclusive, forfeited on malicious.
+        if (postDisputeFee > 0) {
+            disputeFeeToken.transferFrom(msg.sender, address(this), postDisputeFee);
+            paidDisputeFee[agreementId] = postDisputeFee;
+        }
+
         emit PostDisputeRaised(agreementId, msg.sender);
     }
 
@@ -369,6 +393,18 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
             sanctioned[raiser] = true; // malicious raiser (§4.30)
         }
         // ruling == 2 (inconclusive): no sanction, holdback releases normally
+
+        // Settle the dispute bond: malicious forfeits to the treasury; uphold/inconclusive
+        // refund the raiser.
+        uint256 fee = paidDisputeFee[agreementId];
+        if (fee > 0) {
+            paidDisputeFee[agreementId] = 0;
+            if (ruling == 1) {
+                disputeFeeToken.transfer(feeTreasury, fee);
+            } else {
+                disputeFeeToken.transfer(raiser, fee);
+            }
+        }
 
         holdbackReleased[agreementId] = true;
         postDisputed[agreementId] = false;

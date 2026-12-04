@@ -34,7 +34,7 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 `web/` is a Next.js + viem + Tailwind client for the v1 Shop surface (connect, create
 deal, deal room, approve/dispute).
 
-**Tests:** `forge test` — 163 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets + AMM + post-completion disputes + commissions).
+**Tests:** `forge test` — 166 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets + AMM + post-completion disputes + commissions).
 
 ## Layout
 
@@ -100,5 +100,5 @@ buckets — none is a code gap in the current phases.
 
 **Deferred (later phases per the plan, §4.32 / §10):**
 - Stake **secondary trading** (post-counsel, Phase 4).
-- **User ₦500 dispute bond**, **Deal Engine** (§4.27), **rentals/swaps/tasks/subscriptions**,
-  **Paystack + other country adapters**, **jurisdiction-matched jurors**.
+- **Deal Engine** (§4.27), **rentals/swaps/tasks/subscriptions**, **Paystack + other
+  country adapters**, **jurisdiction-matched jurors**.

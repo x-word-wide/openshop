@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
 import {EscrowVault, IEscrowVault} from "../src/EscrowVault.sol";
 import {MockOptimisticOracleV3} from "./mocks/MockOptimisticOracleV3.sol";
+import {MockERC20} from "./mocks/MockERC20.sol";
 
 /// @notice Tests for the production EscrowVault reference implementation.
 /// Covers the v1 build spec (§4.32): credit funding, fee carve-out, claim-gated
@@ -305,5 +306,47 @@ contract EscrowVaultTest is Test {
         vm.prank(SELLER);
         vm.expectRevert("sanctioned");
         vault.createAgreement(BUYER, SELLER, ms, 100, 7 days, bytes32(0));
+    }
+
+    // ------------------------------------------ user dispute bond (§4.30)
+
+    function _raiseWithFee(address raiser, MockERC20 feeToken) internal returns (bytes32 id) {
+        id = _settle();
+        feeToken.mint(raiser, 50000);
+        vm.startPrank(raiser);
+        feeToken.approve(address(vault), 50000);
+        vault.raisePostCompletionDispute(id);
+        vm.stopPrank();
+    }
+
+    function test_raiseDispute_locksFee() public {
+        MockERC20 feeToken = new MockERC20();
+        vault.setDisputeFeeConfig(feeToken, 50000, address(0xFEED));
+        bytes32 id = _raiseWithFee(BUYER, feeToken);
+
+        assertEq(feeToken.balanceOf(address(vault)), 50000);
+        assertEq(vault.paidDisputeFee(id), 50000);
+    }
+
+    function test_resolve_uphold_refundsFee() public {
+        MockERC20 feeToken = new MockERC20();
+        vault.setUmaOracle(address(this));
+        vault.setDisputeFeeConfig(feeToken, 50000, address(0xFEED));
+        bytes32 id = _raiseWithFee(BUYER, feeToken);
+
+        vault.resolvePostCompletionDispute(id, 0); // uphold → refund
+        assertEq(feeToken.balanceOf(BUYER), 50000);
+    }
+
+    function test_resolve_malicious_forfeitsFee() public {
+        MockERC20 feeToken = new MockERC20();
+        address treasury = address(0xFEED);
+        vault.setUmaOracle(address(this));
+        vault.setDisputeFeeConfig(feeToken, 50000, treasury);
+        bytes32 id = _raiseWithFee(BUYER, feeToken);
+
+        vault.resolvePostCompletionDispute(id, 1); // malicious → forfeit
+        assertEq(feeToken.balanceOf(treasury), 50000);
+        assertEq(feeToken.balanceOf(BUYER), 0);
     }
 }
