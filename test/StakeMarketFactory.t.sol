@@ -6,6 +6,7 @@ import {StakeMarketFactory} from "../src/StakeMarketFactory.sol";
 import {IConditionalTokens} from "../src/interfaces/IConditionalTokens.sol";
 import {KYCRegistry} from "../src/KYCRegistry.sol";
 import {MockConditionalTokens} from "./mocks/MockConditionalTokens.sol";
+import {MockOptimisticOracleV3} from "./mocks/MockOptimisticOracleV3.sol";
 import {MockERC20} from "./mocks/MockERC20.sol";
 
 contract StakeMarketFactoryTest is Test {
@@ -223,5 +224,46 @@ contract StakeMarketFactoryTest is Test {
 
         assertEq(collateral.balanceOf(factory.treasury()), 100 ether);
         assertEq(factory.totalUnrevealed(marketId), 0);
+    }
+
+    // --------------------------------------------------- UMA assertion resolution
+
+    function test_umaAssertionFlow_holds() public {
+        MockOptimisticOracleV3 oov3 = new MockOptimisticOracleV3();
+        factory.setUmaOracle(address(oov3));
+
+        _take(alice, true, 100 ether);
+
+        vm.warp(block.timestamp + 9 days);
+        bytes32 assertionId = factory.assertMarketOutcome(marketId, true); // claims YES wins
+        assertEq(factory.assertionToMarket(assertionId), marketId);
+
+        oov3.settle(address(factory), assertionId, true); // assertion held -> YES
+        assertEq(uint256(factory.statusOf(marketId)), uint256(StakeMarketFactory.Status.RESOLVED));
+        assertTrue(factory.getMarket(marketId).outcome);
+    }
+
+    function test_umaAssertionFlow_flipsOnFalse() public {
+        MockOptimisticOracleV3 oov3 = new MockOptimisticOracleV3();
+        factory.setUmaOracle(address(oov3));
+
+        _take(alice, true, 100 ether);
+
+        vm.warp(block.timestamp + 9 days);
+        bytes32 assertionId = factory.assertMarketOutcome(marketId, true); // claims YES
+
+        oov3.settle(address(factory), assertionId, false); // assertion rejected -> NO
+        assertFalse(factory.getMarket(marketId).outcome);
+    }
+
+    function test_assertionCallback_onlyOracle() public {
+        MockOptimisticOracleV3 oov3 = new MockOptimisticOracleV3();
+        factory.setUmaOracle(address(oov3));
+
+        vm.warp(block.timestamp + 9 days);
+        bytes32 assertionId = factory.assertMarketOutcome(marketId, true);
+
+        vm.expectRevert("not oracle");
+        factory.assertionResolvedCallback(assertionId, true); // called by non-oracle
     }
 }

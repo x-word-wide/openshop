@@ -6,6 +6,7 @@ import {ReentrancyGuard} from "openzeppelin-contracts/contracts/utils/Reentrancy
 import {IERC20} from "openzeppelin-contracts/contracts/token/ERC20/IERC20.sol";
 import {IConditionalTokens} from "./interfaces/IConditionalTokens.sol";
 import {IKYCRegistry} from "./interfaces/IKYCRegistry.sol";
+import {IOptimisticOracleV3} from "./interfaces/IOptimisticOracleV3.sol";
 
 /// @notice OpenShop Stake markets (build plan §4.7, Phase 3) — the primary-market core.
 ///
@@ -68,11 +69,23 @@ contract StakeMarketFactory is AccessControl, ReentrancyGuard {
     mapping(bytes32 => uint256) public totalUnrevealed; // per-market locked-but-unrevealed collateral
     address public treasury; // receives forfeited unrevealed commitments
 
+    // UMA resolution (§4.7): the market outcome is asserted via OOv3 and resolved via
+    // `assertionResolvedCallback` (no admin discretion). Direct `resolveMarket` is the
+    // reference path when no oracle is wired.
+    address public umaOracle;
+    uint256 public disputeLiveness = 24 hours;
+    bytes32 public disputeIdentifier = keccak256("OPENSHOP_MARKET");
+    uint256 public disputeBond; // 0 in v1 — the treasury posts the real UMA bond
+    address public disputeCurrency; // 0 in v1 — USDC once live
+    mapping(bytes32 => bytes32) public assertionToMarket; // assertionId -> marketId
+    mapping(bytes32 => bool) public assertionOutcome; // assertionId -> claimed outcome
+
     uint256 private _nonce;
 
     event MarketCreated(bytes32 indexed marketId, address indexed subject, bytes32 subjectHandle, bytes32 conditionId);
     event PositionTaken(bytes32 indexed marketId, address indexed taker, bool direction, uint256 amount);
     event MarketResolved(bytes32 indexed marketId, bool outcome);
+    event MarketAsserted(bytes32 indexed marketId, bytes32 indexed assertionId, bool outcome);
     event Committed(bytes32 indexed marketId, address indexed committer, bytes32 commitmentHash);
     event Revealed(bytes32 indexed marketId, address indexed committer, bool direction, uint256 amount);
     event Forfeited(bytes32 indexed marketId, uint256 amount);
@@ -101,6 +114,22 @@ contract StakeMarketFactory is AccessControl, ReentrancyGuard {
     function setTreasury(address treasury_) external onlyRole(DEFAULT_ADMIN_ROLE) {
         require(treasury_ != address(0), "zero");
         treasury = treasury_;
+    }
+
+    /// @notice point market resolution at the UMA OOv3 (onlyRole admin).
+    function setUmaOracle(address umaOracle_) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        require(umaOracle_ != address(0), "zero oracle");
+        umaOracle = umaOracle_;
+    }
+
+    function setDisputeConfig(uint256 liveness, bytes32 identifier, uint256 bond, address currency)
+        external
+        onlyRole(DEFAULT_ADMIN_ROLE)
+    {
+        disputeLiveness = liveness;
+        disputeIdentifier = identifier;
+        disputeBond = bond;
+        disputeCurrency = currency;
     }
 
     function createMarket(
@@ -235,9 +264,50 @@ contract StakeMarketFactory is AccessControl, ReentrancyGuard {
         emit Revealed(marketId, msg.sender, direction, c.amount);
     }
 
-    /// @dev RESOLVER_ROLE reports the outcome through the CTF. UMA-assertion wiring is a
-    /// later increment; this is the reference resolution entry point.
+    /// @dev Reference direct resolution (RESOLVER_ROLE). With a live UMA OOv3 wired,
+    /// `assertMarketOutcome` + `assertionResolvedCallback` is the production path.
     function resolveMarket(bytes32 marketId, bool outcome) external onlyRole(RESOLVER_ROLE) {
+        _resolveMarket(marketId, outcome);
+    }
+
+    /// @dev UMA path (§4.7): assert the outcome claim ("outcome == X") through the OOv3.
+    /// The OOv3 posts the bond and later calls `assertionResolvedCallback`.
+    function assertMarketOutcome(bytes32 marketId, bool outcome)
+        external
+        onlyRole(RESOLVER_ROLE)
+        returns (bytes32 assertionId)
+    {
+        Market storage m = markets[marketId];
+        if (m.status != Status.OPEN) revert NotOpen();
+        require(block.timestamp >= m.resolveAfter, "not yet");
+
+        bytes memory claim = abi.encode(marketId, outcome);
+        if (umaOracle.code.length > 0) {
+            assertionId = IOptimisticOracleV3(umaOracle).assertTruth(
+                claim, address(this), address(this), address(0),
+                uint64(disputeLiveness), disputeCurrency, disputeBond, disputeIdentifier, bytes32(0)
+            );
+        } else {
+            assertionId = keccak256(abi.encodePacked("assertion", marketId, block.timestamp));
+        }
+        assertionToMarket[assertionId] = marketId;
+        assertionOutcome[assertionId] = outcome;
+        emit MarketAsserted(marketId, assertionId, outcome);
+    }
+
+    /// @dev UMA OOv3 callback — the sole resolution authority when wired. `assertedTruthfully`
+    /// true means the claimed outcome held; false flips to the opposite outcome.
+    function assertionResolvedCallback(bytes32 assertionId, bool assertedTruthfully) external {
+        require(msg.sender == umaOracle, "not oracle");
+        bytes32 marketId = assertionToMarket[assertionId];
+        require(marketId != bytes32(0), "unknown assertion");
+        bool outcome = assertionOutcome[assertionId];
+        _resolveMarket(marketId, assertedTruthfully ? outcome : !outcome);
+        delete assertionToMarket[assertionId];
+        delete assertionOutcome[assertionId];
+    }
+
+    function _resolveMarket(bytes32 marketId, bool outcome) private {
         Market storage m = markets[marketId];
         if (m.status != Status.OPEN) revert NotOpen();
         require(block.timestamp >= m.resolveAfter, "not yet");

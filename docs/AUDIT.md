@@ -71,6 +71,9 @@ the integration audit checks only that we call them correctly.
   `keccak256(marketId, direction, amount, salt, nullifier)`; `reveal` only during
   `[periodEnd, resolveAfter)` and only for the bound direction (a wrong salt/direction
   reverts); unrevealed commitments forfeit to the treasury at resolution.
+- UMA resolution (§4.7): `assertMarketOutcome` posts an OOv3 assertion (bond + liveness);
+  `assertionResolvedCallback` is the sole resolver — held → claimed outcome, rejected →
+  opposite. Direct `resolveMarket` is the reference path when no oracle is wired.
 
 ## 3. Threat model (summary — full in `docs/THREAT-MODEL.md`)
 
@@ -83,7 +86,7 @@ refund path excludes `foodOnly`.
 ## 4. Test coverage (evidence)
 
 ```
-forge test — 135 tests, 0 failed (14 suites)
+forge test — 138 tests, 0 failed (14 suites)
   - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake, ReputationIntegration, StakeMarketFactory)
   - fuzz (conservation, fee carve-out)
   - handler-based invariants (EscrowVault + FoodBarnVault, 4k random calls, 0 reverts)
