@@ -56,6 +56,8 @@ the integration audit checks only that we call them correctly.
   (pro-rata fee-share), `slash` lowers it (pro-rata loss) and pays the beneficiary.
 - Conservation: pool `totalAssets` == contract stake-token balance, exact at every step.
 - One KYC nullifier = one stake position (sybil rule); `slash` cannot exceed pool assets.
+- EscrowVault hook: on a lost dispute (`buyerWins`), the vault slashes the seller's
+  vouch pool to the buyer — best-effort (try/catch), so it can never block resolution.
 
 ## 3. Threat model (summary — full in `docs/THREAT-MODEL.md`)
 
@@ -68,8 +70,8 @@ refund path excludes `foodOnly`.
 ## 4. Test coverage (evidence)
 
 ```
-forge test — 114 tests, 0 failed (12 suites)
-  - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake)
+forge test — 118 tests, 0 failed (13 suites)
+  - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake, ReputationIntegration)
   - fuzz (conservation, fee carve-out)
   - handler-based invariants (EscrowVault + FoodBarnVault, 4k random calls, 0 reverts)
   - UMA assertion flow (assertTruth → assertionResolvedCallback, via mock OOv3)

@@ -17,4 +17,6 @@ interface IReputationStake {
     function slash(bytes32 handle, uint256 amount, address beneficiary) external;
 
     function assetsOf(bytes32 handle, address staker) external view returns (uint256);
+
+    function totalAssetsOf(bytes32 handle) external view returns (uint256);
 }

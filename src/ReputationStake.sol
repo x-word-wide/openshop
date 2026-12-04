@@ -124,6 +124,10 @@ contract ReputationStake is IReputationStake, AccessControl {
         return shares[handle][staker] * p.totalAssets / p.totalShares;
     }
 
+    function totalAssetsOf(bytes32 handle) external view returns (uint256) {
+        return pools[handle].totalAssets;
+    }
+
     function _toShares(Pool storage p, uint256 assets) internal view returns (uint256) {
         if (p.totalShares == 0 || p.totalAssets == 0) return assets;
         return assets * p.totalShares / p.totalAssets;

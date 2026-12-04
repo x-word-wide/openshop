@@ -31,7 +31,7 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 `web/` is a Next.js + viem + Tailwind client for the v1 Shop surface (connect, create
 deal, deal room, approve/dispute).
 
-**Tests:** `forge test` — 114 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking).
+**Tests:** `forge test` — 118 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking).
 
 ## Layout
 

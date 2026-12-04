@@ -7,6 +7,7 @@ import {IEscrowVault} from "./interfaces/IEscrowVault.sol";
 import {IPolicyAdapter} from "./interfaces/IPolicyAdapter.sol";
 import {IKYCRegistry} from "./interfaces/IKYCRegistry.sol";
 import {IOptimisticOracleV3} from "./interfaces/IOptimisticOracleV3.sol";
+import {IReputationStake} from "./interfaces/IReputationStake.sol";
 
 /// @notice OpenShop EscrowVault — L3 custody, the money core of SHOP.
 /// @dev Reference implementation against the v1 build spec (§4.32) and IEscrowVault.
@@ -34,6 +35,12 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
     address public policyAdapter; // set by admin; agent session-key gate (§4.9)
     address public kycRegistry; // set by admin; verified-identity gate (§4.3)
     address public umaOracle; // the UMA OOv3 — sole dispute resolver (no admin discretion)
+    address public reputation; // reputation vouch pools (§4.6) — slashed on a lost dispute
+
+    // Reputation slashing (§4.6): the seller's handle per agreement + the fixed stake-token
+    // penalty slashed to the buyer when the seller loses a dispute. 0 = slashing disabled.
+    mapping(bytes32 => bytes32) public sellerHandle;
+    uint256 public reputationSlashAmount;
 
     // UMA dispute config (settled via timelocked config in production).
     mapping(bytes32 => bytes32) public assertionToAgreement; // assertionId -> agreementId
@@ -69,6 +76,29 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
     function setUmaOracle(address umaOracle_) external onlyRole(DEFAULT_ADMIN_ROLE) {
         require(umaOracle_ != address(0), "zero oracle");
         umaOracle = umaOracle_;
+    }
+
+    /// @notice wire the reputation vouch pools (§4.6) for lost-dispute slashing (admin).
+    function setReputation(address reputation_) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        require(reputation_ != address(0), "zero reputation");
+        reputation = reputation_;
+    }
+
+    /// @notice configure the fixed stake-token penalty slashed on a lost dispute (admin).
+    /// Set to 0 to disable slashing.
+    function setReputationSlashAmount(uint256 amount_) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        reputationSlashAmount = amount_;
+    }
+
+    /// @notice record the seller's @handle (vouch-pool key) for an agreement, pre-funding.
+    /// Only the seller may set it; once set it is immutable for the agreement.
+    function setSellerHandle(bytes32 agreementId, bytes32 handle) external {
+        Agreement storage a = _agreements[agreementId];
+        require(msg.sender == a.seller, "not seller");
+        require(a.status == Status.NONE, "already funded");
+        require(handle != bytes32(0), "zero handle");
+        require(sellerHandle[agreementId] == bytes32(0), "already set");
+        sellerHandle[agreementId] = handle;
     }
 
     /// @notice configure live UMA dispute params (onlyRole admin): liveness, identifier,
@@ -246,7 +276,29 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
         require(a.status == Status.DISPUTED, "not disputed");
         a.status = buyerWins ? Status.REFUNDED : Status.SETTLED;
         a.version += 1;
+
+        // Reputation slashing on a lost dispute (§4.6): `buyerWins` means the seller lost,
+        // so slash their vouch pool to compensate the buyer. Best-effort — it must never
+        // block the dispute resolution itself.
+        if (buyerWins && reputation != address(0) && sellerHandle[agreementId] != bytes32(0) && reputationSlashAmount > 0) {
+            _slashReputation(agreementId, a.buyer);
+        }
+
         emit Resolved(agreementId, buyerWins);
+    }
+
+    /// @dev Slash up to `reputationSlashAmount` from the seller's vouch pool to the buyer.
+    /// Wrapped in try/catch so a broken/unfunded reputation pool can't brick resolution.
+    function _slashReputation(bytes32 agreementId, address beneficiary) private {
+        bytes32 handle = sellerHandle[agreementId];
+        uint256 total = IReputationStake(reputation).totalAssetsOf(handle);
+        if (total == 0) return;
+        uint256 amount = reputationSlashAmount < total ? reputationSlashAmount : total;
+        try IReputationStake(reputation).slash(handle, amount, beneficiary) {
+            // slashed
+        } catch {
+            // ignore — dispute resolution proceeds regardless
+        }
     }
 
     // ---------------------------------------------------------------- views
