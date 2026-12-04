@@ -38,11 +38,12 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 | `SlotTrade` | food slot trading — list/bid/accept/decline/freeze, ₦1,000 flat fee |
 | `HubRedemption` | QR + salted-PIN hub redemption (3-strike lock, single-use) |
 | `Circle` | contribution circle (Ajo/ROSCA) — no-bid, deterministic longest-waiter rotation |
+| `BidCircle` | contribution circle (Ajo/ROSCA) — sealed-bid auction, lowest-discount wins, patience pool |
 
 `web/` is a Next.js + viem + Tailwind client for the v1 Shop surface (connect, create
 deal, deal room, approve/dispute).
 
-**Tests:** `forge test` — 231 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets + AMM + post-completion disputes + commissions + deal engine + rentals + swaps + tasks + subscriptions + jurors).
+**Tests:** `forge test` — 237 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets + AMM + post-completion disputes + commissions + deal engine + rentals + swaps + tasks + subscriptions + jurors).
 
 ## Layout
 

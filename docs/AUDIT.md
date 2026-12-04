@@ -28,6 +28,7 @@ money until the Phase-0 exit gate clears (§10 of the build plan).
 | `src/TaskVault.sol` | L3 task custody (book-entry kobo) | ~200 | ✅ holds kobo balances (task fee) |
 | `src/SubscriptionVault.sol` | L3 subscription custody (book-entry kobo) | ~190 | ✅ holds kobo balances (cycle tranches) |
 | `src/JurisdictionEscalationManager.sol` | L2 jury consensus | ~90 | ❌ authorisation/consensus only |
+| `src/BidCircle.sol` | L3 circle custody (book-entry kobo) | ~160 | ✅ holds kobo balances (sealed-bid ROSCA) |
 
 L0 (Seaport/UMA/EntryPoint/EAS) and L1 (OpenZeppelin) are **imported, not modified** —
 the integration audit checks only that we call them correctly.
@@ -148,6 +149,13 @@ the integration audit checks only that we call them correctly.
   (`JUROR_ROLE`, one vote per juror) resolve it; majority `yesVotes > noVotes` sets the
   jury outcome. Post-resolution votes revert. Holds/moves no funds.
 
+**BidCircle** (§4.12 sealed-bid ROSCA):
+- Eligible members (not-yet-taken, contributed) commit `keccak256(discount, salt)` and
+  reveal; lowest discount wins, the discount accumulates into `patiencePool`. Past
+  recipients cannot bid; a discount ≥ the pot reverts.
+- No-bid fallback assigns the pot at par to the longest waiter (deterministic, permissionless).
+- Conservation: `totalCredited == totalPaidOut + collected + patiencePool`.
+
 ## 3. Threat model (summary — full in `docs/THREAT-MODEL.md`)
 
 1. Double-release race → I1/I5. 2. Fee tamper → I2. 3. Release-while-disputed → I3.
@@ -159,7 +167,7 @@ refund path excludes `foodOnly`.
 ## 4. Test coverage (evidence)
 
 ```
-forge test — 231 tests, 0 failed (23 suites)
+forge test — 237 tests, 0 failed (24 suites)
   - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake, ReputationIntegration, StakeMarketFactory, StakeAMM, CommissionSplit, DealTemplateRegistry, RentalVault, SwapVault, TaskVault, SubscriptionVault, JurisdictionEscalationManager)
   - fuzz (conservation, fee carve-out)
   - handler-based invariants (EscrowVault + FoodBarnVault, 4k random calls, 0 reverts)
