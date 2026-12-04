@@ -18,6 +18,7 @@ money until the Phase-0 exit gate clears (§10 of the build plan).
 | `src/OpenShopAccount.sol` | L3 smart wallet (ERC-4337) | ~210 | ✅ holds user funds (owner/session-key gated) |
 | `src/OpenShopAccountFactory.sol` | L2 factory | ~50 | ❌ |
 | `src/ReputationStake.sol` | L3 vouch pool | ~150 | ✅ holds stake token (fee-share / slashing) |
+| `src/StakeMarketFactory.sol` | L2 market (L3 outcome tokens in CTF) | ~170 | ✅ holds collateral (split into CTF outcome tokens) |
 
 L0 (Seaport/UMA/EntryPoint/EAS) and L1 (OpenZeppelin) are **imported, not modified** —
 the integration audit checks only that we call them correctly.
@@ -59,6 +60,14 @@ the integration audit checks only that we call them correctly.
 - EscrowVault hook: on a lost dispute (`buyerWins`), the vault slashes the seller's
   vouch pool to the buyer — best-effort (try/catch), so it can never block resolution.
 
+**StakeMarketFactory** (§4.7):
+- Outcome tokens are minted/merged/redeemed by Gnosis CTF only (no hand-written outcome
+  math); the factory only holds collateral in transit.
+- Binary only (2 outcome slots); KYC-verified takers; per-nullifier position cap;
+  subject may take YES only; no positions after `periodEnd`.
+- Resolution is `RESOLVER_ROLE`-gated and only after `resolveAfter`; `reportPayouts`
+  assigns the full payout to the single winning slot.
+
 ## 3. Threat model (summary — full in `docs/THREAT-MODEL.md`)
 
 1. Double-release race → I1/I5. 2. Fee tamper → I2. 3. Release-while-disputed → I3.
@@ -70,8 +79,8 @@ refund path excludes `foodOnly`.
 ## 4. Test coverage (evidence)
 
 ```
-forge test — 118 tests, 0 failed (13 suites)
-  - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake, ReputationIntegration)
+forge test — 128 tests, 0 failed (14 suites)
+  - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake, ReputationIntegration, StakeMarketFactory)
   - fuzz (conservation, fee carve-out)
   - handler-based invariants (EscrowVault + FoodBarnVault, 4k random calls, 0 reverts)
   - UMA assertion flow (assertTruth → assertionResolvedCallback, via mock OOv3)

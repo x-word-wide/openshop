@@ -15,9 +15,11 @@ import {HubRedemption} from "../src/HubRedemption.sol";
 import {Circle} from "../src/Circle.sol";
 import {OpenShopAccountFactory} from "../src/OpenShopAccountFactory.sol";
 import {ReputationStake} from "../src/ReputationStake.sol";
+import {StakeMarketFactory} from "../src/StakeMarketFactory.sol";
 import {IEntryPoint} from "account-abstraction/interfaces/IEntryPoint.sol";
 import {IERC20} from "openzeppelin-contracts/contracts/token/ERC20/IERC20.sol";
 import {IKYCRegistry} from "../src/interfaces/IKYCRegistry.sol";
+import {IConditionalTokens} from "../src/interfaces/IConditionalTokens.sol";
 
 /// @notice Deploys the full v1 Shop on-chain core and wires the roles.
 /// Run: `PRIVATE_KEY=0x... forge script script/Deploy.s.sol:Deploy --rpc-url base --broadcast`
@@ -53,6 +55,13 @@ contract Deploy is Script {
         ReputationStake(reputation).grantRole(ReputationStake(reputation).SLASH_ROLE(), vault);
         EscrowVault(vault).setReputation(reputation);
 
+        // Stake markets (§4.7, Phase 3 reference). CTF is an L0 dependency: use a
+        // conditional-token contract ALREADY LIVE on the target chain (no CTF on Sepolia —
+        // deploy a test CTF or target Base mainnet). Default = the 0.8.24 CTF port on Base.
+        address ctf = vm.envOr("CTF", address(0x9003C82aCD2323366051f3a6fcd3272F0c04b554));
+        address stakeMarket = address(new StakeMarketFactory(IConditionalTokens(ctf), IERC20(stakeToken), IKYCRegistry(kyc)));
+        StakeMarketFactory(stakeMarket).grantRole(StakeMarketFactory(stakeMarket).RESOLVER_ROLE(), deployer);
+
         // v1 attestors: Anchor + OpenShop oracle (2-of-3 structure, 2 required).
         // Replace att[1] with the real oracle signer at deploy time.
         address[] memory att = new address[](2);
@@ -81,5 +90,6 @@ contract Deploy is Script {
         console.log("Circle:", circle);
         console.log("OpenShopAccountFactory:", accountFactory);
         console.log("ReputationStake:", reputation);
+        console.log("StakeMarketFactory:", stakeMarket);
     }
 }

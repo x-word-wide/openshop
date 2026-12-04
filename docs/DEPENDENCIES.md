@@ -32,5 +32,5 @@ record the block number here.
 
 | Need | Note |
 |---|---|
-| Gnosis Conditional Tokens (Stake) | **Verify CTF is actually deployed on Base before Phase 3.** Polymarket runs a CTF *fork* on Polygon, not vanilla Gnosis CTF on Base. If absent, choose an audited conditional-token contract already live on Base — do **not** self-deploy a fork (L0 rule). Phase 3 gate / owner decision. |
+| Gnosis Conditional Tokens (Stake) | **Phase-3 gate answered (2026-12-04):** vanilla Gnosis CTF is **NOT** on Base (canonical `0xC59b0e4D…407E0C` → empty bytecode on Base). Two independent `ConditionalTokens` ARE live on Base mainnet: the 0.5.16 original `0x80129e9b…9538` and a 0.8.24 port `0x9003C82a…b554` (audit status unverified). **Decision:** build Stake against the standard `IConditionalTokens` interface with a configurable address; production CTF chosen post-audit. No CTF on Sepolia. |
 | CTF AMM (FPMM) | post-v1, only if Stake secondary volume justifies. |

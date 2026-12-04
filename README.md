@@ -22,6 +22,7 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 | `OpenShopAccount` | ERC-4337 Smart Account (eth-infinitism `SimpleAccount` base) — session keys + 24–48h recovery timelock + guardians |
 | `OpenShopAccountFactory` | CREATE2 factory for `OpenShopAccount` |
 | `ReputationStake` | vouch pools per handle — stake, fee-share on settled escrows, slash on lost disputes (one KYC nullifier = one staker) |
+| `StakeMarketFactory` | Stake markets (Phase 3) — binary performance markets on Gnosis CTF: prepare/split/redeem/report, KYC cap + subject-YES-only |
 | `ProtocolConfig` | timelocked parameters |
 | `FoodBarnVault` | L3 custody for food layaway — 90/10 split, food-only, pause-not-credit, **group pot** |
 | `SlotTrade` | food slot trading — list/bid/accept/decline/freeze, ₦1,000 flat fee |
@@ -31,7 +32,7 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 `web/` is a Next.js + viem + Tailwind client for the v1 Shop surface (connect, create
 deal, deal room, approve/dispute).
 
-**Tests:** `forge test` — 118 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking).
+**Tests:** `forge test` — 128 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets).
 
 ## Layout
 
