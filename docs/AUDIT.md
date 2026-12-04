@@ -17,6 +17,7 @@ money until the Phase-0 exit gate clears (§10 of the build plan).
 | `src/ProtocolConfig.sol` | L2 params | ~40 | ❌ |
 | `src/OpenShopAccount.sol` | L3 smart wallet (ERC-4337) | ~210 | ✅ holds user funds (owner/session-key gated) |
 | `src/OpenShopAccountFactory.sol` | L2 factory | ~50 | ❌ |
+| `src/ReputationStake.sol` | L3 vouch pool | ~150 | ✅ holds stake token (fee-share / slashing) |
 
 L0 (Seaport/UMA/EntryPoint/EAS) and L1 (OpenZeppelin) are **imported, not modified** —
 the integration audit checks only that we call them correctly.
@@ -50,6 +51,12 @@ the integration audit checks only that we call them correctly.
 - `finalizeRecovery` only after the 24–48h timelock; only `owner` or a guardian can
   initiate/cancel; the single-arg `initialize` is blocked (no policy-less account).
 
+**ReputationStake** (§4.6):
+- Share-price vault (`totalAssets`/`totalShares`): `accrueFee` raises the share price
+  (pro-rata fee-share), `slash` lowers it (pro-rata loss) and pays the beneficiary.
+- Conservation: pool `totalAssets` == contract stake-token balance, exact at every step.
+- One KYC nullifier = one stake position (sybil rule); `slash` cannot exceed pool assets.
+
 ## 3. Threat model (summary — full in `docs/THREAT-MODEL.md`)
 
 1. Double-release race → I1/I5. 2. Fee tamper → I2. 3. Release-while-disputed → I3.
@@ -61,8 +68,8 @@ refund path excludes `foodOnly`.
 ## 4. Test coverage (evidence)
 
 ```
-forge test — 103 tests, 0 failed (11 suites)
-  - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount)
+forge test — 114 tests, 0 failed (12 suites)
+  - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake)
   - fuzz (conservation, fee carve-out)
   - handler-based invariants (EscrowVault + FoodBarnVault, 4k random calls, 0 reverts)
   - UMA assertion flow (assertTruth → assertionResolvedCallback, via mock OOv3)
