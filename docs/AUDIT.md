@@ -67,6 +67,10 @@ the integration audit checks only that we call them correctly.
   subject may take YES only; no positions after `periodEnd`.
 - Resolution is `RESOLVER_ROLE`-gated and only after `resolveAfter`; `reportPayouts`
   assigns the full payout to the single winning slot.
+- Blind commitment (§4.7 "Blind commitment"): `commit` locks collateral + binds
+  `keccak256(marketId, direction, amount, salt, nullifier)`; `reveal` only during
+  `[periodEnd, resolveAfter)` and only for the bound direction (a wrong salt/direction
+  reverts); unrevealed commitments forfeit to the treasury at resolution.
 
 ## 3. Threat model (summary — full in `docs/THREAT-MODEL.md`)
 
@@ -79,7 +83,7 @@ refund path excludes `foodOnly`.
 ## 4. Test coverage (evidence)
 
 ```
-forge test — 128 tests, 0 failed (14 suites)
+forge test — 135 tests, 0 failed (14 suites)
   - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake, ReputationIntegration, StakeMarketFactory)
   - fuzz (conservation, fee carve-out)
   - handler-based invariants (EscrowVault + FoodBarnVault, 4k random calls, 0 reverts)

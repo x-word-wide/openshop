@@ -151,4 +151,77 @@ contract StakeMarketFactoryTest is Test {
         assertEq(collateral.balanceOf(carol), 1000 ether); // carol break-even
         assertEq(collateral.balanceOf(alice), 900 ether); // alice lost her 100
     }
+
+    // --------------------------------------------------- blind commit-reveal (§4.7)
+
+    bytes32 internal constant SALT = keccak256("salt");
+
+    function _commit(address committer, bool direction, uint256 amount) internal {
+        bytes32 nullifier = kyc.accountNullifier(committer);
+        bytes32 hash = factory.commitmentHash(marketId, direction, amount, SALT, nullifier);
+        vm.startPrank(committer);
+        collateral.approve(address(factory), amount);
+        factory.commit(marketId, amount, hash);
+        vm.stopPrank();
+    }
+
+    function test_commit_locksCollateral() public {
+        _commit(alice, true, 100 ether);
+        assertEq(collateral.balanceOf(address(factory)), 100 ether);
+        assertEq(factory.totalUnrevealed(marketId), 100 ether);
+    }
+
+    function test_reveal_verifiesCommitment() public {
+        _commit(alice, true, 100 ether);
+
+        vm.warp(block.timestamp + 7 days + 1);
+        vm.prank(alice);
+        factory.reveal(marketId, true, SALT); // correct direction + salt
+
+        assertEq(factory.positions(marketId, alice, true), 100 ether);
+        assertEq(factory.totalUnrevealed(marketId), 0);
+    }
+
+    function test_reveal_wrongSalt_reverts() public {
+        _commit(alice, true, 100 ether);
+
+        vm.warp(block.timestamp + 7 days + 1);
+        vm.prank(alice);
+        vm.expectRevert("bad reveal");
+        factory.reveal(marketId, true, keccak256("wrong"));
+    }
+
+    function test_reveal_bindsDirection() public {
+        _commit(alice, true, 100 ether); // committed to YES
+
+        vm.warp(block.timestamp + 7 days + 1);
+        vm.prank(alice);
+        vm.expectRevert("bad reveal");
+        factory.reveal(marketId, false, SALT); // try to flip to NO
+    }
+
+    function test_reveal_beforeWindow_reverts() public {
+        _commit(alice, true, 100 ether);
+        vm.prank(alice);
+        vm.expectRevert("reveal window");
+        factory.reveal(marketId, true, SALT); // still before periodEnd
+    }
+
+    function test_subjectCannotRevealNo() public {
+        _commit(subject, false, 100 ether); // subject commits (hash binds NO)
+        vm.warp(block.timestamp + 7 days + 1);
+        vm.prank(subject);
+        vm.expectRevert(StakeMarketFactory.SubjectYesOnly.selector);
+        factory.reveal(marketId, false, SALT);
+    }
+
+    function test_unrevealed_forfeitsToTreasury() public {
+        _commit(alice, true, 100 ether); // never reveals
+
+        vm.warp(block.timestamp + 9 days);
+        factory.resolveMarket(marketId, true);
+
+        assertEq(collateral.balanceOf(factory.treasury()), 100 ether);
+        assertEq(factory.totalUnrevealed(marketId), 0);
+    }
 }
