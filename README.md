@@ -108,4 +108,5 @@ buckets — none is a code gap in the current phases.
 
 **Deferred (later phases per the plan, §4.32 / §10):**
 - Stake **secondary trading** (post-counsel, Phase 4).
-- **Paystack + other country adapters** (§4.8).
+- **Other country adapters** (§4.8, e.g. GH/KE rails — `NG_ANCHOR` and `NG_PAYSTACK` are
+  code-complete in `services/`).
