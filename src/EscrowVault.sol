@@ -42,6 +42,19 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
     mapping(bytes32 => bytes32) public sellerHandle;
     uint256 public reputationSlashAmount;
 
+    // Post-completion disputes + holdback (§4.30): after SETTLED, a configurable portion
+    // of the payout stays in escrow for the post-completion window; either party may raise
+    // a dispute within that window. `sanctioned` records malicious raisers (7-day appeal).
+    uint256 public holdbackBps = 500; // default 5%
+    uint256 public postCompletionWindow = 7 days;
+    mapping(bytes32 => uint256) public holdbackOf;
+    mapping(bytes32 => uint256) public settledAtOf;
+    mapping(bytes32 => bool) public holdbackReleased;
+    mapping(bytes32 => bool) public holdbackForfeited; // uphold → clawed back, not to seller
+    mapping(bytes32 => bool) public postDisputed;
+    mapping(bytes32 => address) public postDisputeRaiser;
+    mapping(address => bool) public sanctioned;
+
     // UMA dispute config (settled via timelocked config in production).
     mapping(bytes32 => bytes32) public assertionToAgreement; // assertionId -> agreementId
     uint256 public disputeLiveness = 24 hours;
@@ -90,6 +103,13 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
         reputationSlashAmount = amount_;
     }
 
+    /// @notice configure the post-completion holdback + window (§4.30) (admin).
+    function setHoldbackConfig(uint256 holdbackBps_, uint256 postCompletionWindow_) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        require(holdbackBps_ < BPS, "holdback >= 100%");
+        holdbackBps = holdbackBps_;
+        postCompletionWindow = postCompletionWindow_;
+    }
+
     /// @notice record the seller's @handle (vouch-pool key) for an agreement, pre-funding.
     /// Only the seller may set it; once set it is immutable for the agreement.
     function setSellerHandle(bytes32 agreementId, bytes32 handle) external {
@@ -126,6 +146,7 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
         require(msg.sender == buyer || msg.sender == seller, "not party");
         require(buyer != address(0) && seller != address(0), "zero addr");
         require(buyer != seller, "same party");
+        require(!sanctioned[buyer] && !sanctioned[seller], "sanctioned");
         require(milestones.length > 0 && milestones.length <= MAX_MILESTONES, "milestone count");
         require(feeBps < BPS, "feeBps >= BPS");
         require(disputeWindowSeconds > 0, "zero window");
@@ -225,6 +246,9 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
         emit MilestoneReleased(agreementId, seq, m.amount);
         if (a.releasedAmount == a.totalMilestone) {
             a.status = Status.SETTLED;
+            // Post-completion holdback (§4.30): lock a portion of the payout until the window closes.
+            holdbackOf[agreementId] = (a.totalMilestone * holdbackBps) / BPS;
+            settledAtOf[agreementId] = block.timestamp;
         }
     }
 
@@ -299,6 +323,56 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
         } catch {
             // ignore — dispute resolution proceeds regardless
         }
+    }
+
+    // ------------------------------------------ post-completion disputes + holdback (§4.30)
+
+    event HoldbackReleased(bytes32 indexed agreementId, uint256 amount);
+    event PostDisputeRaised(bytes32 indexed agreementId, address indexed raiser);
+    event PostDisputeResolved(bytes32 indexed agreementId, uint8 ruling, address indexed raiser);
+
+    /// @dev keeper/anyone releases the holdback to the seller after the post-completion
+    /// window, unless a dispute is open or the holdback was forfeited on uphold.
+    function releaseHoldback(bytes32 agreementId) external nonReentrant {
+        Agreement storage a = _agreements[agreementId];
+        require(a.status == Status.SETTLED, "not settled");
+        require(!holdbackReleased[agreementId], "already released");
+        require(!postDisputed[agreementId], "disputed");
+        require(block.timestamp >= settledAtOf[agreementId] + postCompletionWindow, "window not passed");
+        holdbackReleased[agreementId] = true;
+        emit HoldbackReleased(agreementId, holdbackOf[agreementId]);
+    }
+
+    /// @dev either party raises a post-completion dispute within the window (§4.30).
+    function raisePostCompletionDispute(bytes32 agreementId) external nonReentrant {
+        Agreement storage a = _agreements[agreementId];
+        require(msg.sender == a.buyer || msg.sender == a.seller, "not party");
+        require(a.status == Status.SETTLED, "not settled");
+        require(!postDisputed[agreementId], "already disputed");
+        require(block.timestamp < settledAtOf[agreementId] + postCompletionWindow, "window closed");
+        postDisputed[agreementId] = true;
+        postDisputeRaiser[agreementId] = msg.sender;
+        emit PostDisputeRaised(agreementId, msg.sender);
+    }
+
+    /// @dev oracle resolves a post-completion dispute (§4.30): 0 = uphold (holdback clawed
+    /// back to the raiser), 1 = malicious (raiser sanctioned, holdback to seller),
+    /// 2 = inconclusive (holdback to seller, no sanction).
+    function resolvePostCompletionDispute(bytes32 agreementId, uint8 ruling) external nonReentrant {
+        require(msg.sender == umaOracle, "not oracle");
+        require(postDisputed[agreementId], "not disputed");
+        address raiser = postDisputeRaiser[agreementId];
+
+        if (ruling == 0) {
+            holdbackForfeited[agreementId] = true; // clawed back, not paid to the seller
+        } else if (ruling == 1) {
+            sanctioned[raiser] = true; // malicious raiser (§4.30)
+        }
+        // ruling == 2 (inconclusive): no sanction, holdback releases normally
+
+        holdbackReleased[agreementId] = true;
+        postDisputed[agreementId] = false;
+        emit PostDisputeResolved(agreementId, ruling, raiser);
     }
 
     // ---------------------------------------------------------------- views

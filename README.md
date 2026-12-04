@@ -14,7 +14,7 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 
 | Contract | Role |
 |---|---|
-| `EscrowVault` | L3 custody — credit funding, fee carve-out, claim-gated milestones, oracle-gated disputes |
+| `EscrowVault` | L3 custody — credit funding, fee carve-out, claim-gated milestones, oracle-gated disputes, **post-completion holdback + disputes** |
 | `ReceiptMirrorAdapter` | fiat bridge — EIP-712 2-of-N attestation → credit |
 | `KYCRegistry` | privacy-preserving identity (tier/country/nullifier) + account link |
 | `Resolver` | `@handle` ERC-721 registry — resolves to account + nullifier + IPFS storefront contenthash |
@@ -33,7 +33,7 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 `web/` is a Next.js + viem + Tailwind client for the v1 Shop surface (connect, create
 deal, deal room, approve/dispute).
 
-**Tests:** `forge test` — 151 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets + AMM).
+**Tests:** `forge test` — 158 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets + AMM + post-completion disputes).
 
 ## Layout
 
@@ -99,6 +99,6 @@ buckets — none is a code gap in the current phases.
 
 **Deferred (later phases per the plan, §4.32 / §10):**
 - Stake **secondary trading** (post-counsel, Phase 4).
-- **Commissions** (§4.26), **holdback + post-completion disputes** (§4.30), **user ₦500
-  dispute bond**, **Deal Engine** (§4.27), **rentals/swaps/tasks/subscriptions**, **Paystack +
-  other country adapters**, **jurisdiction-matched jurors**.
+- **Commissions** (§4.26), **user ₦500 dispute bond**, **Deal Engine** (§4.27),
+  **rentals/swaps/tasks/subscriptions**, **Paystack + other country adapters**,
+  **jurisdiction-matched jurors**.

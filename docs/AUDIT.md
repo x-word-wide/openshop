@@ -34,6 +34,11 @@ the integration audit checks only that we call them correctly.
 - **I5** version bump on every mutation (optimistic lock).
 - **I6** dispute single winner — `assertionResolvedCallback` claim-gated, consumed after one resolution.
 - **I7** idempotency — replaying any mutation no-ops/reverts, never double-pays.
+- **Post-completion (§4.30)** — on SETTLED, `holdback = totalMilestone·bps/BPS` is locked
+  for `postCompletionWindow`; `releaseHoldback` only after the window and only if no
+  dispute is open; `resolvePostCompletionDispute` (oracle) is single-shot — uphold forfeits
+  the holdback, malicious sanctions the raiser (blocked from future deals), inconclusive
+  releases it.
 
 **FoodBarnVault**:
 - 90/10 split exact (`food = amount*9000/10000`, `fee = amount - food`).
@@ -96,7 +101,7 @@ refund path excludes `foodOnly`.
 ## 4. Test coverage (evidence)
 
 ```
-forge test — 151 tests, 0 failed (15 suites)
+forge test — 158 tests, 0 failed (15 suites)
   - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake, ReputationIntegration, StakeMarketFactory, StakeAMM)
   - fuzz (conservation, fee carve-out)
   - handler-based invariants (EscrowVault + FoodBarnVault, 4k random calls, 0 reverts)

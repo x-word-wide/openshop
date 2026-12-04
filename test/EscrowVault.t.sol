@@ -232,4 +232,78 @@ contract EscrowVaultTest is Test {
         vm.expectRevert("unknown assertion");
         oov3.settle(address(vault), assertionId, false);
     }
+
+    // ------------------------------------------ post-completion disputes + holdback (§4.30)
+
+    function _settle() internal returns (bytes32 id) {
+        id = _createSingle(9900, 100, 7 days);
+        vault.credit(id, RECEIPT);
+        vm.prank(BUYER);
+        vault.approveMilestone(id, 0, "");
+        assertEq(uint256(vault.statusOf(id)), uint256(IEscrowVault.Status.SETTLED));
+    }
+
+    function test_settlement_computesHoldback() public {
+        bytes32 id = _settle();
+        // 5% of 9900 kobo = 495 kobo
+        assertEq(vault.holdbackOf(id), 495);
+        assertEq(vault.settledAtOf(id), block.timestamp);
+    }
+
+    function test_releaseHoldback_afterWindow() public {
+        bytes32 id = _settle();
+        vm.warp(block.timestamp + 7 days + 1);
+        vault.releaseHoldback(id);
+        assertTrue(vault.holdbackReleased(id));
+    }
+
+    function test_releaseHoldback_beforeWindow_reverts() public {
+        bytes32 id = _settle();
+        vm.expectRevert("window not passed");
+        vault.releaseHoldback(id);
+    }
+
+    function test_raisePostCompletionDispute_withinWindow() public {
+        bytes32 id = _settle();
+        vm.prank(BUYER);
+        vault.raisePostCompletionDispute(id);
+        assertTrue(vault.postDisputed(id));
+        assertEq(vault.postDisputeRaiser(id), BUYER);
+    }
+
+    function test_resolvePostCompletionDispute_upholdForfeitsHoldback() public {
+        vault.setUmaOracle(address(this));
+        bytes32 id = _settle();
+        vm.prank(BUYER);
+        vault.raisePostCompletionDispute(id);
+
+        vault.resolvePostCompletionDispute(id, 0); // uphold → holdback clawed back
+        assertTrue(vault.holdbackForfeited(id));
+        assertFalse(vault.postDisputed(id));
+    }
+
+    function test_resolvePostCompletionDispute_maliciousSanctions() public {
+        vault.setUmaOracle(address(this));
+        bytes32 id = _settle();
+        vm.prank(BUYER);
+        vault.raisePostCompletionDispute(id);
+
+        vault.resolvePostCompletionDispute(id, 1); // malicious → raiser sanctioned
+        assertTrue(vault.sanctioned(BUYER));
+        assertFalse(vault.holdbackForfeited(id));
+    }
+
+    function test_sanctioned_party_cannotCreateDeal() public {
+        vault.setUmaOracle(address(this));
+        bytes32 id = _settle();
+        vm.prank(BUYER);
+        vault.raisePostCompletionDispute(id);
+        vault.resolvePostCompletionDispute(id, 1); // BUYER sanctioned
+
+        IEscrowVault.Milestone[] memory ms = new IEscrowVault.Milestone[](1);
+        ms[0] = _milestone(9900, bytes32(0));
+        vm.prank(SELLER);
+        vm.expectRevert("sanctioned");
+        vault.createAgreement(BUYER, SELLER, ms, 100, 7 days, bytes32(0));
+    }
 }
