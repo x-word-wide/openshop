@@ -32,6 +32,7 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 | `SwapVault` | swaps deal-kind (§4.24) — two-way barter, equal protection fee, sequential send-with-proof, cancel-before-send, 4 dispute outcomes |
 | `TaskVault` | tasks/errands deal-kind (§4.25) — PICK-/DROP- two-code proof, auto-release window, cancel-before-pickup, dispute-after-pickup, service-job proof variants |
 | `SubscriptionVault` | subscriptions/retainers deal-kind (§4.11) — N-cycle upfront funding, partial release, single-cycle dispute isolation, cancel/refund paths |
+| `JurisdictionEscalationManager` | jurisdiction-matched jury escalation manager (§4.8) — thresholded juror votes on disputed UMA assertions |
 | `ProtocolConfig` | timelocked parameters |
 | `FoodBarnVault` | L3 custody for food layaway — 90/10 split, food-only, pause-not-credit, **group pot** |
 | `SlotTrade` | food slot trading — list/bid/accept/decline/freeze, ₦1,000 flat fee |
@@ -41,7 +42,7 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 `web/` is a Next.js + viem + Tailwind client for the v1 Shop surface (connect, create
 deal, deal room, approve/dispute).
 
-**Tests:** `forge test` — 220 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets + AMM + post-completion disputes + commissions + deal engine + rentals + swaps + tasks + subscriptions).
+**Tests:** `forge test` — 227 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets + AMM + post-completion disputes + commissions + deal engine + rentals + swaps + tasks + subscriptions + jurors).
 
 ## Layout
 
@@ -107,4 +108,4 @@ buckets — none is a code gap in the current phases.
 
 **Deferred (later phases per the plan, §4.32 / §10):**
 - Stake **secondary trading** (post-counsel, Phase 4).
-- **Paystack + other country adapters** (§4.8), **jurisdiction-matched jurors** (§4.8).
+- **Paystack + other country adapters** (§4.8).

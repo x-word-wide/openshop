@@ -27,6 +27,7 @@ money until the Phase-0 exit gate clears (§10 of the build plan).
 | `src/SwapVault.sol` | L3 swap custody (book-entry kobo) | ~180 | ✅ holds kobo balances (protection fees) |
 | `src/TaskVault.sol` | L3 task custody (book-entry kobo) | ~200 | ✅ holds kobo balances (task fee) |
 | `src/SubscriptionVault.sol` | L3 subscription custody (book-entry kobo) | ~190 | ✅ holds kobo balances (cycle tranches) |
+| `src/JurisdictionEscalationManager.sol` | L2 jury consensus | ~90 | ❌ authorisation/consensus only |
 
 L0 (Seaport/UMA/EntryPoint/EAS) and L1 (OpenZeppelin) are **imported, not modified** —
 the integration audit checks only that we call them correctly.
@@ -139,6 +140,11 @@ the integration audit checks only that we call them correctly.
   fundedAmount`; buyer cancel refunds unused cycles (fee kept), seller cancel refunds
   everything not yet released (fee included).
 
+**JurisdictionEscalationManager** (§4.8):
+- `assertionDisputedCallback` (OOV3_ROLE only) records a dispute; thresholded juror votes
+  (`JUROR_ROLE`, one vote per juror) resolve it; majority `yesVotes > noVotes` sets the
+  jury outcome. Post-resolution votes revert. Holds/moves no funds.
+
 ## 3. Threat model (summary — full in `docs/THREAT-MODEL.md`)
 
 1. Double-release race → I1/I5. 2. Fee tamper → I2. 3. Release-while-disputed → I3.
@@ -150,8 +156,8 @@ refund path excludes `foodOnly`.
 ## 4. Test coverage (evidence)
 
 ```
-forge test — 220 tests, 0 failed (22 suites)
-  - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake, ReputationIntegration, StakeMarketFactory, StakeAMM, CommissionSplit, DealTemplateRegistry, RentalVault, SwapVault, TaskVault, SubscriptionVault)
+forge test — 227 tests, 0 failed (23 suites)
+  - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake, ReputationIntegration, StakeMarketFactory, StakeAMM, CommissionSplit, DealTemplateRegistry, RentalVault, SwapVault, TaskVault, SubscriptionVault, JurisdictionEscalationManager)
   - fuzz (conservation, fee carve-out)
   - handler-based invariants (EscrowVault + FoodBarnVault, 4k random calls, 0 reverts)
   - UMA assertion flow (assertTruth → assertionResolvedCallback, via mock OOv3)
