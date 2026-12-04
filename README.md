@@ -101,10 +101,15 @@ buckets — none is a code gap in the current phases.
 **Off-chain (not Solidity):**
 - **Passkey/WebAuthn signer** — a vetted P-256 module for `OpenShopAccount.owner` (plan §3:
   never hand-code WebAuthn).
-- **IPFS pinning + Chat tab/agent** — storefront content is set on-chain via `contenthash`;
-  the pinning, natural-language→Agreement agent, and the web Chat tab are off-chain.
-- **Jail/cluster detection** — the BuyChat anomaly-detector (off-chain), not a contract.
-- **MCP + ERC-8004 agent discovery** — ERC-8004 is a draft; reputation is KYC-nullifier-weighted.
+- **Web Chat tab UI** — the natural-language→Agreement parser is code-complete
+  (`services/chat/agent.mjs`); the browser Chat tab UI is not.
+- **MCP wire server** — the ERC-8004 discovery registry is code-complete
+  (`services/mcp/agent-registry.mjs`); the MCP transport server is not.
+
+The remaining off-chain services are code-complete and tested: IPFS storefront pinning
+(`services/ipfs/`), the anomaly detector / jail-cluster logic (`services/anomaly/`), the
+Chat NL→Agreement parser (`services/chat/`), and the agent-discovery registry
+(`services/mcp/`).
 
 **Deferred (later phases per the plan, §4.32 / §10):**
 - Stake **secondary trading** (post-counsel, Phase 4).
