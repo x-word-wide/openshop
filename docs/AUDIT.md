@@ -21,6 +21,8 @@ money until the Phase-0 exit gate clears (§10 of the build plan).
 | `src/StakeMarketFactory.sol` | L2 market (L3 outcome tokens in CTF) | ~250 | ✅ holds collateral (split into CTF outcome tokens) |
 | `src/StakeAMM.sol` | L2 pricing (constant-product AMM) | ~130 | ✅ holds LP collateral |
 | `src/lib/CommissionSplit.sol` | L2 pure split (library) | ~75 | ❌ pure — no state, no funds |
+| `src/DealTemplateRegistry.sol` | L2 template registry | ~80 | ❌ declares templates, holds no funds |
+| `src/lib/ConditionGate.sol` | L2 pure conditions (library) | ~45 | ❌ pure — no state, no funds |
 
 L0 (Seaport/UMA/EntryPoint/EAS) and L1 (OpenZeppelin) are **imported, not modified** —
 the integration audit checks only that we call them correctly.
@@ -92,6 +94,13 @@ the integration audit checks only that we call them correctly.
 - Taker fee `shares·rate·p·(1−p)` accrues to the pool (maker rebates), capped rate ≤ 50%;
   fee is zero at p=0/1 and maximal at p=0.5.
 
+**DealTemplateRegistry + ConditionGate** (§4.27):
+- Templates declare a condition set and require guardian review (`audited`) before
+  timelock-activated `activate`; `deactivate` is instant. The registry holds no funds and
+  cannot move funds outside EscrowVault.
+- `ConditionGate.evaluate`/`evaluateAll` are pure: `timeReached` (`now ≥ t`),
+  `proofHashMatches` (`keccak(proof) == h`), `autoReleaseAfterWindow` (`now ≥ start+duration`).
+
 ## 3. Threat model (summary — full in `docs/THREAT-MODEL.md`)
 
 1. Double-release race → I1/I5. 2. Fee tamper → I2. 3. Release-while-disputed → I3.
@@ -103,8 +112,8 @@ refund path excludes `foodOnly`.
 ## 4. Test coverage (evidence)
 
 ```
-forge test — 166 tests, 0 failed (16 suites)
-  - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake, ReputationIntegration, StakeMarketFactory, StakeAMM, CommissionSplit)
+forge test — 176 tests, 0 failed (17 suites)
+  - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake, ReputationIntegration, StakeMarketFactory, StakeAMM, CommissionSplit, DealTemplateRegistry)
   - fuzz (conservation, fee carve-out)
   - handler-based invariants (EscrowVault + FoodBarnVault, 4k random calls, 0 reverts)
   - UMA assertion flow (assertTruth → assertionResolvedCallback, via mock OOv3)

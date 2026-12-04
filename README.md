@@ -25,6 +25,8 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 | `StakeMarketFactory` | Stake markets (Phase 3) — binary performance markets on Gnosis CTF: prepare/split/redeem/report, KYC cap + subject-YES-only, blind commit-reveal, UMA resolution, creator bond |
 | `StakeAMM` | Stake pricing layer — fixed-product (FPMM-style) AMM + taker fee ∝ shares·rate·p·(1−p) |
 | `CommissionSplit` (lib) | pure commission split (§4.26) — REVENUE_SHARE from seller, REFERRAL from protocol (expiry) |
+| `DealTemplateRegistry` | Deal Engine template registry (§4.27) — guardian-reviewed, timelock-activated templates + condition sets |
+| `ConditionGate` (lib) | generic on-chain conditions (timeReached / proofHashMatches / autoReleaseAfterWindow) |
 | `ProtocolConfig` | timelocked parameters |
 | `FoodBarnVault` | L3 custody for food layaway — 90/10 split, food-only, pause-not-credit, **group pot** |
 | `SlotTrade` | food slot trading — list/bid/accept/decline/freeze, ₦1,000 flat fee |
@@ -34,7 +36,7 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 `web/` is a Next.js + viem + Tailwind client for the v1 Shop surface (connect, create
 deal, deal room, approve/dispute).
 
-**Tests:** `forge test` — 166 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets + AMM + post-completion disputes + commissions).
+**Tests:** `forge test` — 176 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets + AMM + post-completion disputes + commissions + deal engine).
 
 ## Layout
 
@@ -100,5 +102,5 @@ buckets — none is a code gap in the current phases.
 
 **Deferred (later phases per the plan, §4.32 / §10):**
 - Stake **secondary trading** (post-counsel, Phase 4).
-- **Deal Engine** (§4.27), **rentals/swaps/tasks/subscriptions**, **Paystack + other
-  country adapters**, **jurisdiction-matched jurors**.
+- **Deal kinds as registered templates** (rentals/swaps/tasks/subscriptions — the generic
+  engine's deal shapes), **Paystack + other country adapters**, **jurisdiction-matched jurors**.
