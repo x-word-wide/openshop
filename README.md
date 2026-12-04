@@ -5,7 +5,7 @@ multi-milestone escrow (sales / rentals / swaps), privacy-preserving KYC, NGN ch
 via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 (business-performance markets) and FoodBarn (group food layaway).
 
-> **Status: v1 Shop on-chain core + web app built (reference implementation).**
+> **Status: on-chain build complete for Phases 0–3 + FoodBarn (reference implementation).**
 > Single source of truth for the design: `buychat/docs/superpowers/plans/openshop-full-build-plan.md`
 > (v2.13). This repo is the implementation home. Not yet audited or deployed — do not
 > put real money in it.
@@ -76,13 +76,28 @@ PRIVATE_KEY=0x... forge script script/Deploy.s.sol:Deploy --rpc-url base --broad
 
 ## Not yet done (gated)
 
-- **Passkey/WebAuthn signer** — `OpenShopAccount.owner` is currently an ECDSA signer; the
-  seedless passkey credential needs a vetted WebAuthn/P-256 module (build plan §3: never
-  hand-code WebAuthn verification). A future plug-in to the owner-credential path.
-- **EntryPoint v0.8 live deploy** — the factory references the deterministic v0.8 address
-  (`0x4337084D…108`); bytecode-verify on the target chain before mainnet (§docs/DEPENDENCIES.md).
-- **UMA OOv3 live wiring** — `raiseDispute` asserts via `IOptimisticOracleV3.assertTruth`;
-  live resolution needs the real OOv3 + a treasury-funded bond (USDC).
-- **Anchor integration** — needs the licensed partner's API credentials.
-- **Native Android/iOS apps** — out of v1 scope (plan §4.18).
-- **Audits + Nigerian counsel** — required before any mainnet deployment.
+The on-chain work for Phases 0–3 + FoodBarn is complete. What remains falls into three
+buckets — none is a code gap in the current phases.
+
+**External (needs a partner/credential/fund):**
+- **Anchor live funding run** — needs the sandbox API key unblocked (IP allowlist / wrong
+  key); the rail itself is code-complete and verified.
+- **UMA OOv3 live wiring** — `raiseDispute`/`assertMarketOutcome` assert via the OOv3; live
+  resolution needs a treasury-funded bond (USDC).
+- **Audits + Nigerian counsel** — required before any mainnet deployment (plan §8).
+- **EntryPoint v0.8 + CTF bytecode verification** — `cast code` checks against published
+  artifacts before mainnet (§docs/DEPENDENCIES.md).
+
+**Off-chain (not Solidity):**
+- **Passkey/WebAuthn signer** — a vetted P-256 module for `OpenShopAccount.owner` (plan §3:
+  never hand-code WebAuthn).
+- **IPFS pinning + Chat tab/agent** — storefront content is set on-chain via `contenthash`;
+  the pinning, natural-language→Agreement agent, and the web Chat tab are off-chain.
+- **Jail/cluster detection** — the BuyChat anomaly-detector (off-chain), not a contract.
+- **MCP + ERC-8004 agent discovery** — ERC-8004 is a draft; reputation is KYC-nullifier-weighted.
+
+**Deferred (later phases per the plan, §4.32 / §10):**
+- Stake **AMM/FPMM pricing + taker fee** and **secondary trading** (post-counsel, Phase 4).
+- **Commissions** (§4.26), **holdback + post-completion disputes** (§4.30), **user ₦500
+  dispute bond**, **Deal Engine** (§4.27), **rentals/swaps/tasks/subscriptions**, **Paystack +
+  other country adapters**, **jurisdiction-matched jurors**.
