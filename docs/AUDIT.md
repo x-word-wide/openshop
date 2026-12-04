@@ -25,6 +25,7 @@ money until the Phase-0 exit gate clears (§10 of the build plan).
 | `src/lib/ConditionGate.sol` | L2 pure conditions (library) | ~45 | ❌ pure — no state, no funds |
 | `src/RentalVault.sol` | L3 rental custody (book-entry kobo) | ~230 | ✅ holds kobo balances (fee/deposit) |
 | `src/SwapVault.sol` | L3 swap custody (book-entry kobo) | ~180 | ✅ holds kobo balances (protection fees) |
+| `src/TaskVault.sol` | L3 task custody (book-entry kobo) | ~200 | ✅ holds kobo balances (task fee) |
 
 L0 (Seaport/UMA/EntryPoint/EAS) and L1 (OpenZeppelin) are **imported, not modified** —
 the integration audit checks only that we call them correctly.
@@ -120,6 +121,14 @@ the integration audit checks only that we call them correctly.
   outcomes (refund_both/refund_initiator/refund_counterparty/platform_keeps) conserve
   exactly: `feesKept + initiatorRefund + counterpartyRefund == totalFees`.
 
+**TaskVault** (§4.25):
+- Two-code proof: `pickup` requires the `PICK-` code, `complete` requires the `DROP-`
+  code + a non-zero proof (optionally matching `requiredProofHash`), so a handler who
+  collected but never reached the dropoff cannot close.
+- Auto-release only after the poster's confirm window lapses; cancel only before pickup
+  (full refund); dispute only after pickup. Conservation: `handlerFeeReleased +
+  posterRefund <= fee`.
+
 ## 3. Threat model (summary — full in `docs/THREAT-MODEL.md`)
 
 1. Double-release race → I1/I5. 2. Fee tamper → I2. 3. Release-while-disputed → I3.
@@ -131,8 +140,8 @@ refund path excludes `foodOnly`.
 ## 4. Test coverage (evidence)
 
 ```
-forge test — 200 tests, 0 failed (20 suites)
-  - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake, ReputationIntegration, StakeMarketFactory, StakeAMM, CommissionSplit, DealTemplateRegistry, RentalVault, SwapVault)
+forge test — 212 tests, 0 failed (21 suites)
+  - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake, ReputationIntegration, StakeMarketFactory, StakeAMM, CommissionSplit, DealTemplateRegistry, RentalVault, SwapVault, TaskVault)
   - fuzz (conservation, fee carve-out)
   - handler-based invariants (EscrowVault + FoodBarnVault, 4k random calls, 0 reverts)
   - UMA assertion flow (assertTruth → assertionResolvedCallback, via mock OOv3)
