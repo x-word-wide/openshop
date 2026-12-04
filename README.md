@@ -29,6 +29,7 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 | `ConditionGate` (lib) | generic on-chain conditions (timeReached / proofHashMatches / autoReleaseAfterWindow) |
 | `Split` (lib) | pure multi-payee/consortium split (basis points, exact conservation) |
 | `RentalVault` | rentals deal-kind (§4.23) — apartment/gear bookings: date-overlap guard, fee/deposit split, pickup/return codes, damage reallocation, late fee, address privacy |
+| `SwapVault` | swaps deal-kind (§4.24) — two-way barter, equal protection fee, sequential send-with-proof, cancel-before-send, 4 dispute outcomes |
 | `ProtocolConfig` | timelocked parameters |
 | `FoodBarnVault` | L3 custody for food layaway — 90/10 split, food-only, pause-not-credit, **group pot** |
 | `SlotTrade` | food slot trading — list/bid/accept/decline/freeze, ₦1,000 flat fee |
@@ -38,7 +39,7 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 `web/` is a Next.js + viem + Tailwind client for the v1 Shop surface (connect, create
 deal, deal room, approve/dispute).
 
-**Tests:** `forge test` — 190 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets + AMM + post-completion disputes + commissions + deal engine + rentals).
+**Tests:** `forge test` — 200 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets + AMM + post-completion disputes + commissions + deal engine + rentals + swaps).
 
 ## Layout
 
@@ -104,5 +105,5 @@ buckets — none is a code gap in the current phases.
 
 **Deferred (later phases per the plan, §4.32 / §10):**
 - Stake **secondary trading** (post-counsel, Phase 4).
-- **Deal kinds as registered templates** (swaps/tasks/subscriptions — the generic engine's
+- **Deal kinds as registered templates** (tasks/subscriptions — the generic engine's
   remaining deal shapes), **Paystack + other country adapters**, **jurisdiction-matched jurors**.
