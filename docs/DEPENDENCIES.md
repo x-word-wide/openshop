@@ -28,6 +28,18 @@ Pin exact versions/addresses for every L0/L1 dependency. **Evidence rule:** an a
 `cast code <address> --rpc-url base` → non-empty bytecode matching the published artifact;
 record the block number here.
 
+**On-chain bytecode check (2026-12-04, block `66,104,509`, `--rpc-url https://mainnet.base.org`):**
+
+| Address | Contract | On-chain bytecode |
+|---|---|---|
+| `0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108` | EntryPoint v0.8 | ✅ non-empty (43,478 bytes) |
+| `0xc2b78104907F722DABAc4C69f826a522B2754De4` | Daimo P256 verifier (CREATE2) | ✅ non-empty (7,076 bytes) |
+| `0x9003C82aCD2323366051f3a6fcd3272F0c04b554` | ConditionalTokens 0.8.24 port | ✅ non-empty (31,489 bytes) |
+
+Non-empty bytecode confirms each address is a real deployed contract; the exact byte-for-byte
+match against the *published* artifact still requires compiling with the publisher's exact
+compiler settings (a deploy-time ritual), since the repo compiles at solc 0.8.28 + via_ir.
+
 ## Deferred (re-pin at their phase — NOT Phase 0)
 
 | Need | Note |
