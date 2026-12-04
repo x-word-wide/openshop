@@ -16,6 +16,7 @@ import {Circle} from "../src/Circle.sol";
 import {OpenShopAccountFactory} from "../src/OpenShopAccountFactory.sol";
 import {ReputationStake} from "../src/ReputationStake.sol";
 import {StakeMarketFactory} from "../src/StakeMarketFactory.sol";
+import {StakeAMM} from "../src/StakeAMM.sol";
 import {IEntryPoint} from "account-abstraction/interfaces/IEntryPoint.sol";
 import {IERC20} from "openzeppelin-contracts/contracts/token/ERC20/IERC20.sol";
 import {IKYCRegistry} from "../src/interfaces/IKYCRegistry.sol";
@@ -61,6 +62,7 @@ contract Deploy is Script {
         address ctf = vm.envOr("CTF", address(0x9003C82aCD2323366051f3a6fcd3272F0c04b554));
         address stakeMarket = address(new StakeMarketFactory(IConditionalTokens(ctf), IERC20(stakeToken), IKYCRegistry(kyc)));
         StakeMarketFactory(stakeMarket).grantRole(StakeMarketFactory(stakeMarket).RESOLVER_ROLE(), deployer);
+        address stakeAmm = address(new StakeAMM(IERC20(stakeToken), 200)); // 2% taker fee (§4.7)
 
         // v1 attestors: Anchor + OpenShop oracle (2-of-3 structure, 2 required).
         // Replace att[1] with the real oracle signer at deploy time.
@@ -91,5 +93,6 @@ contract Deploy is Script {
         console.log("OpenShopAccountFactory:", accountFactory);
         console.log("ReputationStake:", reputation);
         console.log("StakeMarketFactory:", stakeMarket);
+        console.log("StakeAMM:", stakeAmm);
     }
 }

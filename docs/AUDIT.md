@@ -18,7 +18,8 @@ money until the Phase-0 exit gate clears (§10 of the build plan).
 | `src/OpenShopAccount.sol` | L3 smart wallet (ERC-4337) | ~210 | ✅ holds user funds (owner/session-key gated) |
 | `src/OpenShopAccountFactory.sol` | L2 factory | ~50 | ❌ |
 | `src/ReputationStake.sol` | L3 vouch pool | ~150 | ✅ holds stake token (fee-share / slashing) |
-| `src/StakeMarketFactory.sol` | L2 market (L3 outcome tokens in CTF) | ~170 | ✅ holds collateral (split into CTF outcome tokens) |
+| `src/StakeMarketFactory.sol` | L2 market (L3 outcome tokens in CTF) | ~250 | ✅ holds collateral (split into CTF outcome tokens) |
+| `src/StakeAMM.sol` | L2 pricing (constant-product AMM) | ~130 | ✅ holds LP collateral |
 
 L0 (Seaport/UMA/EntryPoint/EAS) and L1 (OpenZeppelin) are **imported, not modified** —
 the integration audit checks only that we call them correctly.
@@ -78,6 +79,12 @@ the integration audit checks only that we call them correctly.
   clean resolution); `slashBond` (RESOLVER_ROLE, while OPEN) slashes it to a beneficiary
   on detected fraud, and a slashed bond is never double-refunded.
 
+**StakeAMM** (§4.7 "Taker fee ∝ shares × rate × p × (1−p)"):
+- Constant-product pricing: `grossShares = amount·(b+s+amount)/(s+amount)`; buying an
+  outcome moves its price away from the trader (no free lunch, pool never drained).
+- Taker fee `shares·rate·p·(1−p)` accrues to the pool (maker rebates), capped rate ≤ 50%;
+  fee is zero at p=0/1 and maximal at p=0.5.
+
 ## 3. Threat model (summary — full in `docs/THREAT-MODEL.md`)
 
 1. Double-release race → I1/I5. 2. Fee tamper → I2. 3. Release-while-disputed → I3.
@@ -89,8 +96,8 @@ refund path excludes `foodOnly`.
 ## 4. Test coverage (evidence)
 
 ```
-forge test — 143 tests, 0 failed (14 suites)
-  - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake, ReputationIntegration, StakeMarketFactory)
+forge test — 151 tests, 0 failed (15 suites)
+  - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake, ReputationIntegration, StakeMarketFactory, StakeAMM)
   - fuzz (conservation, fee carve-out)
   - handler-based invariants (EscrowVault + FoodBarnVault, 4k random calls, 0 reverts)
   - UMA assertion flow (assertTruth → assertionResolvedCallback, via mock OOv3)
