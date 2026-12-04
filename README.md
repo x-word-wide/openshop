@@ -18,7 +18,9 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 | `ReceiptMirrorAdapter` | fiat bridge — EIP-712 2-of-N attestation → credit |
 | `KYCRegistry` | privacy-preserving identity (tier/country/nullifier) + account link |
 | `Resolver` | `@handle` ERC-721 registry |
-| `PolicyAdapter` | agent session-key gate (caps, expiry, kill switch) |
+| `PolicyAdapter` | agent session-key gate (caps, expiry, kill switch, **allowed-contract allow-list**, **recovery freeze**) |
+| `OpenShopAccount` | ERC-4337 Smart Account (eth-infinitism `SimpleAccount` base) — session keys + 24–48h recovery timelock + guardians |
+| `OpenShopAccountFactory` | CREATE2 factory for `OpenShopAccount` |
 | `ProtocolConfig` | timelocked parameters |
 | `FoodBarnVault` | L3 custody for food layaway — 90/10 split, food-only, pause-not-credit, **group pot** |
 | `SlotTrade` | food slot trading — list/bid/accept/decline/freeze, ₦1,000 flat fee |
@@ -28,7 +30,7 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 `web/` is a Next.js + viem + Tailwind client for the v1 Shop surface (connect, create
 deal, deal room, approve/dispute).
 
-**Tests:** `forge test` — 49 passing (unit + fuzz + handler-based invariant).
+**Tests:** `forge test` — 103 passing (unit + fuzz + handler-based invariant + smart-account/recovery).
 
 ## Layout
 
@@ -72,6 +74,11 @@ PRIVATE_KEY=0x... forge script script/Deploy.s.sol:Deploy --rpc-url base --broad
 
 ## Not yet done (gated)
 
+- **Passkey/WebAuthn signer** — `OpenShopAccount.owner` is currently an ECDSA signer; the
+  seedless passkey credential needs a vetted WebAuthn/P-256 module (build plan §3: never
+  hand-code WebAuthn verification). A future plug-in to the owner-credential path.
+- **EntryPoint v0.8 live deploy** — the factory references the deterministic v0.8 address
+  (`0x4337084D…108`); bytecode-verify on the target chain before mainnet (§docs/DEPENDENCIES.md).
 - **UMA OOv3 live wiring** — `raiseDispute` asserts via `IOptimisticOracleV3.assertTruth`;
   live resolution needs the real OOv3 + a treasury-funded bond (USDC).
 - **Anchor integration** — needs the licensed partner's API credentials.

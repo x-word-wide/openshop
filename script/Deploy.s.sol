@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.24;
+pragma solidity ^0.8.28;
 
 import {Script} from "forge-std/Script.sol";
 import {console} from "forge-std/console.sol";
@@ -13,6 +13,8 @@ import {FoodBarnVault} from "../src/FoodBarnVault.sol";
 import {SlotTrade} from "../src/SlotTrade.sol";
 import {HubRedemption} from "../src/HubRedemption.sol";
 import {Circle} from "../src/Circle.sol";
+import {OpenShopAccountFactory} from "../src/OpenShopAccountFactory.sol";
+import {IEntryPoint} from "account-abstraction/interfaces/IEntryPoint.sol";
 
 /// @notice Deploys the full v1 Shop on-chain core and wires the roles.
 /// Run: `PRIVATE_KEY=0x... forge script script/Deploy.s.sol:Deploy --rpc-url base --broadcast`
@@ -20,6 +22,11 @@ contract Deploy is Script {
     function run() external returns (address vault, address mirror) {
         uint256 deployerPk = vm.envUint("PRIVATE_KEY");
         address deployer = vm.addr(deployerPk);
+
+        // L0 EntryPoint v0.8 (never redeployed — build plan §3). Deterministic CREATE2
+        // address, same on every chain. Bytecode-verify before mainnet (docs/DEPENDENCIES.md).
+        address entryPoint = vm.envOr("ENTRY_POINT", address(0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108));
+        uint256 recoveryTimelock = 24 hours; // §4.1 (24–48h window)
 
         vm.startBroadcast(deployerPk);
 
@@ -32,6 +39,7 @@ contract Deploy is Script {
         address slotTrade = address(new SlotTrade(deployer));
         address hubRedemption = address(new HubRedemption(deployer));
         address circle = address(new Circle(30, 100, deployer)); // 30 seats, ₦1.00/cycle (demo)
+        address accountFactory = address(new OpenShopAccountFactory(IEntryPoint(entryPoint), recoveryTimelock));
 
         // v1 attestors: Anchor + OpenShop oracle (2-of-3 structure, 2 required).
         // Replace att[1] with the real oracle signer at deploy time.
@@ -59,5 +67,6 @@ contract Deploy is Script {
         console.log("SlotTrade:", slotTrade);
         console.log("HubRedemption:", hubRedemption);
         console.log("Circle:", circle);
+        console.log("OpenShopAccountFactory:", accountFactory);
     }
 }
