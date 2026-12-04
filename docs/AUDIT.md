@@ -23,6 +23,7 @@ money until the Phase-0 exit gate clears (§10 of the build plan).
 | `src/lib/CommissionSplit.sol` | L2 pure split (library) | ~75 | ❌ pure — no state, no funds |
 | `src/DealTemplateRegistry.sol` | L2 template registry | ~80 | ❌ declares templates, holds no funds |
 | `src/lib/ConditionGate.sol` | L2 pure conditions (library) | ~45 | ❌ pure — no state, no funds |
+| `src/RentalVault.sol` | L3 rental custody (book-entry kobo) | ~230 | ✅ holds kobo balances (fee/deposit) |
 
 L0 (Seaport/UMA/EntryPoint/EAS) and L1 (OpenZeppelin) are **imported, not modified** —
 the integration audit checks only that we call them correctly.
@@ -101,6 +102,16 @@ the integration audit checks only that we call them correctly.
 - `ConditionGate.evaluate`/`evaluateAll` are pure: `timeReached` (`now ≥ t`),
   `proofHashMatches` (`keccak(proof) == h`), `autoReleaseAfterWindow` (`now ≥ start+duration`).
 
+**RentalVault** (§4.23):
+- Date/asset overlap: a new booking reverts if it overlaps an active booking's
+  `[startDate, endDate)` on the same asset.
+- Deposit is never protocol-feed; `ownerFee = rentalFee − rentalFee·bps/BPS` on pickup,
+  deposit held until inspection.
+- Conservation (exact, enforced in `inspect`): `ownerFee + ownerDamages +
+  renterDepositReturn + protocolFee == rentalFee + deposit`; `ownerDamages ≤ deposit`.
+- Pickup/return are gated by hashed `PICK-`/`RTRN-` codes; address privacy is a stored
+  `addressHash` (no plaintext); gear carries hashed condition/accessories + insurance.
+
 ## 3. Threat model (summary — full in `docs/THREAT-MODEL.md`)
 
 1. Double-release race → I1/I5. 2. Fee tamper → I2. 3. Release-while-disputed → I3.
@@ -112,8 +123,8 @@ refund path excludes `foodOnly`.
 ## 4. Test coverage (evidence)
 
 ```
-forge test — 179 tests, 0 failed (18 suites)
-  - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake, ReputationIntegration, StakeMarketFactory, StakeAMM, CommissionSplit, DealTemplateRegistry)
+forge test — 190 tests, 0 failed (19 suites)
+  - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake, ReputationIntegration, StakeMarketFactory, StakeAMM, CommissionSplit, DealTemplateRegistry, RentalVault)
   - fuzz (conservation, fee carve-out)
   - handler-based invariants (EscrowVault + FoodBarnVault, 4k random calls, 0 reverts)
   - UMA assertion flow (assertTruth → assertionResolvedCallback, via mock OOv3)
