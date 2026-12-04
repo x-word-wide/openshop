@@ -38,6 +38,9 @@ contract StakeMarketFactory is AccessControl, ReentrancyGuard {
         bytes32 subjectHandle; // keccak256(name) — display/identity
         uint8 metric;
         uint256 threshold;
+        address creator; // who posted the bond (createMarket caller)
+        uint256 bond; // refundable creator bond (slashed on fraud, §4.7)
+        bool bondSlashed;
         bytes32 questionId;
         bytes32 conditionId;
         uint256 yesPositionId;
@@ -86,6 +89,7 @@ contract StakeMarketFactory is AccessControl, ReentrancyGuard {
     event PositionTaken(bytes32 indexed marketId, address indexed taker, bool direction, uint256 amount);
     event MarketResolved(bytes32 indexed marketId, bool outcome);
     event MarketAsserted(bytes32 indexed marketId, bytes32 indexed assertionId, bool outcome);
+    event BondSlashed(bytes32 indexed marketId, address indexed beneficiary, uint256 amount);
     event Committed(bytes32 indexed marketId, address indexed committer, bytes32 commitmentHash);
     event Revealed(bytes32 indexed marketId, address indexed committer, bool direction, uint256 amount);
     event Forfeited(bytes32 indexed marketId, uint256 amount);
@@ -138,7 +142,8 @@ contract StakeMarketFactory is AccessControl, ReentrancyGuard {
         uint8 metric,
         uint256 threshold,
         uint256 periodEnd,
-        uint256 resolveAfter
+        uint256 resolveAfter,
+        uint256 bond
     ) external returns (bytes32 marketId) {
         require(subject != address(0) && subjectHandle != bytes32(0), "zero");
         require(periodEnd > block.timestamp, "period ended");
@@ -154,6 +159,7 @@ contract StakeMarketFactory is AccessControl, ReentrancyGuard {
         m.subjectHandle = subjectHandle;
         m.metric = metric;
         m.threshold = threshold;
+        m.creator = msg.sender;
         m.questionId = questionId;
         m.conditionId = conditionId;
         m.yesPositionId = ctf.getPositionId(address(collateral), ctf.getCollectionId(bytes32(0), conditionId, 1));
@@ -161,6 +167,11 @@ contract StakeMarketFactory is AccessControl, ReentrancyGuard {
         m.periodEnd = periodEnd;
         m.resolveAfter = resolveAfter;
         m.status = Status.OPEN;
+
+        if (bond > 0) {
+            collateral.transferFrom(msg.sender, address(this), bond);
+            m.bond = bond;
+        }
 
         emit MarketCreated(marketId, subject, subjectHandle, conditionId);
     }
@@ -270,6 +281,18 @@ contract StakeMarketFactory is AccessControl, ReentrancyGuard {
         _resolveMarket(marketId, outcome);
     }
 
+    /// @dev RESOLVER_ROLE slashes the creator bond on detected fraud (§4.7 "slashed
+    /// market-creation bonds"). Callable only while the market is OPEN.
+    function slashBond(bytes32 marketId, address beneficiary) external onlyRole(RESOLVER_ROLE) {
+        Market storage m = markets[marketId];
+        if (m.status != Status.OPEN) revert NotOpen();
+        require(beneficiary != address(0), "zero beneficiary");
+        require(m.bond > 0 && !m.bondSlashed, "no bond");
+        m.bondSlashed = true;
+        collateral.transfer(beneficiary, m.bond);
+        emit BondSlashed(marketId, beneficiary, m.bond);
+    }
+
     /// @dev UMA path (§4.7): assert the outcome claim ("outcome == X") through the OOv3.
     /// The OOv3 posts the bond and later calls `assertionResolvedCallback`.
     function assertMarketOutcome(bytes32 marketId, bool outcome)
@@ -318,6 +341,13 @@ contract StakeMarketFactory is AccessControl, ReentrancyGuard {
         uint256[] memory payouts = new uint256[](2);
         payouts[outcome ? 0 : 1] = 1; // winning slot gets the full payout
         ctf.reportPayouts(m.questionId, payouts);
+
+        // Refund the creator bond if it was not slashed (§4.7 — refundable collateral).
+        if (m.bond > 0 && !m.bondSlashed) {
+            uint256 bond = m.bond;
+            m.bond = 0;
+            collateral.transfer(m.creator, bond);
+        }
 
         // Forfeit unrevealed commitments to the treasury (§4.7 "unrevealed picks forfeit").
         uint256 unrevealed = totalUnrevealed[marketId];

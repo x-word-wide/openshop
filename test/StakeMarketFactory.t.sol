@@ -37,7 +37,7 @@ contract StakeMarketFactoryTest is Test {
         collateral.mint(carol, 1000 ether);
         collateral.mint(subject, 1000 ether);
 
-        marketId = factory.createMarket(subject, keccak256("shop_a"), 0, 90, block.timestamp + 7 days, block.timestamp + 8 days);
+        marketId = factory.createMarket(subject, keccak256("shop_a"), 0, 90, block.timestamp + 7 days, block.timestamp + 8 days, 0);
         conditionId = factory.getMarket(marketId).conditionId;
     }
 
@@ -265,5 +265,42 @@ contract StakeMarketFactoryTest is Test {
 
         vm.expectRevert("not oracle");
         factory.assertionResolvedCallback(assertionId, true); // called by non-oracle
+    }
+
+    // --------------------------------------------------- creator bond (§4.7)
+
+    function _createWithBond(address creator, uint256 bond) internal returns (bytes32 id) {
+        vm.startPrank(creator);
+        collateral.approve(address(factory), bond);
+        id = factory.createMarket(subject, keccak256("shop_b"), 0, 90, block.timestamp + 7 days, block.timestamp + 8 days, bond);
+        vm.stopPrank();
+    }
+
+    function test_createMarket_withBond_locksBond() public {
+        bytes32 id = _createWithBond(subject, 50 ether);
+        assertEq(factory.getMarket(id).bond, 50 ether);
+        assertEq(factory.getMarket(id).creator, subject);
+        assertEq(collateral.balanceOf(address(factory)), 50 ether);
+    }
+
+    function test_resolve_refundsBond() public {
+        bytes32 id = _createWithBond(subject, 50 ether);
+
+        vm.warp(block.timestamp + 9 days);
+        factory.resolveMarket(id, true);
+
+        assertEq(collateral.balanceOf(subject), 1000 ether); // 1000 - 50 bond + 50 refund
+    }
+
+    function test_slashBond_paysBeneficiary() public {
+        bytes32 id = _createWithBond(subject, 50 ether);
+
+        address beneficiary = address(0xBEEF);
+        factory.slashBond(id, beneficiary);
+        assertEq(collateral.balanceOf(beneficiary), 50 ether);
+
+        vm.warp(block.timestamp + 9 days);
+        factory.resolveMarket(id, true);
+        assertEq(collateral.balanceOf(subject), 950 ether); // bond was slashed, not refunded
     }
 }

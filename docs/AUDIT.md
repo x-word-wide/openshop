@@ -74,6 +74,9 @@ the integration audit checks only that we call them correctly.
 - UMA resolution (§4.7): `assertMarketOutcome` posts an OOv3 assertion (bond + liveness);
   `assertionResolvedCallback` is the sole resolver — held → claimed outcome, rejected →
   opposite. Direct `resolveMarket` is the reference path when no oracle is wired.
+- Creator bond (§4.7): `createMarket` optionally locks a refundable bond (returned on
+  clean resolution); `slashBond` (RESOLVER_ROLE, while OPEN) slashes it to a beneficiary
+  on detected fraud, and a slashed bond is never double-refunded.
 
 ## 3. Threat model (summary — full in `docs/THREAT-MODEL.md`)
 
@@ -86,7 +89,7 @@ refund path excludes `foodOnly`.
 ## 4. Test coverage (evidence)
 
 ```
-forge test — 140 tests, 0 failed (14 suites)
+forge test — 143 tests, 0 failed (14 suites)
   - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake, ReputationIntegration, StakeMarketFactory)
   - fuzz (conservation, fee carve-out)
   - handler-based invariants (EscrowVault + FoodBarnVault, 4k random calls, 0 reverts)
