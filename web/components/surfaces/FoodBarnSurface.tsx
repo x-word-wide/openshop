@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Field, Input } from "@/components/ui/Input";
 import { MoneyValue } from "@/components/ui/MoneyValue";
+import { ApprovalModal } from "@/components/ui/ApprovalModal";
 
 const SLOT_STATUS = ["OPEN", "BID", "ACCEPTED", "DECLINED", "FROZEN"] as const;
 
@@ -19,6 +20,7 @@ export default function FoodBarnSurface() {
   const { account, isConnected, walletClient, publicClient, ready } = useChain();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [approvalOpen, setApprovalOpen] = useState(false);
 
   // balance
   const [fb, setFb] = useState<{ available: bigint; foodPool: bigint; foodOnly: bigint; pendingFee: bigint } | null>(null);
@@ -211,7 +213,7 @@ export default function FoodBarnSurface() {
           <Field label="Mark boxes (NGN)">
             <Input value={fbMark} onChange={(e) => setFbMark(e.target.value)} inputMode="decimal" />
           </Field>
-          <Button onClick={markBoxes} disabled={busy || !isConnected}>Mark boxes</Button>
+          <Button onClick={() => setApprovalOpen(true)} disabled={busy || !isConnected}>Mark boxes</Button>
           <Button variant="danger" onClick={refundFoodBarn} disabled={busy || !isConnected}>Refund unused</Button>
         </div>
       </Card>
@@ -281,6 +283,17 @@ export default function FoodBarnSurface() {
           </dl>
         )}
       </Card>
+
+      <ApprovalModal
+        open={approvalOpen}
+        onClose={() => setApprovalOpen(false)}
+        title="Agent wants to mark boxes"
+        source={`available wallet · ${fbMark} NGN`}
+        policy="5,000 NGN/day · food-only cap · allowed card"
+        chain="FoodBarnVault → food_pool 90% / 7% treasury + 3% reserve"
+        anchor="receipt confirmed"
+        onApprove={markBoxes}
+      />
     </div>
   );
 }

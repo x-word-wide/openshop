@@ -1,19 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { decodeEventLog, type Address, type Hex } from "viem";
-import { CheckCircle, Warning } from "@phosphor-icons/react";
+import { CheckCircle, Warning, Timer } from "@phosphor-icons/react";
 import { escrowAbi, CONTRACTS, EMPTY_BYTES32 } from "@/lib/contracts";
 import { useChain } from "@/lib/useChain";
-import { nairaToKobo } from "@/lib/money-format";
+import { nairaToKobo, formatNaira } from "@/lib/money-format";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Field, Input } from "@/components/ui/Input";
-import { MoneyValue } from "@/components/ui/MoneyValue";
+import { MoneyState, phaseOfStatus } from "@/components/ui/MoneyState";
 import { StatusPill, type StatusIcon } from "@/components/ui/StatusPill";
+import { ReleaseWarningModal } from "@/components/ui/ReleaseWarningModal";
+import { CommissionPanel } from "@/components/ui/CommissionPanel";
 import ChatDeal from "@/components/ChatDeal";
 
 const STATUS_NAMES = ["NONE", "FUNDED", "DISPUTED", "SETTLED", "REFUNDED"] as const;
+const RELEASE_WARNING_KEY = "openshop-release-warning-dismissed";
 
 function statusMeta(status: number): { label: string; icon: StatusIcon; tone: "positive" | "warning" | "negative" | "neutral" } {
   switch (status) {
@@ -25,8 +28,15 @@ function statusMeta(status: number): { label: string; icon: StatusIcon; tone: "p
   }
 }
 
-/// Shop surface (UI §5): create a deal, watch its money state in the Deal Room, and act
-/// (approve milestone / raise dispute). The guardian card (§5.4) is shown with the deal.
+function formatCountdown(sec: bigint): string {
+  const s = Number(sec < 0n ? 0n : sec);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+}
+
+/// Shop surface (UI §5). Money state comes from on-chain events — no optimistic updates.
 export default function ShopSurface() {
   const { account, isConnected, walletClient, publicClient, ready } = useChain();
   const [error, setError] = useState<string | null>(null);
@@ -37,13 +47,29 @@ export default function ShopSurface() {
   const [feeBps, setFeeBps] = useState("100");
   const [windowDays, setWindowDays] = useState("7");
 
+  const [showCommission, setShowCommission] = useState(false);
+  const [promoter, setPromoter] = useState("promoter");
+  const [commissionBps, setCommissionBps] = useState("500");
+
   const [agreementId, setAgreementId] = useState<Hex | null>(null);
   const [agreement, setAgreement] = useState<{
     status: number;
     fundedAmount: bigint;
     fee: bigint;
     releasedAmount: bigint;
+    totalMilestone: bigint;
+    autoReleaseAt: bigint;
   } | null>(null);
+
+  const [releaseOpen, setReleaseOpen] = useState(false);
+  const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
+
+  // Tick the auto-release countdown once per second while a timer is active.
+  useEffect(() => {
+    if (!agreement || agreement.autoReleaseAt === 0n) return;
+    const t = setInterval(() => setNowSec(Math.floor(Date.now() / 1000)), 1000);
+    return () => clearInterval(t);
+  }, [agreement?.autoReleaseAt]);
 
   function requireReady() {
     if (!ready) {
@@ -91,16 +117,20 @@ export default function ShopSurface() {
   async function loadAgreement(id: Hex) {
     if (!publicClient) return;
     try {
-      const [fundedAmount, fee, releasedAmount, status] = await Promise.all([
+      const [fundedAmount, fee, releasedAmount, totalMilestone, autoReleaseAt, status] = await Promise.all([
         publicClient.readContract({ address: CONTRACTS.escrow, abi: escrowAbi, functionName: "fundedAmountOf", args: [id] }),
         publicClient.readContract({ address: CONTRACTS.escrow, abi: escrowAbi, functionName: "feeOf", args: [id] }),
         publicClient.readContract({ address: CONTRACTS.escrow, abi: escrowAbi, functionName: "releasedAmountOf", args: [id] }),
+        publicClient.readContract({ address: CONTRACTS.escrow, abi: escrowAbi, functionName: "totalMilestoneOf", args: [id] }),
+        publicClient.readContract({ address: CONTRACTS.escrow, abi: escrowAbi, functionName: "autoReleaseAtOf", args: [id] }),
         publicClient.readContract({ address: CONTRACTS.escrow, abi: escrowAbi, functionName: "statusOf", args: [id] }),
       ]);
       setAgreement({
         fundedAmount: fundedAmount as bigint,
         fee: fee as bigint,
         releasedAmount: releasedAmount as bigint,
+        totalMilestone: totalMilestone as bigint,
+        autoReleaseAt: autoReleaseAt as bigint,
         status: status as number,
       });
     } catch (e: any) {
@@ -128,6 +158,26 @@ export default function ShopSurface() {
     }
   }
 
+  async function autoRelease() {
+    if (!requireReady() || !agreementId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await walletClient!.writeContract({
+        address: CONTRACTS.escrow,
+        abi: escrowAbi,
+        functionName: "autoReleaseAfterWindow",
+        account: account!,
+        args: [agreementId, 0n],
+      });
+      await loadAgreement(agreementId);
+    } catch (e: any) {
+      setError(e?.message ?? "auto-release failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function raiseDispute() {
     if (!requireReady() || !agreementId) return;
     setBusy(true);
@@ -148,7 +198,23 @@ export default function ShopSurface() {
     }
   }
 
+  function requestApprove() {
+    if (!agreement) return;
+    let dismissed = false;
+    try {
+      dismissed = localStorage.getItem(RELEASE_WARNING_KEY) === "1";
+    } catch {
+      /* private mode */
+    }
+    if (dismissed) approveMilestone();
+    else setReleaseOpen(true);
+  }
+
   const meta = agreement ? statusMeta(agreement.status) : null;
+  const releaseAmount = agreement ? agreement.totalMilestone - agreement.releasedAmount : 0n;
+  const heldAmount = agreement ? agreement.fee : 0n;
+  const autoReleaseDue = agreement ? agreement.autoReleaseAt > 0n && BigInt(nowSec) < agreement.autoReleaseAt : false;
+  const autoReleaseReady = agreement ? agreement.autoReleaseAt > 0n && BigInt(nowSec) >= agreement.autoReleaseAt && agreement.status === 1 : false;
 
   return (
     <div className="space-y-5">
@@ -184,6 +250,42 @@ export default function ShopSurface() {
             <Input value={windowDays} onChange={(e) => setWindowDays(e.target.value)} inputMode="numeric" />
           </Field>
         </div>
+
+        <div className="mt-4">
+          <label className="flex items-center gap-2 text-sm text-ink-2">
+            <input
+              type="checkbox"
+              checked={showCommission}
+              onChange={(e) => setShowCommission(e.target.checked)}
+              className="h-4 w-4 rounded border-line text-accent"
+            />
+            Add a commission
+          </label>
+          {showCommission && (
+            <div className="mt-3 space-y-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label="Promoter handle">
+                  <Input value={promoter} onChange={(e) => setPromoter(e.target.value)} />
+                </Field>
+                <Field label="Commission (bps, 500 = 5%)">
+                  <Input value={commissionBps} onChange={(e) => setCommissionBps(e.target.value)} inputMode="numeric" />
+                </Field>
+              </div>
+              {nairaToKobo(amountNaira) > 0n && (
+                <CommissionPanel
+                  amount={nairaToKobo(amountNaira)}
+                  promoterHandle={promoter || "promoter"}
+                  bps={Number(commissionBps) || 0}
+                />
+              )}
+              <p className="text-xs text-ink-2">
+                Preview — the AI writes the commission into the DealSheet at creation; the
+                attribution code is locked at deal creation.
+              </p>
+            </div>
+          )}
+        </div>
+
         <Button onClick={createAgreement} disabled={busy || !isConnected} className="mt-4">
           {busy ? "Signing…" : "Create agreement"}
         </Button>
@@ -196,18 +298,27 @@ export default function ShopSurface() {
             action={<StatusPill icon={meta.icon} tone={meta.tone}>{meta.label}</StatusPill>}
           />
           <p className="mt-2 break-all font-mono text-xs text-ink-2">{agreementId}</p>
+
+          <div className="mt-4">
+            <MoneyState
+              phase={phaseOfStatus(agreement.status, agreement.releasedAmount)}
+              fundedAmount={agreement.fundedAmount}
+              releasedAmount={agreement.releasedAmount}
+            />
+          </div>
+
           <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
             <div>
               <dt className="text-xs text-ink-2">Funded</dt>
-              <dd className="mt-1"><MoneyValue kobo={agreement.fundedAmount} /></dd>
+              <dd className="mt-1 font-mono text-sm tabular-nums">{formatNaira(agreement.fundedAmount)}</dd>
             </div>
             <div>
-              <dt className="text-xs text-ink-2">Fee</dt>
-              <dd className="mt-1"><MoneyValue kobo={agreement.fee} /></dd>
+              <dt className="text-xs text-ink-2">Fee (held)</dt>
+              <dd className="mt-1 font-mono text-sm tabular-nums">{formatNaira(agreement.fee)}</dd>
             </div>
             <div>
               <dt className="text-xs text-ink-2">Released</dt>
-              <dd className="mt-1"><MoneyValue kobo={agreement.releasedAmount} /></dd>
+              <dd className="mt-1 font-mono text-sm tabular-nums">{formatNaira(agreement.releasedAmount)}</dd>
             </div>
             <div>
               <dt className="text-xs text-ink-2">Status</dt>
@@ -216,13 +327,30 @@ export default function ShopSurface() {
               </dd>
             </div>
           </dl>
+
+          {autoReleaseDue && (
+            <p className="mt-3 flex items-center gap-1.5 text-sm text-warning">
+              <Timer size={15} />
+              Auto-releases in {formatCountdown(agreement.autoReleaseAt - BigInt(nowSec))}
+            </p>
+          )}
+
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button variant="positive" size="sm" onClick={approveMilestone} disabled={busy}>
-              <CheckCircle size={16} /> Approve milestone
-            </Button>
-            <Button variant="danger" size="sm" onClick={raiseDispute} disabled={busy}>
-              <Warning size={16} /> Raise dispute
-            </Button>
+            {agreement.status === 1 && (
+              <Button variant="positive" size="sm" onClick={requestApprove} disabled={busy}>
+                <CheckCircle size={16} /> Approve milestone
+              </Button>
+            )}
+            {autoReleaseReady && (
+              <Button variant="positive" size="sm" onClick={autoRelease} disabled={busy}>
+                <Timer size={16} /> Release now
+              </Button>
+            )}
+            {agreement.status === 1 && (
+              <Button variant="danger" size="sm" onClick={raiseDispute} disabled={busy}>
+                <Warning size={16} /> Raise dispute
+              </Button>
+            )}
           </div>
         </Card>
       )}
@@ -247,6 +375,18 @@ export default function ShopSurface() {
           </div>
         </div>
       </Card>
+
+      <ReleaseWarningModal
+        open={releaseOpen}
+        onClose={() => setReleaseOpen(false)}
+        onConfirm={() => {
+          setReleaseOpen(false);
+          approveMilestone();
+        }}
+        releaseAmount={releaseAmount}
+        heldAmount={heldAmount}
+        holdDays={7}
+      />
     </div>
   );
 }
