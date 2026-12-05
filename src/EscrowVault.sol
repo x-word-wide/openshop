@@ -150,6 +150,19 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
         disputeCurrency = currency;
     }
 
+    /// @notice Treasury deposits the UMA assertion bond currency (USDC) into the vault.
+    /// The vault is the `assertTruth` asserter, so it must hold the bond itself.
+    function depositDisputeBond(uint256 amount) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        require(disputeCurrency != address(0), "no currency");
+        IERC20(disputeCurrency).transferFrom(msg.sender, address(this), amount);
+    }
+
+    /// @notice Approve the UMA OOv3 to pull the assertion bond from the vault.
+    function approveDisputeBond(uint256 amount) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        require(umaOracle != address(0) && disputeCurrency != address(0), "not configured");
+        IERC20(disputeCurrency).approve(umaOracle, amount);
+    }
+
     // ---------------------------------------------------------------- create
 
     function createAgreement(
