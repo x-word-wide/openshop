@@ -2,11 +2,48 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * OpenShop design tokens (build plan UI §2.1). One accent; semantic status colours.
+ * Values are RGB triplets so Tailwind opacity modifiers (`bg-accent/30`) work, and so
+ * `[data-theme="dark"]` swaps the whole palette by overriding the same channels.
+ */
 :root {
+  --canvas: 246 247 249; /* #F6F7F9 */
+  --surface: 255 255 255; /* #FFFFFF */
+  --surface-2: 239 241 245; /* #EFF1F5 */
+  --ink: 20 23 28; /* #14171C */
+  --ink-2: 74 82 97; /* #4A5261 */
+  --line: 217 222 231; /* #D9DEE7 */
+  --accent: 36 80 200; /* #2450C8 */
+  --accent-ink: 255 255 255; /* #FFFFFF */
+  --positive: 15 123 90; /* #0F7B5A */
+  --warning: 168 112 26; /* #A8701A */
+  --negative: 179 64 46; /* #B3402E */
   color-scheme: light;
 }
 
-body {
-  background: #f6f7f9;
-  color: #14171c;
+[data-theme="dark"] {
+  --canvas: 16 19 23; /* #101317 */
+  --surface: 23 27 33; /* #171B21 */
+  --surface-2: 31 36 44; /* #1F242C */
+  --ink: 242 244 248; /* #F2F4F8 */
+  --ink-2: 166 175 191; /* #A6AFBF */
+  --line: 44 51 61; /* #2C333D */
+  --accent: 110 147 255; /* #6E93FF */
+  --accent-ink: 11 18 32; /* #0B1220 */
+  --positive: 79 209 165; /* #4FD1A5 */
+  --warning: 227 179 65; /* #E3B341 */
+  --negative: 255 138 115; /* #FF8A73 */
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    min-height: 100dvh;
+  }
+  body {
+    background: rgb(var(--canvas));
+    color: rgb(var(--ink));
+  }
+  /* No serif, no Inter; Geist via next/font (layout.tsx) with a system fallback. */
 }

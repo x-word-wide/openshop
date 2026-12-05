@@ -1,0 +1,34 @@
+import { forwardRef, type ButtonHTMLAttributes } from "react";
+
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "positive";
+type Size = "sm" | "md";
+
+const variantClasses: Record<Variant, string> = {
+  primary: "bg-accent text-accent-ink hover:opacity-90",
+  secondary: "border border-line text-ink hover:bg-surface-2",
+  ghost: "text-ink-2 hover:text-ink hover:bg-surface-2",
+  danger: "border border-negative text-negative hover:bg-negative/5",
+  positive: "border border-positive text-positive hover:bg-positive/5",
+};
+
+const sizeClasses: Record<Size, string> = {
+  sm: "h-8 px-3 text-[13px]",
+  md: "h-9 px-4 text-sm",
+};
+
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: Variant;
+  size?: Size;
+}
+
+/// Primary action surface. One primary intent per screen; labels 1–3 words on one line.
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
+  ({ variant = "primary", size = "md", className = "", ...props }, ref) => (
+    <button
+      ref={ref}
+      className={`inline-flex select-none items-center justify-center gap-2 rounded-lg font-medium transition-all duration-150 active:-translate-y-px disabled:pointer-events-none disabled:opacity-50 ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
+      {...props}
+    />
+  ),
+);
+Button.displayName = "Button";

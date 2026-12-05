@@ -46,14 +46,6 @@ export const CONTRACTS: Record<string, Address> = {
 
 export const EMPTY_BYTES32 = ("0x" + "0".repeat(64)) as `0x${string}`;
 
-export function nairaToKobo(naira: string): bigint {
-  const n = Number(naira);
-  if (!Number.isFinite(n) || n <= 0) return 0n;
-  return BigInt(Math.round(n * 100));
-}
-
-export function koboToNaira(kobo: bigint): string {
-  return (Number(kobo) / 100).toLocaleString("en-NG", {
-    maximumFractionDigits: 2,
-  });
-}
+// Money formatters live in `money-format.ts` (integer kobo, never float). Re-exported
+// here for backwards compatibility with older imports.
+export { nairaToKobo, koboToNaira, formatNaira } from "./money-format";

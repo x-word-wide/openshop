@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 import { Providers } from "./providers";
 
@@ -7,16 +9,25 @@ export const metadata: Metadata = {
   description: "Programmable multi-milestone escrow on Base",
 };
 
+// Set the theme before hydration to avoid a flash of the wrong palette. Defaults to the
+// OS preference, overridable by the user (stored in localStorage).
+const themeInit = `(function(){try{var t=localStorage.getItem('openshop-theme');if(!t){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${GeistSans.variable} ${GeistMono.variable}`}
+    >
       <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInit }} />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-title" content="OpenShop" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="theme-color" content="#2450C8" />
       </head>
-      <body className="min-h-screen antialiased">
+      <body className="min-h-[100dvh] bg-canvas font-sans text-ink antialiased">
         <Providers>{children}</Providers>
       </body>
     </html>

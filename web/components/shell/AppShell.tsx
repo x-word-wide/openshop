@@ -1,0 +1,151 @@
+"use client";
+
+import { Bell, Gear, Robot, BoundingBox } from "@phosphor-icons/react";
+import { ConnectButton } from "@rainbow-me/rainbowkit";
+import { useAccount } from "wagmi";
+import ThemeToggle from "@/components/ThemeToggle";
+import { truncateAddress } from "@/lib/money-format";
+
+export type TabId = "shop" | "stake" | "foodbarn";
+
+const TABS: { id: TabId; label: string }[] = [
+  { id: "shop", label: "Shop" },
+  { id: "stake", label: "Stake" },
+  { id: "foodbarn", label: "Food Barn" },
+];
+
+/// App shell (UI §3): single-line top nav (three tabs), sticky wallet bar, and a 320px
+/// agent rail on wide screens. The agent rail is a designed structure — the indexer that
+/// fills it (on-chain events) is wired separately.
+export default function AppShell({
+  active,
+  onTab,
+  children,
+}: {
+  active: TabId;
+  onTab: (t: TabId) => void;
+  children: React.ReactNode;
+}) {
+  const { address, isConnected } = useAccount();
+
+  return (
+    <div className="min-h-[100dvh]">
+      <header className="sticky top-0 z-20 border-b border-line bg-surface">
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-5 px-4 sm:px-6">
+          <div className="flex items-center gap-2">
+            <span className="grid h-7 w-7 place-items-center rounded-lg bg-accent text-accent-ink">
+              <BoundingBox size={18} weight="bold" />
+            </span>
+            <span className="text-[15px] font-semibold tracking-tight">OpenShop</span>
+          </div>
+
+          <nav className="flex items-center gap-1">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => onTab(t.id)}
+                className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                  active === t.id
+                    ? "bg-surface-2 text-ink"
+                    : "text-ink-2 hover:text-ink"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
+
+          <div className="ml-auto flex items-center gap-2">
+            <span className="hidden items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs text-ink-2 md:inline-flex">
+              <Robot size={15} />
+              Agent live
+            </span>
+            <ThemeToggle />
+            <IconButton label="Alerts">
+              <Bell size={18} />
+            </IconButton>
+            <IconButton label="Settings">
+              <Gear size={18} />
+            </IconButton>
+            <ConnectButton />
+          </div>
+        </div>
+      </header>
+
+      <div className="border-b border-line bg-surface">
+        <div className="mx-auto flex h-12 max-w-[1440px] items-center gap-3 px-4 sm:px-6">
+          <span className="text-sm font-medium">Wallet</span>
+          {isConnected && address ? (
+            <span className="font-mono text-sm tabular-nums text-ink-2">
+              {truncateAddress(address, 4)}
+            </span>
+          ) : (
+            <span className="text-sm text-ink-2">
+              Connect a wallet to see your balance
+            </span>
+          )}
+          <span className="text-sm text-ink-2">· NGN balance appears after Anchor funding</span>
+          <button className="ml-auto rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink">
+            + Fund
+          </button>
+        </div>
+      </div>
+
+      <div className="mx-auto flex max-w-[1440px] gap-6 px-4 py-6 sm:px-6">
+        <main className="min-w-0 flex-1">{children}</main>
+        <aside className="hidden w-80 shrink-0 xl:block">
+          <AgentRail />
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function IconButton({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      aria-label={label}
+      className="grid h-9 w-9 place-items-center rounded-lg border border-line text-ink-2 transition-colors hover:text-ink"
+    >
+      {children}
+    </button>
+  );
+}
+
+function AgentRail() {
+  return (
+    <div className="sticky top-24 rounded-xl border border-line bg-surface">
+      <div className="flex items-center gap-2 border-b border-line px-4 py-3">
+        <Robot size={18} />
+        <span className="text-sm font-medium">Picks agent</span>
+        <span className="ml-auto flex items-center gap-1.5 text-xs text-positive">
+          <span className="h-1.5 w-1.5 rounded-full bg-positive" />
+          live
+        </span>
+      </div>
+      <div className="px-4 py-3 text-sm">
+        <p className="text-ink-2">Policy: 5,000 NGN/day</p>
+        <div className="mt-3 flex gap-2">
+          <button className="flex-1 rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink">
+            Review
+          </button>
+          <button className="flex-1 rounded-lg border border-negative px-3 py-1.5 text-xs font-medium text-negative">
+            Pause all
+          </button>
+        </div>
+      </div>
+      <div className="border-t border-line px-4 py-3">
+        <p className="text-xs uppercase tracking-wide text-ink-2">Activity</p>
+        <p className="mt-2 text-sm text-ink-2">
+          No agent activity yet. Deals and blind picks will appear here.
+        </p>
+      </div>
+    </div>
+  );
+}
