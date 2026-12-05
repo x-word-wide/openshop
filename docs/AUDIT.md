@@ -22,6 +22,7 @@ money until the Phase-0 exit gate clears (§10 of the build plan).
 | `src/ReputationStake.sol` | L3 vouch pool | ~150 | ✅ holds stake token (fee-share / slashing) |
 | `src/StakeMarketFactory.sol` | L2 market (L3 outcome tokens in CTF) | ~250 | ✅ holds collateral (split into CTF outcome tokens) |
 | `src/StakeAMM.sol` | L2 pricing (constant-product AMM) | ~130 | ✅ holds LP collateral |
+| `src/StakeTradePolicy.sol` | L2 policy (secondary trading) | ~75 | ❌ authorisation only |
 | `src/lib/CommissionSplit.sol` | L2 pure split (library) | ~75 | ❌ pure — no state, no funds |
 | `src/DealTemplateRegistry.sol` | L2 template registry | ~80 | ❌ declares templates, holds no funds |
 | `src/lib/ConditionGate.sol` | L2 pure conditions (library) | ~45 | ❌ pure — no state, no funds |
@@ -110,6 +111,12 @@ the integration audit checks only that we call them correctly.
 - Taker fee `shares·rate·p·(1−p)` accrues to the pool (maker rebates), capped rate ≤ 50%;
   fee is zero at p=0/1 and maximal at p=0.5.
 
+**StakeTradePolicy** (§4.7 secondary trading):
+- Caps follow the token: a per-trader position cap rejects a trade that would exceed it.
+- The subject may take YES only, and ≤5% of cumulative volume; no trade at/after `periodEnd`
+  (final-24h freeze); banned identities cannot trade.
+- Redemption backstop: banned or over-cap positions do not settle (`canRedeem`).
+
 **DealTemplateRegistry + ConditionGate** (§4.27):
 - Templates declare a condition set and require guardian review (`audited`) before
   timelock-activated `activate`; `deactivate` is instant. The registry holds no funds and
@@ -174,7 +181,7 @@ refund path excludes `foodOnly`.
 ## 4. Test coverage (evidence)
 
 ```
-forge test — 243 tests, 0 failed (26 suites)
+forge test — 249 tests, 0 failed (27 suites)
   - unit (EscrowVault, FoodBarnVault, CoreContracts, EndToEnd, OpenShopAccount, ReputationStake, ReputationIntegration, StakeMarketFactory, StakeAMM, CommissionSplit, DealTemplateRegistry, RentalVault, SwapVault, TaskVault, SubscriptionVault, JurisdictionEscalationManager)
   - fuzz (conservation, fee carve-out)
   - handler-based invariants (EscrowVault + FoodBarnVault, 4k random calls, 0 reverts)

@@ -26,6 +26,7 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 | `ReputationStake` | vouch pools per handle — stake, fee-share on settled escrows, slash on lost disputes (one KYC nullifier = one staker) |
 | `StakeMarketFactory` | Stake markets (Phase 3) — binary performance markets on Gnosis CTF: prepare/split/redeem/report, KYC cap + subject-YES-only, blind commit-reveal, UMA resolution, creator bond |
 | `StakeAMM` | Stake pricing layer — fixed-product (FPMM-style) AMM + taker fee ∝ shares·rate·p·(1−p) |
+| `StakeTradePolicy` | Stake secondary-trading policy + redemption backstop (§4.7) — caps-follow-token, subject YES-only ≤5%, final-24h freeze, banned/related blocks |
 | `CommissionSplit` (lib) | pure commission split (§4.26) — REVENUE_SHARE from seller, REFERRAL from protocol (expiry) |
 | `DealTemplateRegistry` | Deal Engine template registry (§4.27) — guardian-reviewed, timelock-activated templates + condition sets |
 | `ConditionGate` (lib) | generic on-chain conditions (timeReached / proofHashMatches / autoReleaseAfterWindow) |
@@ -45,7 +46,7 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 `web/` is a Next.js + viem + Tailwind client for the v1 Shop surface (connect, create
 deal, deal room, approve/dispute).
 
-**Tests:** `forge test` — 243 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets + AMM + post-completion disputes + commissions + deal engine + rentals + swaps + tasks + subscriptions + jurors + paymaster + country badge).
+**Tests:** `forge test` — 249 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets + AMM + post-completion disputes + commissions + deal engine + rentals + swaps + tasks + subscriptions + jurors + paymaster + secondary-trading policy).
 
 ## Layout
 
@@ -103,6 +104,7 @@ Anchor + Paystack rails). What remains is gated on external input — none is a 
   against published artifacts before mainnet (§docs/DEPENDENCIES.md).
 
 **Deferred (later phases per the plan, §4.32 / §10):**
-- Stake **secondary trading** (post-counsel, Phase 4).
+- Stake **secondary-trading Seaport Zone wiring + wash-trade detection** — the policy layer
+  (`StakeTradePolicy`) is built; the Seaport Zone integration + counsel clearance remain.
 - **Other country adapters** (§4.8, e.g. GH/KE rails — `NG_ANCHOR` and `NG_PAYSTACK` are
   code-complete in `services/`).
