@@ -1,9 +1,9 @@
 # OpenShop — Deployment & Launch Runbook (v1)
 
 **Status:** Base Sepolia is deployed (10 contracts), the fiat rail (Anchor → attest →
-credit) is code-complete and its 2-of-2 attestor keys are verified against the live
-mirror. Remaining gates: **live UMA disputes** (treasury USDC), **Anchor sandbox IP
-whitelist** (for the live funding run), and **auditor + counsel handoff**.
+credit) and the UMA dispute path are **both live-verified** (₦→escrow `FUNDED`, and a real
+UMA assertion raised → settled → `REFUNDED`). Remaining gates: **Anchor sandbox IP
+whitelist** (for the fully-automated funding run), and **auditor + counsel handoff**.
 
 ## 1. Deploy to Base Sepolia
 
@@ -52,6 +52,15 @@ Then `raiseDispute` mints a real UMA assertion (the treasury posts the bond), an
 `assertionResolvedCallback` is the sole resolver — no admin discretion. The `EscrowVault`
 must hold the bond currency (USDC) and approve the OOv3 to pull it.
 
+**Live run (2026-12-05):** `script/DisputeDemo.s.sol` posted a real assertion on the Base
+Sepolia OOv3 using the default `ASSERT_TRUTH` identifier (custom identifiers need UMA
+governance registration), then settled it after the 2-hour liveness window. Result:
+
+- `assertionId`: `0xf5f44989dacbd3fff4963607a0d1373a015619cb9d0d33b6802648f606f30d15`
+- `raiseDispute` tx: `0xee77bc746de5ded1f1a78eeda43d1b648e2b9530db2c1bd70a6bb03baee84cfb`
+- `getAssertionResult` → `true` (assertion held → buyer wins); agreement `REFUNDED`;
+  1 USDC bond returned to the vault. The raise → resolve loop is closed.
+
 ## 3. Hand off to auditors
 
 The package is ready in `docs/`:
@@ -95,6 +104,7 @@ node services/attestor/sepolia-manual.mjs   # on-chain attest → credit → FUN
 
 | Gate | Input needed |
 |---|---|
-| Live UMA disputes (§2) | treasury USDC on Base |
 | Anchor API live run (full auto: provision+fund+detect) | Anchor sandbox IP whitelist cleared / fixed-IP tunnel |
 | Audits + counsel (§3) | engagement |
+
+Live-verified (done): ₦→escrow `FUNDED` (§4), UMA dispute posted → settled → `REFUNDED` (§2).
