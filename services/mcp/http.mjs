@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 // OpenShop BYO-AI MCP server — remote HTTP transport (dependency-free).
 //
 // Exposes the same deterministic tools as the stdio server over POST /mcp using JSON-RPC
@@ -13,9 +14,10 @@
 
 import { createServer } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
-import { handleRequest } from './server.mjs';
+import { handleRequest, TOOLS } from './server.mjs';
 import { AgreementSession } from '../chat/tools.mjs';
 import { resolveHandle } from '../chat/resolve.mjs';
+import { readAgreement } from '../chat/chain.mjs';
 
 const PORT = Number(process.env.MCP_PORT || 3011);
 const HOST = process.env.MCP_HOST || '127.0.0.1';
@@ -66,8 +68,8 @@ function readBody(req) {
   });
 }
 
-export function createMcpServer({ session = new AgreementSession(), resolve = resolveHandle } = {}) {
-  const deps = { session, resolveHandle: resolve };
+export function createMcpServer({ session = new AgreementSession(), resolve = resolveHandle, getAgreement = readAgreement } = {}) {
+  const deps = { session, resolveHandle: resolve, getAgreement };
   return createServer(async (req, res) => {
     setCors(res);
     if (req.method === 'OPTIONS') {
@@ -75,7 +77,7 @@ export function createMcpServer({ session = new AgreementSession(), resolve = re
       return res.end();
     }
     if (req.url === '/healthz') {
-      return send(res, 200, { ok: true, server: 'openshop-agent', tools: 9 });
+      return send(res, 200, { ok: true, server: 'openshop-agent', tools: TOOLS.length });
     }
     if (req.method === 'GET' && (req.url === '/mcp' || req.url === '/')) {
       res.setHeader('Allow', 'POST, OPTIONS');

@@ -16,6 +16,7 @@
 import { randomBytes } from 'node:crypto';
 import { keccak256, toHex, isAddress, getAddress } from 'viem';
 import { parseDeal } from './agent.mjs';
+import { signUrlFor } from './link.mjs';
 
 export const BPS = 10_000n;
 export const MAX_MILESTONES = 10;
@@ -438,8 +439,13 @@ export class AgreementSession {
     // Fold any separately-supplied addresses into the stored draft so the confirm step
     // can rebuild the same request even when the token holder does not repeat them.
     const stored = { ...check.normalized };
-    if (addresses.buyerAddress) stored.buyerAddress = addresses.buyerAddress;
-    if (addresses.sellerAddress) stored.sellerAddress = addresses.sellerAddress;
+    for (const side of ['buyerAddress', 'sellerAddress']) {
+      if (!addresses[side]) continue;
+      if (!isAddress(addresses[side])) {
+        throw new ToolError('invalid_address', `${side} must be a valid EVM address`, { field: side });
+      }
+      stored[side] = getAddress(addresses[side]);
+    }
     const request = buildCreateAgreementRequest(stored, addresses);
     const token = randomBytes(24).toString('hex');
     const createdAt = this.now();
@@ -460,6 +466,7 @@ export class AgreementSession {
       expiresAt: new Date(record.expiresAt).toISOString(),
       summary: record.summary,
       request,
+      signUrl: signUrlFor({ request, summary: record.summary, draft: stored }),
       warnings: record.warnings,
       next:
         'Show this summary to the human and ask for explicit approval. Only then call ' +
@@ -485,9 +492,10 @@ export class AgreementSession {
       status: 'ready_to_submit',
       request,
       summary: record.summary,
+      signUrl: signUrlFor({ request, summary: record.summary, draft: record.draft }),
       note:
-        'The user must sign and broadcast this call with their own wallet (or an on-chain ' +
-        'PolicyAdapter-scoped session key). This server holds no keys and sends no transaction.',
+        'Open signUrl in the web app and sign with the buyer or seller wallet. The page verifies ' +
+        'the terms hash and shows the exact on-chain values. This server holds no keys and sends no transaction.',
     };
   }
 

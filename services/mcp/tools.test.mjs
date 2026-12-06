@@ -11,6 +11,7 @@ import {
   AgreementSession,
   ToolError,
 } from '../chat/tools.mjs';
+import { decodeSignPayload } from '../chat/link.mjs';
 
 const BUYER = '0x1111111111111111111111111111111111111111';
 const SELLER = '0x2222222222222222222222222222222222222222';
@@ -90,6 +91,17 @@ assert.strictEqual(prep.summary.fundedAmountKobo, '5050505');
 assert.strictEqual(prep.request.args.feeBps, 100);
 assert.strictEqual(prep.request.args.milestones[0].amount, '2500000');
 
+// signUrl carries the verified request + canonical draft for the wallet handoff
+assert.ok(prep.signUrl.includes('/deal/new#'), 'signUrl must point at the sign page');
+const link = decodeSignPayload(prep.signUrl.split('#')[1]);
+assert.strictEqual(link.request.termsHash, prep.request.termsHash);
+assert.strictEqual(link.draft.buyerAddress.toLowerCase(), BUYER);
+assert.strictEqual(link.summary.fundedAmountKobo, '5050505');
+// The web sign page recomputes exactly this hash from the linked draft.
+assert.strictEqual(termsHashOf(link.draft), link.request.termsHash);
+assert.deepStrictEqual(link.request.args.milestones.map((m) => m.amount), link.draft.milestones);
+assert.strictEqual(String(link.request.args.disputeWindowSeconds), String(link.draft.disputeWindowDays * 86_400));
+
 // confirm without explicit human truth is rejected but does not consume the token
 assert.throws(
   () => session.confirm(prep.confirmToken, { confirmed: false }),
@@ -98,6 +110,8 @@ assert.throws(
 const ready = session.confirm(prep.confirmToken, { confirmed: true });
 assert.strictEqual(ready.status, 'ready_to_submit');
 assert.strictEqual(ready.request.termsHash, prep.request.termsHash);
+assert.ok(ready.signUrl.includes('/deal/new#'));
+assert.strictEqual(decodeSignPayload(ready.signUrl.split('#')[1]).request.termsHash, prep.request.termsHash);
 
 // token is single-use
 assert.throws(
@@ -129,6 +143,12 @@ assert.throws(
 assert.throws(
   () => new AgreementSession().prepare({ draft: { ...parsed, milestones: ['1'] } }),
   (e) => e instanceof ToolError && e.code === 'invalid_draft',
+);
+
+// 12. invalid addresses are rejected as a tool error
+assert.throws(
+  () => new AgreementSession().prepare({ draft: check.normalized, addresses: { sellerAddress: '0xnope' } }),
+  (e) => e instanceof ToolError && e.code === 'invalid_address',
 );
 
 console.log('chat tools: OK (parse/validate/clauses/hash + two-call gate, single-use, expiry)');

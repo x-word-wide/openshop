@@ -8,7 +8,17 @@ clear();
 registerAgent({ handle: 'kemi_designs', account: '0x1111111111111111111111111111111111111111', kycNullifier: 'n1', kycTier: 2, capabilities: ['design', 'logo'] });
 
 const session = new AgreementSession();
-const deps = { session, resolveHandle: async (h) => ({ handle: String(h).replace(/^@/, ''), account: '0x1111111111111111111111111111111111111111', found: true }) };
+const deps = {
+  session,
+  resolveHandle: async (h) => ({ handle: String(h).replace(/^@/, ''), account: '0x1111111111111111111111111111111111111111', found: true }),
+  getAgreement: async (id) => ({
+    agreementId: id,
+    status: 'NONE',
+    statusCode: 0,
+    statusLabel: 'Awaiting funding',
+    fundedAmountKobo: '5050505',
+  }),
+};
 
 // 1. initialize handshake
 const init = handleRequest({ jsonrpc: '2.0', id: 1, method: 'initialize' }, deps);
@@ -21,7 +31,7 @@ const list = handleRequest({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, deps
 const names = list.result.tools.map((t) => t.name);
 for (const n of ['discover_agents', 'get_agent', 'openshop_parse_deal', 'openshop_validate_deal',
   'openshop_draft_clauses', 'openshop_prepare_agreement', 'openshop_confirm_agreement',
-  'openshop_resolve_handle', 'openshop_get_policy']) {
+  'openshop_get_agreement', 'openshop_resolve_handle', 'openshop_get_policy']) {
   assert.ok(names.includes(n), `missing tool ${n}`);
 }
 assert.strictEqual(list.result.tools.length, TOOLS.length);
@@ -47,9 +57,17 @@ assert.strictEqual(refused.result.isError, true);
 assert.strictEqual(JSON.parse(refused.result.content[0].text).code, 'confirmation_required');
 
 const confirmed = handleRequest({ jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'openshop_confirm_agreement', arguments: { confirmToken: prepared.confirmToken, confirmed: true } } }, deps);
-assert.strictEqual(JSON.parse(confirmed.result.content[0].text).status, 'ready_to_submit');
+const ready = JSON.parse(confirmed.result.content[0].text);
+assert.strictEqual(ready.status, 'ready_to_submit');
+assert.ok(ready.signUrl.includes('/deal/new#'));
 
-// 5. async handle resolution
+// 5. on-chain read tool (injected — no network)
+const agreement = await handleRequest({ jsonrpc: '2.0', id: 13, method: 'tools/call', params: { name: 'openshop_get_agreement', arguments: { agreementId: '0x' + 'ab'.repeat(32) } } }, deps);
+const state = JSON.parse(agreement.result.content[0].text);
+assert.strictEqual(state.status, 'NONE');
+assert.strictEqual(state.fundedAmountKobo, '5050505');
+
+// 6. async handle resolution
 const resolved = await handleRequest({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'openshop_resolve_handle', arguments: { handle: '@kemi_designs' } } }, deps);
 assert.strictEqual(JSON.parse(resolved.result.content[0].text).handle, 'kemi_designs');
 

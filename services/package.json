@@ -1,10 +1,48 @@
 {
-  "name": "openshop-services",
+  "name": "@openshop/mcp",
+  "version": "0.3.0",
+  "description": "Model-agnostic MCP server for OpenShop agreements — bring your own AI (Claude, ChatGPT, local models).",
   "type": "module",
-  "private": true,
+  "private": false,
+  "license": "MIT",
+  "homepage": "https://github.com/x-word-wide/openshop#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/x-word-wide/openshop.git",
+    "directory": "services"
+  },
+  "bugs": {
+    "url": "https://github.com/x-word-wide/openshop/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "openshop",
+    "escrow",
+    "agreements",
+    "claude",
+    "chatgpt",
+    "base"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "openshop-mcp": "mcp/run.mjs",
+    "openshop-mcp-http": "mcp/http.mjs"
+  },
+  "files": [
+    "mcp/",
+    "chat/",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
-    "test": "node indexer/projection.test.mjs && node rail/adapters.test.mjs && node auth/auth.test.mjs && node ipfs/contenthash.test.mjs && node paystack/webhook.test.mjs && node anomaly/anomaly-detector.test.mjs && node mcp/agent-registry.test.mjs && node mcp/tools.test.mjs && node mcp/server.test.mjs && node chat/agent.test.mjs",
+    "test": "node indexer/projection.test.mjs && node rail/adapters.test.mjs && node auth/auth.test.mjs && node ipfs/contenthash.test.mjs && node paystack/webhook.test.mjs && node anomaly/anomaly-detector.test.mjs && node mcp/agent-registry.test.mjs && node mcp/tools.test.mjs && node mcp/server.test.mjs && node chat/agent.test.mjs && node chat/chain.test.mjs",
     "test:mcp": "node mcp/agent-registry.test.mjs && node mcp/tools.test.mjs && node mcp/server.test.mjs",
+    "prepublishOnly": "npm test",
     "mcp": "node mcp/run.mjs",
     "mcp:http": "node mcp/http.mjs"
   },

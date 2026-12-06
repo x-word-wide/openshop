@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 // Entry point for the local (stdio) OpenShop MCP server — used by desktop AI clients
 // such as Claude Desktop. Remote/HTTP connectors use `http.mjs` instead.
 //

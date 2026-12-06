@@ -25,8 +25,9 @@ import {
   DEFAULT_DISPUTE_WINDOW_DAYS,
 } from '../chat/tools.mjs';
 import { resolveHandle as defaultResolveHandle } from '../chat/resolve.mjs';
+import { readAgreement as defaultReadAgreement } from '../chat/chain.mjs';
 
-const SERVER_INFO = { name: 'openshop-agent', version: '0.2.0' };
+const SERVER_INFO = { name: 'openshop-agent', version: '0.3.0' };
 
 const TOOLS = [
   {
@@ -99,7 +100,7 @@ const TOOLS = [
   {
     name: 'openshop_confirm_agreement',
     description:
-      'Second call of the two-call gate. Requires the confirmToken AND confirmed:true after the human approves. The prepared terms are immutable — the token binds them. Returns the ready-to-sign request; the user signs with their own wallet.',
+      'Second call of the two-call gate. Requires the confirmToken AND confirmed:true after the human approves. The prepared terms are immutable — the token binds them. Returns the ready-to-sign request and a signUrl for the user\'s own wallet.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -107,6 +108,18 @@ const TOOLS = [
         confirmed: { type: 'boolean', description: 'Must be true; set only after explicit human approval' },
       },
       required: ['confirmToken', 'confirmed'],
+    },
+  },
+  {
+    name: 'openshop_get_agreement',
+    description:
+      'Read an agreement\'s on-chain state (status, funded amount, fee, released amount, auto-release). Read-only. Use it after a wallet signs to report what actually happened — never guess a payment.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        agreementId: { type: 'string', description: '0x-prefixed 32-byte agreement id from the Created event' },
+      },
+      required: ['agreementId'],
     },
   },
   {
@@ -181,6 +194,8 @@ function callTool(name, args = {}, deps) {
       });
     case 'openshop_confirm_agreement':
       return deps.session.confirm(args.confirmToken, { confirmed: args.confirmed });
+    case 'openshop_get_agreement':
+      return Promise.resolve(deps.getAgreement(args.agreementId));
     case 'openshop_resolve_handle':
       return Promise.resolve(deps.resolveHandle(args.handle));
     case 'openshop_get_policy':
@@ -197,6 +212,7 @@ export function handleRequest(req, deps = {}) {
   const merged = {
     session: deps.session ?? defaultSession,
     resolveHandle: deps.resolveHandle ?? defaultResolveHandle,
+    getAgreement: deps.getAgreement ?? ((id) => defaultReadAgreement(id)),
   };
   switch (req?.method) {
     case 'initialize':
@@ -209,8 +225,9 @@ export function handleRequest(req, deps = {}) {
           serverInfo: SERVER_INFO,
           instructions:
             'OpenShop agreement tools. Draft and validate first; money actions require a two-call ' +
-            'confirm gate and the user always signs with their own wallet. Never invent balances or ' +
-            'claim a payment succeeded — read on-chain/indexer state.',
+            'confirm gate and the user always signs with their own wallet. After confirm, give the ' +
+            'human the signUrl to open the app. Never invent balances or claim a payment succeeded — ' +
+            'use openshop_get_agreement / indexer state.',
         },
       };
     case 'tools/list':
@@ -237,7 +254,11 @@ export function handleRequest(req, deps = {}) {
 
 /// stdio transport: newline-delimited JSON-RPC on stdin/stdout (Claude Desktop, local agents).
 export function runStdioServer(options = {}) {
-  const deps = { session: options.session ?? new AgreementSession(), resolveHandle: options.resolveHandle ?? defaultResolveHandle };
+  const deps = {
+    session: options.session ?? new AgreementSession(),
+    resolveHandle: options.resolveHandle ?? defaultResolveHandle,
+    getAgreement: options.getAgreement ?? ((id) => defaultReadAgreement(id)),
+  };
   process.stdin.setEncoding('utf8');
   let buf = '';
   process.stdin.on('data', (chunk) => {

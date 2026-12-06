@@ -111,18 +111,26 @@ model, or a custom agent — over the **Model Context Protocol**. The assistant 
 OpenShop's deterministic tools are the hands and guardrails.
 
 ```sh
+# Published package (after the one-time npm publish from services/)
+npx -y @openshop/mcp
+
 # Local desktop assistant (Claude Desktop / local models)
 node services/mcp/run.mjs
 
 # Remote connector (Claude.ai / ChatGPT / custom agents) — bearer token required off-loopback
 OPENSHOP_AGENT_TOKEN="$(openssl rand -hex 32)" MCP_HOST=0.0.0.0 node services/mcp/http.mjs
+
+# Hosted connector
+docker build -f services/Dockerfile -t openshop-mcp services
 ```
 
 The agent can parse a deal, draft clause templates, validate kobo amounts, and **prepare** an
 agreement. Money actions use a **two-call confirm gate** (`prepare` → human approval →
-`confirm` with a single-use token); the server never holds keys or sends transactions, and the
-on-chain `PolicyAdapter` plus the user's wallet signature are the real gate. Full guide and
-copy-paste client config: [`docs/AGENT.md`](docs/AGENT.md).
+`confirm` with a single-use token). `confirm` returns a verified `signUrl`; the page at
+`/deal/new` re-derives the terms hash and the buyer/seller wallet signs `createAgreement`. The
+server never holds keys or sends transactions; `openshop_get_agreement` reads the contract
+afterwards. The on-chain `PolicyAdapter` plus the user's wallet signature are the real gate.
+Full guide and copy-paste client config: [`docs/AGENT.md`](docs/AGENT.md).
 
 ## Open source & contributing
 
@@ -167,11 +175,13 @@ the gated items is a pure code gap:
   client IDs + the account SDK/bundler to submit UserOperations.
 - **GH/KE rail adapters** — `services/rail/gh.mjs`/`ke.mjs` (provider-agnostic scaffolds).
   Need a licensed PSP + credentials per jurisdiction.
-- **BYO-AI agent (MCP)** — `services/mcp/` exposes 9 deterministic tools (parse/validate/
-  clause-draft/prepare/confirm + discovery) over stdio and HTTP; no model is embedded. The
-  user's own Claude/ChatGPT/local agent connects with the config in `docs/AGENT.md`. Live
-  read tools (`get_deal`/`list_deals`) still come from the indexer, and contract help remains
-  counsel-gated.
+- **BYO-AI agent (MCP)** — `services/mcp/` exposes 10 deterministic tools (parse/validate/
+  clause-draft/prepare/confirm/read + discovery) over stdio and HTTP; no model is embedded.
+  `confirm` returns a verified `signUrl` that the buyer/seller wallet signs on `/deal/new`, and
+  `openshop_get_agreement` reads the result on chain. The user's own Claude/ChatGPT/local
+  agent connects with the config in `docs/AGENT.md`. Agreement *lists* still come from the
+  indexer, and contract help remains counsel-gated. The `@openshop/mcp` npm publish and hosted
+  connector are release steps (need the npm org + a host).
 - **Anchor fixed-IP tunnel** — documented in `services/anchor/README.md` (sandbox IP
   allowlist via `ANCHOR_PROXY` SOCKS dispatcher).
 
