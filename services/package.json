@@ -2,6 +2,12 @@
   "name": "openshop-services",
   "type": "module",
   "private": true,
+  "scripts": {
+    "test": "node indexer/projection.test.mjs && node rail/adapters.test.mjs && node auth/auth.test.mjs && node ipfs/contenthash.test.mjs && node paystack/webhook.test.mjs && node anomaly/anomaly-detector.test.mjs && node mcp/agent-registry.test.mjs && node mcp/tools.test.mjs && node mcp/server.test.mjs && node chat/agent.test.mjs",
+    "test:mcp": "node mcp/agent-registry.test.mjs && node mcp/tools.test.mjs && node mcp/server.test.mjs",
+    "mcp": "node mcp/run.mjs",
+    "mcp:http": "node mcp/http.mjs"
+  },
   "dependencies": {
     "viem": "2.21.19",
     "socks-proxy-agent": "8.0.5"

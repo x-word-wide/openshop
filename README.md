@@ -71,6 +71,7 @@ docs/
   THREAT-MODEL.md    # per-custom-contract threat models
   AUDIT-ENGAGEMENT.md # auditor + counsel hand-off brief
   AUDIT.md           # audit-ready scope summary
+  AGENT.md           # bring-your-own-AI (MCP) guide
 ```
 
 ## Security model (build plan §2)
@@ -98,7 +99,30 @@ Off-chain service tests:
 cd services && node indexer/projection.test.mjs
 cd services && node rail/adapters.test.mjs
 cd services && node auth/auth.test.mjs
+cd services && node mcp/tools.test.mjs && node mcp/server.test.mjs
+# or all of them:
+cd services && npm test
 ```
+
+## AI agent (bring your own model)
+
+OpenShop ships **no model**. A user connects their own assistant — Claude, ChatGPT, a local
+model, or a custom agent — over the **Model Context Protocol**. The assistant is the brain;
+OpenShop's deterministic tools are the hands and guardrails.
+
+```sh
+# Local desktop assistant (Claude Desktop / local models)
+node services/mcp/run.mjs
+
+# Remote connector (Claude.ai / ChatGPT / custom agents) — bearer token required off-loopback
+OPENSHOP_AGENT_TOKEN="$(openssl rand -hex 32)" MCP_HOST=0.0.0.0 node services/mcp/http.mjs
+```
+
+The agent can parse a deal, draft clause templates, validate kobo amounts, and **prepare** an
+agreement. Money actions use a **two-call confirm gate** (`prepare` → human approval →
+`confirm` with a single-use token); the server never holds keys or sends transactions, and the
+on-chain `PolicyAdapter` plus the user's wallet signature are the real gate. Full guide and
+copy-paste client config: [`docs/AGENT.md`](docs/AGENT.md).
 
 ## Open source & contributing
 
@@ -143,6 +167,11 @@ the gated items is a pure code gap:
   client IDs + the account SDK/bundler to submit UserOperations.
 - **GH/KE rail adapters** — `services/rail/gh.mjs`/`ke.mjs` (provider-agnostic scaffolds).
   Need a licensed PSP + credentials per jurisdiction.
+- **BYO-AI agent (MCP)** — `services/mcp/` exposes 9 deterministic tools (parse/validate/
+  clause-draft/prepare/confirm + discovery) over stdio and HTTP; no model is embedded. The
+  user's own Claude/ChatGPT/local agent connects with the config in `docs/AGENT.md`. Live
+  read tools (`get_deal`/`list_deals`) still come from the indexer, and contract help remains
+  counsel-gated.
 - **Anchor fixed-IP tunnel** — documented in `services/anchor/README.md` (sandbox IP
   allowlist via `ANCHOR_PROXY` SOCKS dispatcher).
 

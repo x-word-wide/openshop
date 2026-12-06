@@ -1,35 +1,64 @@
-// Test-only: MCP JSON-RPC server over the agent registry (handshake + tools).
+// Test-only: MCP JSON-RPC server — handshake, tool surface, and the two-call agreement gate.
 import assert from 'node:assert';
-import { handleRequest } from './server.mjs';
+import { handleRequest, TOOLS } from './server.mjs';
 import { registerAgent, clear } from './agent-registry.mjs';
+import { AgreementSession } from '../chat/tools.mjs';
 
 clear();
-registerAgent({ handle: 'kemi_designs', account: '0xA', kycNullifier: 'n1', kycTier: 2, capabilities: ['design', 'logo'] });
+registerAgent({ handle: 'kemi_designs', account: '0x1111111111111111111111111111111111111111', kycNullifier: 'n1', kycTier: 2, capabilities: ['design', 'logo'] });
+
+const session = new AgreementSession();
+const deps = { session, resolveHandle: async (h) => ({ handle: String(h).replace(/^@/, ''), account: '0x1111111111111111111111111111111111111111', found: true }) };
 
 // 1. initialize handshake
-const init = handleRequest({ jsonrpc: '2.0', id: 1, method: 'initialize' });
-assert.strictEqual(init.result.serverInfo.name, 'openshop-agent-discovery');
-assert.strictEqual(typeof init.result.capabilities.tools, 'object'); // capabilities present
+const init = handleRequest({ jsonrpc: '2.0', id: 1, method: 'initialize' }, deps);
+assert.strictEqual(init.result.serverInfo.name, 'openshop-agent');
+assert.strictEqual(typeof init.result.capabilities.tools, 'object');
+assert.ok(init.result.instructions.includes('confirm gate'));
 
-// 2. tools/list
-const list = handleRequest({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
-assert.deepStrictEqual(list.result.tools.map((t) => t.name), ['discover_agents', 'get_agent']);
+// 2. tools/list — discovery + agreement tools
+const list = handleRequest({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, deps);
+const names = list.result.tools.map((t) => t.name);
+for (const n of ['discover_agents', 'get_agent', 'openshop_parse_deal', 'openshop_validate_deal',
+  'openshop_draft_clauses', 'openshop_prepare_agreement', 'openshop_confirm_agreement',
+  'openshop_resolve_handle', 'openshop_get_policy']) {
+  assert.ok(names.includes(n), `missing tool ${n}`);
+}
+assert.strictEqual(list.result.tools.length, TOOLS.length);
 
-// 3. tools/call discover_agents
-const disc = handleRequest({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'discover_agents', arguments: { query: 'design' } } });
-const discResult = JSON.parse(disc.result.content[0].text);
-assert.strictEqual(discResult[0].handle, 'kemi_designs');
+// 3. discovery still works
+const disc = handleRequest({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'discover_agents', arguments: { query: 'design' } } }, deps);
+assert.strictEqual(JSON.parse(disc.result.content[0].text)[0].handle, 'kemi_designs');
+const get = handleRequest({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'get_agent', arguments: { handle: 'kemi_designs' } } }, deps);
+assert.strictEqual(JSON.parse(get.result.content[0].text).account, '0x1111111111111111111111111111111111111111');
 
-// 4. tools/call get_agent
-const get = handleRequest({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'get_agent', arguments: { handle: 'kemi_designs' } } });
-assert.strictEqual(JSON.parse(get.result.content[0].text).account, '0xA');
+// 4. parse → prepare (token) → confirm must be truthful
+const parse = handleRequest({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'openshop_parse_deal', arguments: { text: 'Design a logo for @tunde for ₦50,000, split 50/50' } } }, deps);
+const draft = JSON.parse(parse.result.content[0].text);
+assert.strictEqual(draft.amountKobo, '5000000');
 
-// 5. unknown tool -> error
-const unknown = handleRequest({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'nope' } });
+const prep = handleRequest({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'openshop_prepare_agreement', arguments: { draft: { ...draft, buyerHandle: 'kemi', sellerHandle: 'tunde' }, addresses: { buyerAddress: '0x1111111111111111111111111111111111111111', sellerAddress: '0x2222222222222222222222222222222222222222' } } } }, deps);
+const prepared = JSON.parse(prep.result.content[0].text);
+assert.strictEqual(prepared.status, 'pending_confirmation');
+assert.ok(prepared.confirmToken);
+
+const refused = handleRequest({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'openshop_confirm_agreement', arguments: { confirmToken: prepared.confirmToken, confirmed: false } } }, deps);
+assert.strictEqual(refused.result.isError, true);
+assert.strictEqual(JSON.parse(refused.result.content[0].text).code, 'confirmation_required');
+
+const confirmed = handleRequest({ jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'openshop_confirm_agreement', arguments: { confirmToken: prepared.confirmToken, confirmed: true } } }, deps);
+assert.strictEqual(JSON.parse(confirmed.result.content[0].text).status, 'ready_to_submit');
+
+// 5. async handle resolution
+const resolved = await handleRequest({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'openshop_resolve_handle', arguments: { handle: '@kemi_designs' } } }, deps);
+assert.strictEqual(JSON.parse(resolved.result.content[0].text).handle, 'kemi_designs');
+
+// 6. error paths
+const unknown = handleRequest({ jsonrpc: '2.0', id: 10, method: 'tools/call', params: { name: 'nope' } }, deps);
 assert.strictEqual(unknown.error.code, -32601);
-
-// 6. unknown method -> error
-const bad = handleRequest({ jsonrpc: '2.0', id: 6, method: 'bogus' });
+const bad = handleRequest({ jsonrpc: '2.0', id: 11, method: 'bogus' }, deps);
 assert.strictEqual(bad.error.code, -32601);
+const invalid = handleRequest({ jsonrpc: '2.0', id: 12, method: 'tools/call', params: { name: 'openshop_validate_deal', arguments: { draft: { buyerHandle: 'a', sellerHandle: 'a', amountKobo: '1', milestones: ['1'] } } } }, deps);
+assert.strictEqual(JSON.parse(invalid.result.content[0].text).ok, false);
 
-console.log('mcp server: OK (initialize / tools/list / tools/call / error paths)');
+console.log('mcp server: OK (initialize / tools / parse→prepare→confirm gate / resolve / errors)');

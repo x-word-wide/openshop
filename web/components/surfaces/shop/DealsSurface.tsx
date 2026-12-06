@@ -15,6 +15,7 @@ import { ReleaseWarningModal } from "@/components/ui/ReleaseWarningModal";
 import { CommissionPanel } from "@/components/ui/CommissionPanel";
 import { CancellationSheet } from "@/components/ui/CancellationSheet";
 import ChatDeal from "@/components/ChatDeal";
+import AgentConnect from "@/components/AgentConnect";
 import InvitePanel from "./InvitePanel";
 
 const STATUS_NAMES = ["NONE", "FUNDED", "DISPUTED", "SETTLED", "REFUNDED"] as const;
@@ -230,6 +231,8 @@ export default function DealsSurface() {
           <ChatDeal />
         </div>
       </Card>
+
+      <AgentConnect />
 
       {error && (
         <p className="rounded-lg border border-negative/30 bg-negative/5 px-3 py-2 text-sm text-negative">
