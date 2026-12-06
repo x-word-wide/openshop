@@ -16,7 +16,7 @@
 import { randomBytes } from 'node:crypto';
 import { keccak256, toHex, isAddress, getAddress } from 'viem';
 import { parseDeal } from './agent.mjs';
-import { signUrlFor } from './link.mjs';
+import { signUrlFor, appSignUrlFor } from './link.mjs';
 
 export const BPS = 10_000n;
 export const MAX_MILESTONES = 10;
@@ -467,6 +467,7 @@ export class AgreementSession {
       summary: record.summary,
       request,
       signUrl: signUrlFor({ request, summary: record.summary, draft: stored }),
+      appSignUrl: appSignUrlFor({ request, summary: record.summary, draft: stored }),
       warnings: record.warnings,
       next:
         'Show this summary to the human and ask for explicit approval. Only then call ' +
@@ -493,6 +494,7 @@ export class AgreementSession {
       request,
       summary: record.summary,
       signUrl: signUrlFor({ request, summary: record.summary, draft: record.draft }),
+      appSignUrl: appSignUrlFor({ request, summary: record.summary, draft: record.draft }),
       note:
         'Open signUrl in the web app and sign with the buyer or seller wallet. The page verifies ' +
         'the terms hash and shows the exact on-chain values. This server holds no keys and sends no transaction.',

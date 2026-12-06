@@ -1,11 +1,12 @@
 {
   "expo": {
-    "name": "mobile",
+    "name": "OpenShop",
     "slug": "mobile",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "scheme": "openshop",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.anonymous.mobile"

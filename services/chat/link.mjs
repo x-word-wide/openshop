@@ -10,6 +10,9 @@
 
 export const SIGN_PAGE_PATH = '/deal/new';
 
+/// Custom URL scheme registered by the Expo app (`mobile/app.json`).
+export const APP_SCHEME = 'openshop';
+
 export function webBaseUrl() {
   return (process.env.OPENSHOP_WEB_URL || 'https://openshop.ng').replace(/\/+$/, '');
 }
@@ -26,12 +29,31 @@ export function decodeSignPayload(encoded) {
   return parsed;
 }
 
-/// Build the human-facing sign URL. `draft` is the canonical normalized draft the request
-/// was derived from, so the web page can recompute the terms hash and reject a tampered link.
-export function signUrlFor({ request, summary, draft }) {
-  if (!request || !draft) throw new Error('signUrlFor requires request and draft');
-  const encoded = encodeSignPayload({ v: 1, draft, summary: summary ?? null, request });
-  return `${webBaseUrl()}${SIGN_PAGE_PATH}#${encoded}`;
+function encodeFor({ request, summary, draft }) {
+  if (!request || !draft) throw new Error('sign link requires request and draft');
+  return encodeSignPayload({ v: 1, draft, summary: summary ?? null, request });
 }
 
-export default { signUrlFor, encodeSignPayload, decodeSignPayload, webBaseUrl, SIGN_PAGE_PATH };
+/// Build the human-facing sign URL. `draft` is the canonical normalized draft the request
+/// was derived from, so the web page can recompute the terms hash and reject a tampered link.
+export function signUrlFor(payload) {
+  return `${webBaseUrl()}${SIGN_PAGE_PATH}#${encodeFor(payload)}`;
+}
+
+/// Same payload, addressed to the mobile app instead of the web page. A custom scheme opens
+/// the installed app directly; when a chat client will not linkify it, the user can paste the
+/// web `signUrl` into the app instead. Universal (`https`) links need associated-domain
+/// hosting, which is a deploy step.
+export function appSignUrlFor(payload) {
+  return `${APP_SCHEME}://sign#${encodeFor(payload)}`;
+}
+
+export default {
+  signUrlFor,
+  appSignUrlFor,
+  encodeSignPayload,
+  decodeSignPayload,
+  webBaseUrl,
+  SIGN_PAGE_PATH,
+  APP_SCHEME,
+};

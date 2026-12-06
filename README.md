@@ -66,12 +66,14 @@ test/
   mocks/         # test-only harnesses (NOT production code)
   invariant/     # ported BuyChat escrow invariants (I1–I7)
 web/             # Next.js client (see web/README.md)
+mobile/          # Expo app — AI sign links, indexer balance, WalletConnect signing
 docs/
   DEPENDENCIES.md    # pinned L0/L1 addresses + bytecode evidence
   THREAT-MODEL.md    # per-custom-contract threat models
   AUDIT-ENGAGEMENT.md # auditor + counsel hand-off brief
   AUDIT.md           # audit-ready scope summary
   AGENT.md           # bring-your-own-AI (MCP) guide
+  MOBILE.md          # mobile AI + indexer + wallet guide
 ```
 
 ## Security model (build plan §2)
@@ -104,6 +106,12 @@ cd services && node mcp/tools.test.mjs && node mcp/server.test.mjs
 cd services && npm test
 ```
 
+Mobile:
+
+```sh
+cd mobile && npx tsc --noEmit && npm run check
+```
+
 ## AI agent (bring your own model)
 
 OpenShop ships **no model**. A user connects their own assistant — Claude, ChatGPT, a local
@@ -131,6 +139,28 @@ agreement. Money actions use a **two-call confirm gate** (`prepare` → human ap
 server never holds keys or sends transactions; `openshop_get_agreement` reads the contract
 afterwards. The on-chain `PolicyAdapter` plus the user's wallet signature are the real gate.
 Full guide and copy-paste client config: [`docs/AGENT.md`](docs/AGENT.md).
+
+## Mobile app
+
+The Expo app in `mobile/` is the handset path for the same flow. It ships no model either:
+
+1. **Your AI** — the app shows your MCP endpoint and accepts the sign link your assistant
+   returns (paste, `openshop://sign#…`, or a hosted universal link).
+2. **Verify** — the app re-derives the terms hash and checks the escrow, parties, fee, window
+   and milestone amounts before it will build a transaction.
+3. **Sign** — the buyer or seller wallet signs `createAgreement` over WalletConnect. Funding
+   is separate (receipt mirror), so nothing claims "paid" early.
+4. **Read** — balance and activity come from the indexer; agreement state comes from chain.
+
+```sh
+cd mobile
+npx tsc --noEmit
+npm run check          # sign-link parity against services/chat/tools.mjs
+npx expo run:ios       # WalletConnect needs a development build, not Expo Go
+```
+
+Config via `mobile/.env.example` (`EXPO_PUBLIC_INDEXER_URL`, `EXPO_PUBLIC_MCP_URL`,
+`EXPO_PUBLIC_WEB_URL`). Full guide: [`docs/MOBILE.md`](docs/MOBILE.md).
 
 ## Open source & contributing
 

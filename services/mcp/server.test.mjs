@@ -60,6 +60,7 @@ const confirmed = handleRequest({ jsonrpc: '2.0', id: 8, method: 'tools/call', p
 const ready = JSON.parse(confirmed.result.content[0].text);
 assert.strictEqual(ready.status, 'ready_to_submit');
 assert.ok(ready.signUrl.includes('/deal/new#'));
+assert.ok(ready.appSignUrl.startsWith('openshop://sign#'));
 
 // 5. on-chain read tool (injected — no network)
 const agreement = await handleRequest({ jsonrpc: '2.0', id: 13, method: 'tools/call', params: { name: 'openshop_get_agreement', arguments: { agreementId: '0x' + 'ab'.repeat(32) } } }, deps);

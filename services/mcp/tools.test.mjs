@@ -93,7 +93,10 @@ assert.strictEqual(prep.request.args.milestones[0].amount, '2500000');
 
 // signUrl carries the verified request + canonical draft for the wallet handoff
 assert.ok(prep.signUrl.includes('/deal/new#'), 'signUrl must point at the sign page');
+assert.ok(prep.appSignUrl.startsWith('openshop://sign#'), 'appSignUrl must use the mobile scheme');
 const link = decodeSignPayload(prep.signUrl.split('#')[1]);
+const appLink = decodeSignPayload(prep.appSignUrl.split('#')[1]);
+assert.strictEqual(appLink.request.termsHash, link.request.termsHash);
 assert.strictEqual(link.request.termsHash, prep.request.termsHash);
 assert.strictEqual(link.draft.buyerAddress.toLowerCase(), BUYER);
 assert.strictEqual(link.summary.fundedAmountKobo, '5050505');
@@ -111,7 +114,9 @@ const ready = session.confirm(prep.confirmToken, { confirmed: true });
 assert.strictEqual(ready.status, 'ready_to_submit');
 assert.strictEqual(ready.request.termsHash, prep.request.termsHash);
 assert.ok(ready.signUrl.includes('/deal/new#'));
+assert.ok(ready.appSignUrl.startsWith('openshop://sign#'));
 assert.strictEqual(decodeSignPayload(ready.signUrl.split('#')[1]).request.termsHash, prep.request.termsHash);
+assert.strictEqual(decodeSignPayload(ready.appSignUrl.split('#')[1]).request.termsHash, prep.request.termsHash);
 
 // token is single-use
 assert.throws(

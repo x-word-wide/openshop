@@ -156,12 +156,21 @@ The human says: *"I need @kemi to design a logo for @tunde for ₦50,000, split 
 6. **Only after the human says yes**, it calls `openshop_confirm_agreement` with
    `{ confirmToken, confirmed: true }` → `status: "ready_to_submit"` + a `signUrl`. The token
    binds the prepared terms: addresses and amounts **cannot change** between prepare and confirm.
-7. The human opens `signUrl` (`/deal/new#<payload>`). The page recomputes the terms hash from
-   the canonical draft, rejects a tampered link, shows the exact on-chain values, and asks the
-   buyer or seller wallet to sign `createAgreement`.
+7. The human opens `signUrl` (`/deal/new#<payload>`) in the web app or pastes the same link
+   into the mobile app (`docs/MOBILE.md`). Both recompute the terms hash from the canonical
+   draft, reject a tampered link, show the exact on-chain values, and ask the buyer or seller
+   wallet to sign `createAgreement`.
 8. After the wallet broadcasts, the assistant calls `openshop_get_agreement` with the
    `agreementId` from the `Created` event. It reports the contract's status — never a guessed
    "paid". Funding is separate and lands through the receipt mirror.
+
+### Signing on mobile
+
+The Expo app is a second verifier, not a second source of truth. It accepts
+`openshop://sign#<payload>` deep links or a pasted `https://…/deal/new#…` link and runs the
+same checks as the web page (`mobile/src/agreement-link.ts`). The buyer/seller wallet signs
+over WalletConnect, then the app reads the agreement from the contract. Balance and activity
+are read from the indexer and labelled as a projection. See [`MOBILE.md`](MOBILE.md).
 
 ## 5. Contracts and agreements
 

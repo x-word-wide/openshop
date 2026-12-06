@@ -1,5 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
+  Linking,
+  Share,
   View,
   Text,
   TextInput,
@@ -31,10 +34,24 @@ import {
   CHAIN_ID,
   RPC_URL,
   WC_PROJECT_ID,
+  INDEXER_URL,
+  MCP_URL,
+  WEB_URL,
   nairaToKobo,
-  koboToNaira,
+  formatKobo,
+  shortAddress,
   EMPTY_BYTES32,
 } from "./src/contracts";
+import {
+  decodeSignPayload,
+  partyRole,
+  payloadFromLink,
+  toCreateAgreementArgs,
+  verifyPayload,
+  type SignPayload,
+  type VerifyResult,
+} from "./src/agreement-link";
+import { fetchWallet, type WalletSnapshot } from "./src/indexer";
 
 const chain = defineChain({
   id: CHAIN_ID,
@@ -83,6 +100,18 @@ export default function App() {
   const [slotAsk, setSlotAsk] = useState("");
   const [slot, setSlot] = useState<{ seller: Address; askPrice: bigint; bidder: Address; bid: bigint; bidFee: bigint; status: number } | null>(null);
 
+  // BYO-AI sign link (what the user's assistant returns after they confirm).
+  const [signInput, setSignInput] = useState("");
+  const [signPayload, setSignPayload] = useState<SignPayload | null>(null);
+  const [signCheck, setSignCheck] = useState<VerifyResult | null>(null);
+  const [signError, setSignError] = useState<string | null>(null);
+  const [signedTx, setSignedTx] = useState<string | null>(null);
+
+  // OpenShop indexer view (wallet balance + activity feed).
+  const [walletSnap, setWalletSnap] = useState<WalletSnapshot | null>(null);
+  const [walletError, setWalletError] = useState<string | null>(null);
+  const [walletBusy, setWalletBusy] = useState(false);
+
   function walletClient() {
     return createWalletClient({ chain, transport: custom(provider as any) });
   }
@@ -94,6 +123,136 @@ export default function App() {
     }
     return true;
   }
+
+  // ---------------------------------------------------------------- BYO-AI sign link
+
+  function inspectLink(raw: string) {
+    setSignError(null);
+    setSignedTx(null);
+    setSignPayload(null);
+    setSignCheck(null);
+    const encoded = payloadFromLink(raw);
+    if (!encoded) {
+      if (raw.trim()) {
+        setSignError("That is not an OpenShop sign link. It should contain #<payload>.");
+      }
+      return;
+    }
+    try {
+      const payload = decodeSignPayload(encoded);
+      const check = verifyPayload(payload, { escrow: CONTRACTS.escrow });
+      setSignPayload(payload);
+      setSignCheck(check);
+      if (!check.ok) setSignError(check.reason ?? "This link could not be verified.");
+    } catch (e: any) {
+      setSignError(e?.message ?? "Could not read the sign link.");
+    }
+  }
+
+  async function signPrepared() {
+    if (!requireReady()) return;
+    if (!signPayload || !signCheck?.ok) {
+      setSignError("Verify the link before signing.");
+      return;
+    }
+    if (!partyRole(signPayload, account)) {
+      setSignError("This link is for a different wallet. Connect the buyer or seller wallet.");
+      return;
+    }
+    setBusy(true);
+    setSignError(null);
+    setSignedTx(null);
+    try {
+      const hash = await walletClient().writeContract({
+        address: CONTRACTS.escrow,
+        abi: escrowAbi,
+        functionName: "createAgreement",
+        account,
+        args: toCreateAgreementArgs(signPayload.request),
+      });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      let created: Hex | null = null;
+      for (const log of receipt.logs) {
+        try {
+          const d = decodeEventLog({ abi: escrowAbi, data: log.data, topics: log.topics });
+          if (d.eventName === "Created") {
+            created = (d.args as any).agreementId as Hex;
+            break;
+          }
+        } catch {}
+      }
+      setSignedTx(hash);
+      if (created) {
+        setAgreementId(created);
+        await loadAgreement(created);
+      }
+    } catch (e: any) {
+      setSignError(e?.shortMessage ?? e?.message ?? "createAgreement failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function shareAgent() {
+    try {
+      await Share.share({
+        message:
+          "Bring your own AI to OpenShop.\n" +
+          `MCP endpoint: ${MCP_URL}\n` +
+          `Web app: ${WEB_URL}\n\n` +
+          "Ask your assistant to draft an agreement, approve it when it shows the preview, then " +
+          "open the sign link it returns. Your wallet signs — no keys are shared.",
+      });
+    } catch {}
+  }
+
+  // ---------------------------------------------------------------- indexer wallet view
+
+  async function loadWallet(who: string = account) {
+    if (!who) return;
+    setWalletBusy(true);
+    setWalletError(null);
+    try {
+      setWalletSnap(await fetchWallet(who));
+    } catch (e: any) {
+      setWalletError(e?.message ?? "Could not reach the OpenShop indexer.");
+    } finally {
+      setWalletBusy(false);
+    }
+  }
+
+  // Deep links: openshop://sign#<payload> or a pasted https sign link.
+  useEffect(() => {
+    let active = true;
+    Linking.getInitialURL()
+      .then((url) => {
+        if (!active || !url) return;
+        setSignInput(url);
+        inspectLink(url);
+      })
+      .catch(() => {});
+    const subscription = Linking.addEventListener("url", ({ url }) => {
+      setSignInput(url);
+      inspectLink(url);
+    });
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (isConnected && account) {
+      loadWallet(account);
+    } else {
+      setWalletSnap(null);
+      setWalletError(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isConnected, account]);
+
+  const signRole = signPayload ? partyRole(signPayload, account) : null;
 
   async function createAgreement() {
     if (!requireReady()) return;
@@ -432,6 +591,134 @@ export default function App() {
         )}
         {error && <Text style={styles.error}>{error}</Text>}
 
+        <Text style={styles.sectionTitle}>Your AI</Text>
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Bring your own assistant</Text>
+          <Text style={styles.body}>
+            OpenShop ships no model. Connect Claude, ChatGPT or any MCP client; it drafts and
+            prepares the deal. You confirm, then sign with this wallet. The assistant never
+            holds keys or moves money.
+          </Text>
+          <Text style={styles.label}>MCP endpoint</Text>
+          <Text style={styles.mono} selectable>{MCP_URL}</Text>
+          <View style={styles.row}>
+            <Pressable style={styles.secondaryBtn} onPress={shareAgent}>
+              <Text style={styles.secondaryBtnText}>Share setup</Text>
+            </Pressable>
+            <Pressable style={styles.secondaryBtn} onPress={() => Linking.openURL(WEB_URL).catch(() => {})}>
+              <Text style={styles.secondaryBtnText}>Open web app</Text>
+            </Pressable>
+          </View>
+
+          <Text style={styles.label}>Sign link from your AI</Text>
+          <TextInput
+            style={[styles.input, styles.linkInput]}
+            value={signInput}
+            onChangeText={setSignInput}
+            placeholder={`${WEB_URL}/deal/new#…`}
+            placeholderTextColor="#999"
+            autoCapitalize="none"
+            autoCorrect={false}
+            multiline
+          />
+          <Pressable
+            style={[styles.primaryBtn, busy && styles.disabled]}
+            onPress={() => inspectLink(signInput)}
+            disabled={busy}
+          >
+            <Text style={styles.primaryBtnText}>Verify link</Text>
+          </Pressable>
+
+          {signError && <Text style={styles.error}>{signError}</Text>}
+
+          {signPayload && signCheck?.ok && (
+            <View style={styles.verifyCard}>
+              <View style={styles.verifyHead}>
+                <Text style={styles.badge}>Verified</Text>
+                <Text style={styles.mono}>{signPayload.draft.kind}</Text>
+              </View>
+              <Text style={styles.mono}>
+                @{signPayload.draft.buyerHandle} → @{signPayload.draft.sellerHandle}
+              </Text>
+              <Text style={styles.mono}>Total: {formatKobo(signPayload.draft.amountKobo)}</Text>
+              <Text style={styles.mono}>
+                Fee: {formatKobo(signPayload.summary?.feeKobo ?? "0")} ({signPayload.draft.feeBps} bps)
+              </Text>
+              <Text style={styles.mono}>Dispute window: {signPayload.draft.disputeWindowDays} days</Text>
+              {signPayload.draft.milestones.length > 1 && (
+                <Text style={styles.mono}>
+                  Milestones: {signPayload.draft.milestones.map((m) => formatKobo(m)).join(" · ")}
+                </Text>
+              )}
+              <Text style={styles.mono}>Buyer: {shortAddress(signPayload.request.args.buyer)}</Text>
+              <Text style={styles.mono}>Seller: {shortAddress(signPayload.request.args.seller)}</Text>
+              <Text style={styles.terms}>{signPayload.draft.terms}</Text>
+              {signRole && !signedTx ? (
+                <Pressable
+                  style={[styles.primaryBtn, busy && styles.disabled]}
+                  onPress={signPrepared}
+                  disabled={busy}
+                >
+                  <Text style={styles.primaryBtnText}>
+                    {busy ? "Signing…" : `Sign as ${signRole}`}
+                  </Text>
+                </Pressable>
+              ) : signedTx ? null : (
+                <Text style={styles.warn}>
+                  Connect the buyer or seller wallet to sign this agreement.
+                </Text>
+              )}
+              <Text style={styles.note}>
+                Signing records the terms on-chain. It does not move money; funding arrives
+                through the receipt mirror when a payment lands.
+              </Text>
+            </View>
+          )}
+
+          {signedTx && (
+            <Text style={styles.success}>
+              Signed. {agreementId ? `Agreement ${shortAddress(agreementId)}.` : "Transaction submitted."}
+            </Text>
+          )}
+        </View>
+
+        <Text style={styles.sectionTitle}>Your account</Text>
+        <View style={styles.card}>
+          <View style={styles.verifyHead}>
+            <Text style={styles.cardTitle}>OpenShop balance</Text>
+            <Pressable onPress={() => loadWallet()} disabled={!isConnected || walletBusy}>
+              <Text style={styles.linkText}>{walletBusy ? "Loading…" : "Refresh"}</Text>
+            </Pressable>
+          </View>
+          {!isConnected && (
+            <Text style={styles.note}>Connect a wallet to read its balance and activity.</Text>
+          )}
+          {walletError && <Text style={styles.error}>{walletError}</Text>}
+          {walletBusy && !walletSnap && <ActivityIndicator style={styles.spinner} color="#2450C8" />}
+          {walletSnap && (
+            <View>
+              <Text style={styles.balance}>{formatKobo(walletSnap.balance.available)}</Text>
+              <Text style={styles.note}>Spendable NGN balance (indexer projection)</Text>
+              <Text style={styles.mono}>Food pool: {formatKobo(walletSnap.balance.foodPool)}</Text>
+              <Text style={styles.mono}>Food-only: {formatKobo(walletSnap.balance.foodOnly)}</Text>
+              <Text style={styles.mono}>Locked in escrow: {formatKobo(walletSnap.balance.lockedKobo)}</Text>
+              <Text style={[styles.label, styles.activityTitle]}>Recent activity</Text>
+              {walletSnap.activity.length === 0 && (
+                <Text style={styles.note}>Nothing indexed for this wallet yet.</Text>
+              )}
+              {walletSnap.activity.slice(0, 6).map((item) => (
+                <View key={item.id} style={styles.activityRow}>
+                  <Text style={styles.activityLabel}>{item.label}</Text>
+                  <Text style={styles.activityAmount}>
+                    {item.amountKobo ? formatKobo(item.amountKobo) : ""}
+                  </Text>
+                </View>
+              ))}
+              <Text style={styles.note}>Indexer: {INDEXER_URL}</Text>
+            </View>
+          )}
+        </View>
+
         <Text style={styles.sectionTitle}>New deal</Text>
         <TextInput style={styles.input} value={seller} onChangeText={setSeller} placeholder="Seller address" placeholderTextColor="#999" />
         <TextInput style={styles.input} value={amountNaira} onChangeText={setAmountNaira} placeholder="Amount (NGN)" placeholderTextColor="#999" keyboardType="numeric" />
@@ -586,5 +873,23 @@ const styles = StyleSheet.create({
   card: { marginTop: 16, backgroundColor: "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: "#D9DEE7", padding: 16 },
   mono: { fontSize: 13, color: "#14171C", fontFamily: "monospace", marginTop: 4 },
   row: { flexDirection: "row", gap: 12 },
+  cardTitle: { fontSize: 15, fontWeight: "600", color: "#14171C" },
+  body: { marginTop: 6, fontSize: 13, lineHeight: 19, color: "#4A5261" },
+  label: { marginTop: 14, fontSize: 11, fontWeight: "600", color: "#4A5261", textTransform: "uppercase" },
+  linkInput: { minHeight: 64, textAlignVertical: "top", fontSize: 12 },
+  verifyCard: { marginTop: 12, borderTopWidth: 1, borderTopColor: "#D9DEE7", paddingTop: 12 },
+  verifyHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  badge: { backgroundColor: "#E3F3ED", color: "#0F7B5A", fontSize: 11, fontWeight: "600", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: "hidden" },
+  terms: { marginTop: 8, fontSize: 13, lineHeight: 19, color: "#14171C" },
+  warn: { marginTop: 12, fontSize: 13, color: "#8A5A00" },
+  note: { marginTop: 10, fontSize: 12, lineHeight: 17, color: "#6B7280" },
+  success: { marginTop: 12, fontSize: 13, color: "#0F7B5A" },
+  linkText: { fontSize: 13, color: "#2450C8", fontWeight: "500" },
+  balance: { marginTop: 8, fontSize: 26, fontWeight: "600", color: "#14171C" },
+  activityTitle: { marginTop: 14 },
+  activityRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: "#EEF1F5" },
+  activityLabel: { fontSize: 13, color: "#14171C", flex: 1 },
+  activityAmount: { fontSize: 13, color: "#4A5261", fontFamily: "monospace" },
+  spinner: { marginTop: 12 },
   disabled: { opacity: 0.5 },
 });

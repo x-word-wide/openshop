@@ -26,6 +26,13 @@ export const WC_PROJECT_ID = "6485812047a9a04d8be5f1474f72a3ab";
 export const CHAIN_ID = 84532;
 export const RPC_URL = "https://sepolia.base.org";
 
+// Service endpoints. `EXPO_PUBLIC_*` values are inlined at build time and are public.
+// On a physical device `localhost` is the phone itself — use your machine's LAN IP.
+export const INDEXER_URL = process.env.EXPO_PUBLIC_INDEXER_URL || "http://localhost:3007";
+export const MCP_URL = process.env.EXPO_PUBLIC_MCP_URL || "http://localhost:3011/mcp";
+export const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL || "https://openshop.ng";
+export const APP_SCHEME = "openshop";
+
 // Base Sepolia deployment (forge script script/Deploy.s.sol:Deploy --broadcast).
 export const CONTRACTS: Record<string, Address> = {
   escrow: "0xFb128C555925B39D12C6119283103A4777bb3B00",
@@ -50,4 +57,17 @@ export function nairaToKobo(naira: string): bigint {
 
 export function koboToNaira(kobo: bigint): string {
   return (Number(kobo) / 100).toLocaleString("en-NG", { maximumFractionDigits: 2 });
+}
+
+/// Integer-only kobo formatter (no float math, no rounding drift): `125050` → `₦1,250.50`.
+export function formatKobo(kobo: string | bigint): string {
+  const value = typeof kobo === "bigint" ? kobo : BigInt(kobo || "0");
+  const naira = value / 100n;
+  const remainder = (value % 100n).toString().padStart(2, "0");
+  const grouped = naira.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `₦${grouped}.${remainder}`;
+}
+
+export function shortAddress(address: string): string {
+  return address.length > 12 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address;
 }
