@@ -105,6 +105,17 @@ assert.throws(
   (e) => e instanceof ToolError && e.code === 'unknown_token',
 );
 
+// confirm cannot change the approved terms (extra args are ignored)
+const bound = new AgreementSession();
+const bp = bound.prepare({ draft: check.normalized, addresses: { buyerAddress: BUYER, sellerAddress: SELLER } });
+const boundReady = bound.confirm(bp.confirmToken, {
+  confirmed: true,
+  buyerAddress: '0x3333333333333333333333333333333333333333',
+  sellerAddress: '0x4444444444444444444444444444444444444444',
+});
+assert.strictEqual(boundReady.request.args.buyer.toLowerCase(), BUYER);
+assert.strictEqual(boundReady.request.args.seller.toLowerCase(), SELLER);
+
 // 10. expired token is rejected
 const short = new AgreementSession({ ttlMs: 100, now: () => clock });
 const p2 = short.prepare({ draft: check.normalized, addresses: { buyerAddress: BUYER, sellerAddress: SELLER } });

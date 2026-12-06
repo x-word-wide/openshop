@@ -467,7 +467,7 @@ export class AgreementSession {
     };
   }
 
-  confirm(token, { confirmed, buyerAddress, sellerAddress } = {}) {
+  confirm(token, { confirmed } = {}) {
     const record = this.pending.get(token);
     if (!record) throw new ToolError('unknown_token', 'unknown or already-used confirmation token');
     if (this.now() > record.expiresAt) {
@@ -477,8 +477,9 @@ export class AgreementSession {
     if (confirmed !== true) {
       throw new ToolError('confirmation_required', 'the human must explicitly confirm before this step');
     }
-    // A late-arriving address can fill a gap, but the human already approved the terms.
-    const request = buildCreateAgreementRequest(record.draft, { buyerAddress, sellerAddress });
+    // MONEY SAFETY: rebuild from the STORED draft only. Confirm cannot change any argument
+    // (addresses included) after the human approved the preview — the token binds the terms.
+    const request = buildCreateAgreementRequest(record.draft);
     this.pending.delete(token); // single use
     return {
       status: 'ready_to_submit',

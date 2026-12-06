@@ -99,14 +99,12 @@ const TOOLS = [
   {
     name: 'openshop_confirm_agreement',
     description:
-      'Second call of the two-call gate. Requires the confirmToken AND confirmed:true after the human approves. Returns the ready-to-sign request; the user signs with their own wallet.',
+      'Second call of the two-call gate. Requires the confirmToken AND confirmed:true after the human approves. The prepared terms are immutable — the token binds them. Returns the ready-to-sign request; the user signs with their own wallet.',
     inputSchema: {
       type: 'object',
       properties: {
         confirmToken: { type: 'string' },
         confirmed: { type: 'boolean', description: 'Must be true; set only after explicit human approval' },
-        buyerAddress: { type: 'string' },
-        sellerAddress: { type: 'string' },
       },
       required: ['confirmToken', 'confirmed'],
     },
@@ -182,11 +180,7 @@ function callTool(name, args = {}, deps) {
         preparedBy: args.preparedBy ?? null,
       });
     case 'openshop_confirm_agreement':
-      return deps.session.confirm(args.confirmToken, {
-        confirmed: args.confirmed,
-        buyerAddress: args.buyerAddress,
-        sellerAddress: args.sellerAddress,
-      });
+      return deps.session.confirm(args.confirmToken, { confirmed: args.confirmed });
     case 'openshop_resolve_handle':
       return Promise.resolve(deps.resolveHandle(args.handle));
     case 'openshop_get_policy':

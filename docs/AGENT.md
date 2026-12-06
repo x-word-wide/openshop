@@ -115,7 +115,8 @@ The human says: *"I need @kemi to design a logo for @tunde for ₦50,000, split 
 5. It calls `openshop_prepare_agreement` → `status: "pending_confirmation"` + a token.
    It shows the human the summary: parties, milestones, fee, funded total, dispute window.
 6. **Only after the human says yes**, it calls `openshop_confirm_agreement` with
-   `{ confirmToken, confirmed: true }` → `status: "ready_to_submit"`.
+   `{ confirmToken, confirmed: true }` → `status: "ready_to_submit"`. The token binds the
+   prepared terms: addresses and amounts **cannot change** between prepare and confirm.
 7. The human's wallet signs and broadcasts. The model then reads on-chain/indexer state to
    report what actually happened — never a guessed "paid".
 
@@ -147,8 +148,9 @@ User's AI  ──MCP──▶  deterministic tools  ──prepare──▶  pend
                                                    on chain
 ```
 
-- **Two-call gate:** `prepare` → human approval → `confirm`. Tokens are single-use and
-  expire after 5 minutes.
+- **Two-call gate:** `prepare` → human approval → `confirm`. Tokens are single-use, expire
+  after 5 minutes, and bind the prepared terms — `confirm` cannot change addresses, amounts
+  or milestones after the human approves.
 - **On-chain enforcement:** `PolicyAdapter` enforces per-tx/daily caps, expiry, allowed
   contracts, kill switch and recovery freeze. The MCP validation is a UX mirror, not the gate.
 - **No secrets in the server:** it reads only public chain data; it never holds a private key.
