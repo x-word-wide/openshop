@@ -24,6 +24,9 @@ contract StakeTradePolicy is AccessControl {
     mapping(bytes32 => mapping(address => uint256)) public positionOf; // market -> trader -> position
     mapping(address => bool) public banned; // jail / related-account blocks (§4.10)
 
+    /// @dev The Seaport Zone holds this role to commit positions post-fill (§4.7).
+    bytes32 public constant RECORDER_ROLE = keccak256("RECORDER_ROLE");
+
     event MarketConfigured(bytes32 indexed marketId, address subject, uint256 cap);
     event Banned(address indexed account, bool banned);
 
@@ -31,6 +34,7 @@ contract StakeTradePolicy is AccessControl {
 
     constructor() {
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
+        _grantRole(RECORDER_ROLE, msg.sender);
     }
 
     function configureMarket(bytes32 marketId, address subject, uint256 cap) external onlyRole(DEFAULT_ADMIN_ROLE) {
@@ -43,9 +47,24 @@ contract StakeTradePolicy is AccessControl {
         emit Banned(account, isBanned);
     }
 
-    function recordPosition(bytes32 marketId, address trader, uint256 amount) external onlyRole(DEFAULT_ADMIN_ROLE) {
-        positionOf[marketId][trader] += amount;
-        markets[marketId].totalVolume += amount;
+    function recordPosition(bytes32 marketId, address trader, uint256 amount) external onlyRole(RECORDER_ROLE) {
+        adjustPosition(marketId, trader, int256(amount));
+    }
+
+    /// @dev Signed position adjustment (RECORDER_ROLE — the Seaport Zone commits buys/sells).
+    /// Positive deltas accumulate volume (the subject ≤5% denominator); negative deltas
+    /// clamp at zero (a seller never goes negative).
+    function adjustPosition(bytes32 marketId, address trader, int256 delta) public onlyRole(RECORDER_ROLE) {
+        Market storage m = markets[marketId];
+        if (m.cap == 0) revert NotConfigured();
+        if (delta >= 0) {
+            positionOf[marketId][trader] += uint256(delta);
+            m.totalVolume += uint256(delta);
+        } else {
+            uint256 d = uint256(-delta);
+            if (positionOf[marketId][trader] > d) positionOf[marketId][trader] -= d;
+            else positionOf[marketId][trader] = 0;
+        }
     }
 
     /// @dev Trade gate (§4.7) — called at fill time by the Seaport Zone.

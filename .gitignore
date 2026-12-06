@@ -3,10 +3,19 @@ out/
 broadcast/
 node_modules/
 .env
+.env.*
+!.env.example
 .DS_Store
 *.log
 .next/
 *.tsbuildinfo
+# Foundry keystores / local secrets
+keystore/
+*.pem
+*.p8
+*.p12
+*.key
+*.jks
 # Reown skill installer mirrors (canonical copy lives in .agents/skills)
 .claude/
 agent/

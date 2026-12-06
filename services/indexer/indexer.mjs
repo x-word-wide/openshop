@@ -1,44 +1,27 @@
 // OpenShop indexer — a read-only projection of on-chain events (build plan §1: "Postgres
 // is an indexer cache only"). For v1 this stores to a replayable JSON ledger; production
 // swaps the store for Postgres. The chain is always the source of truth.
-import { createPublicClient, http, parseEventLogs } from 'viem';
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const escrowAbi = JSON.parse(readFileSync(join(__dirname, '..', '..', 'web', 'abi', 'EscrowVault.json'), 'utf8'));
-const foodbarnAbi = JSON.parse(readFileSync(join(__dirname, '..', '..', 'web', 'abi', 'FoodBarnVault.json'), 'utf8'));
+//
+// Watches every deployed surface (see surfaces.mjs); undeployed contracts (0x0) are
+// skipped automatically, so the same scanner runs against Anvil today and against the
+// full Sepolia set once deploy gate #1 lands.
+import { createPublicClient, http, parseEventLogs, decodeFunctionData } from 'viem';
+import { targets } from './surfaces.mjs';
+import { createJsonStore, createPostgresStore } from './store.mjs';
 
 const RPC_URL = process.env.RPC_URL ?? 'http://localhost:8545';
-const env = (k, d) => process.env[k] ?? d;
-const CONTRACTS = {
-  escrow: env('ESCROW', '0x5FbDB2315678afecb367f032d93F642f64180aa3'),
-  foodbarn: env('FOODBARN', '0x5FC8d32690cc91D4c39d9d3abcBD16989F875707'),
-};
-
-const LEDGER = join(__dirname, 'ledger.json');
 const client = createPublicClient({ transport: http(RPC_URL) });
 
-const TARGETS = [
-  { name: 'escrow', address: CONTRACTS.escrow, abi: escrowAbi },
-  { name: 'foodbarn', address: CONTRACTS.foodbarn, abi: foodbarnAbi },
-];
+const TARGETS = targets();
 
-function load() {
-  if (!existsSync(LEDGER)) return { scannedTo: 0n, events: [] };
-  const l = JSON.parse(readFileSync(LEDGER, 'utf8'));
-  return { scannedTo: BigInt(l.scannedTo), events: l.events };
-}
+// v1 stores to a replayable JSON ledger; `STORE=postgres` + `DATABASE_URL` swaps in the
+// Postgres cache (see store.mjs + schema.sql). The chain is always the source of truth.
+const store =
+  process.env.STORE === 'postgres' ? await createPostgresStore() : createJsonStore();
 
-function save(ledger) {
-  mkdirSync(dirname(LEDGER), { recursive: true });
-  writeFileSync(LEDGER, JSON.stringify({ scannedTo: ledger.scannedTo.toString(), events: ledger.events }, null, 2));
-}
-
-/// Replay events for both contracts from `fromBlock` to the latest block.
+/// Replay events for every deployed surface from `fromBlock` to the latest block.
 export async function scan(fromBlock = 0n) {
-  const ledger = load();
+  const ledger = await store.load();
   const start = fromBlock > ledger.scannedTo ? fromBlock : ledger.scannedTo + 1n;
   const latest = await client.getBlockNumber();
   const events = [];
@@ -46,12 +29,13 @@ export async function scan(fromBlock = 0n) {
     const logs = await client.getLogs({ address: t.address, fromBlock: start, toBlock: latest });
     const decoded = parseEventLogs({ abi: t.abi, logs });
     for (const d of decoded) {
-      events.push({ surface: t.name, event: d.eventName, args: serialize(d.args), block: d.blockNumber?.toString(), tx: d.transactionHash });
+      const extra = await enrich(t, d);
+      events.push(toEvent(t, d, extra));
     }
   }
   ledger.scannedTo = latest;
   ledger.events.push(...events);
-  save(ledger);
+  await store.save(ledger);
   return events;
 }
 
@@ -63,16 +47,45 @@ export function watch(onEvent) {
       abi: t.abi,
       onLogs: (logs) => {
         for (const d of parseEventLogs({ abi: t.abi, logs })) {
-          onEvent({ surface: t.name, event: d.eventName, args: serialize(d.args), block: d.blockNumber?.toString(), tx: d.transactionHash });
+          enrich(t, d).then((extra) => onEvent(toEvent(t, d, extra)));
         }
       },
     });
   }
 }
 
+// Normalize a decoded log into the ledger's event shape.
+function toEvent(t, d, extra = {}) {
+  return {
+    surface: t.name,
+    event: d.eventName,
+    args: { ...serialize(d.args), ...extra },
+    block: d.blockNumber?.toString(),
+    logIndex: d.logIndex?.toString(),
+    tx: d.transactionHash,
+  };
+}
+
+/// Recover event parties from the emitting transaction's calldata. EscrowVault's `Created`
+/// event carries only `agreementId`; the tx that emits it is a
+/// `createAgreement(buyer, seller, …)` call, so decoding the input yields both parties.
+/// Returns extra args to merge (empty when not applicable or undecodable).
+async function enrich(t, d) {
+  if (t.name === 'escrow' && d.eventName === 'Created') {
+    try {
+      const tx = await client.getTransaction({ hash: d.transactionHash });
+      const { args } = decodeFunctionData({ abi: t.abi, data: tx.input });
+      return { buyer: args[0], seller: args[1] };
+    } catch {
+      /* e.g. non-createAgreement tx or pruned RPC — leave unattributed */
+    }
+  }
+  return {};
+}
+
 /// Query the ledger: filter by surface and/or event name.
-export function query({ surface, event } = {}) {
-  const { events } = load();
+export async function query({ surface, event } = {}) {
+  const { events } = await store.load();
   return events.filter((e) => (!surface || e.surface === surface) && (!event || e.event === event));
 }
 

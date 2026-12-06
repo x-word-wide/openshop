@@ -31,6 +31,55 @@ NUBAN     → 2003370415
 balance   → 0 kobo
 ```
 
+## Fixed-IP tunnel (sandbox IP allowlist)
+
+Anchor's sandbox (and production) may restrict API access to a fixed set of whitelisted
+source IPs. When the caller's egress IP isn't on that allowlist, route Anchor traffic
+through a SOCKS/HTTP proxy whose exit IP *is* whitelisted.
+
+The client already supports this — no code change needed. `anchor-client.mjs` reads the
+`ANCHOR_PROXY` env var in `proxyDispatcher()` and attaches it as a
+`dispatcher` to every `fetch` call:
+
+```js
+// anchor-client.mjs (proxyDispatcher) — used by the `request()` helper on every call.
+function proxyDispatcher() {
+  const proxy = envVar('ANCHOR_PROXY');
+  if (!proxy) return undefined;
+  return new SocksProxyAgent(proxy);
+}
+```
+
+The `socks-proxy-agent` dependency is already pinned in `services/package.json`
+(`socks-proxy-agent@8.0.5`).
+
+### Usage
+
+1. Open an SSH SOCKS5 tunnel from the app host to a machine whose IP is on the Anchor
+   allowlist:
+
+   ```sh
+   ssh -D 1080 -N user@whitelisted-server
+   ```
+
+2. Point the client at the tunnel and run as usual:
+
+   ```sh
+   ANCHOR_PROXY=socks5h://127.0.0.1:1080 node services/anchor/provision.mjs
+   ```
+
+   `socks5h://` performs DNS resolution through the proxy (so the tunnel's exit IP is
+   the one Anchor sees); `socks5://` resolves locally. For an HTTP CONNECT proxy, use
+   `http://host:port` instead.
+
+### Notes
+
+- The proxy only affects Anchor API requests. Webhook **delivery** is inbound and is a
+  separate concern: register the webhook URL with Anchor and expose it via a stable,
+  TLS-terminated endpoint (e.g. an ngrok tunnel, as noted below).
+- The dispatcher is attached only when `ANCHOR_PROXY` is set; with it unset the client
+  talks to `ANCHOR_BASE_URL` directly with no behavioural change.
+
 ## Notes / gaps
 
 - **Auth + customer + KYC + account + NUBAN all work** with a funded sandbox org.

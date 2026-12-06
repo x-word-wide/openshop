@@ -7,8 +7,12 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 
 > **Status: on-chain build complete for Phases 0–3 + FoodBarn (reference implementation).**
 > Single source of truth for the design: `buychat/docs/superpowers/plans/openshop-full-build-plan.md`
-> (v2.13). This repo is the implementation home. Not yet audited or deployed — do not
-> put real money in it.
+> (v2.13). This repo is the implementation home. **Not yet audited or deployed — do not
+> put real money in it.**
+
+**Open source under the [MIT License](LICENSE).** Contributions are welcome — see
+[CONTRIBUTING.md](CONTRIBUTING.md) and the audit/counsel hand-off in
+[docs/AUDIT-ENGAGEMENT.md](docs/AUDIT-ENGAGEMENT.md).
 
 ## What's built
 
@@ -27,6 +31,7 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 | `StakeMarketFactory` | Stake markets (Phase 3) — binary performance markets on Gnosis CTF: prepare/split/redeem/report, KYC cap + subject-YES-only, blind commit-reveal, UMA resolution, creator bond |
 | `StakeAMM` | Stake pricing layer — fixed-product (FPMM-style) AMM + taker fee ∝ shares·rate·p·(1−p) |
 | `StakeTradePolicy` | Stake secondary-trading policy + redemption backstop (§4.7) — caps-follow-token, subject YES-only ≤5%, final-24h freeze, banned/related blocks |
+| `StakeSecondaryZone` | Seaport 1.6 Zone enforcing §4.7 at fill time (reference implementation — counsel + audit gated) |
 | `CommissionSplit` (lib) | pure commission split (§4.26) — REVENUE_SHARE from seller, REFERRAL from protocol (expiry) |
 | `DealTemplateRegistry` | Deal Engine template registry (§4.27) — guardian-reviewed, timelock-activated templates + condition sets |
 | `ConditionGate` (lib) | generic on-chain conditions (timeReached / proofHashMatches / autoReleaseAfterWindow) |
@@ -49,7 +54,7 @@ typography, the Shop (Deals/Rentals/Swaps/Tasks), Stake and Food Barn surfaces, 
 agent rail, and the trust-first money UX (money-state flow, release warning, approvals,
 commissions, cancellation sheet). See `web/README.md`.
 
-**Tests:** `forge test` — 249 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets + AMM + post-completion disputes + commissions + deal engine + rentals + swaps + tasks + subscriptions + jurors + paymaster + secondary-trading policy).
+**Tests:** `forge test` — 261 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets + AMM + post-completion disputes + commissions + deal engine + rentals + swaps + tasks + subscriptions + jurors + paymaster + secondary-trading policy + Seaport Zone).
 
 ## Layout
 
@@ -62,8 +67,10 @@ test/
   invariant/     # ported BuyChat escrow invariants (I1–I7)
 web/             # Next.js client (see web/README.md)
 docs/
-  DEPENDENCIES.md  # pinned L0/L1 addresses + bytecode evidence
-  THREAT-MODEL.md  # per-custom-contract threat models
+  DEPENDENCIES.md    # pinned L0/L1 addresses + bytecode evidence
+  THREAT-MODEL.md    # per-custom-contract threat models
+  AUDIT-ENGAGEMENT.md # auditor + counsel hand-off brief
+  AUDIT.md           # audit-ready scope summary
 ```
 
 ## Security model (build plan §2)
@@ -81,9 +88,32 @@ Four layers, never to be confused:
 
 ```sh
 forge build          # compile
-forge test           # run the full suite (49 tests)
+forge test           # run the full suite (261 tests)
 cd web && npm install && npm run dev   # web app (set NEXT_PUBLIC_RPC_URL)
 ```
+
+Off-chain service tests:
+
+```sh
+cd services && node indexer/projection.test.mjs
+cd services && node rail/adapters.test.mjs
+cd services && node auth/auth.test.mjs
+```
+
+## Open source & contributing
+
+OpenShop is released under the **MIT License**. The full history, contracts, web client and
+off-chain services are public so others can review, audit, and build on the work.
+
+- **Contributing:** read [CONTRIBUTING.md](CONTRIBUTING.md) first — money is integer kobo,
+  never floats; never label anything "paid" before the on-chain event; L0 dependencies stay
+  untouched.
+- **Security:** please report vulnerabilities privately, not in a public issue.
+- **Audit & counsel:** the engagement brief for independent auditors and Nigerian counsel is
+  [docs/AUDIT-ENGAGEMENT.md](docs/AUDIT-ENGAGEMENT.md). Audits + counsel are the hard gate
+  before any mainnet deployment.
+- **Dependencies:** pinned L0/L1 addresses and bytecode-verification procedure live in
+  [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
 
 ## Deploy
 
@@ -94,20 +124,38 @@ PRIVATE_KEY=0x... forge script script/Deploy.s.sol:Deploy --rpc-url base --broad
 ## Not yet done (gated)
 
 The on-chain work for Phases 0–3 + FoodBarn is complete, and the off-chain surface is
-code-complete (IPFS pinning, anomaly/jail detection, Chat agent + tab, MCP wire server,
-Anchor + Paystack rails). What remains is gated on external input — none is a code gap:
+code-complete. The remaining work is **scaffolded but gated on external input** — none of
+the gated items is a pure code gap:
 
-**External (needs a partner/credential/fund):**
-- **Anchor live funding run** — needs the sandbox API key unblocked (IP allowlist / wrong
-  key); the rail itself is code-complete and verified.
-- **UMA OOv3 live wiring** — `raiseDispute`/`assertMarketOutcome` assert via the OOv3; live
-  resolution needs a treasury-funded bond (USDC).
-- **Audits + Nigerian counsel** — required before any mainnet deployment (plan §8).
-- **EntryPoint v0.8 + CTF + P256-verifier bytecode verification** — `cast code` checks
-  against published artifacts before mainnet (§docs/DEPENDENCIES.md).
+**Code-complete, awaiting a credential/sign-off to run:**
+- **Deploy script** — `script/Deploy.s.sol` deploys all 25 contracts (deal-kind vaults,
+  Stake, StakeSecondaryZone, CountryBadge, JurisdictionEscalationManager,
+  DealTemplateRegistry, StakeTradePolicy). Run with `PRIVATE_KEY=…` on a funded account;
+  `COUNTRY_BADGE_SCHEMA_UID` is required for the EAS badge.
+- **Indexer** — `services/indexer/` scans all surfaces, attributes escrow parties via
+  calldata decoding, projects NGN + locked balances, and has a Postgres schema (`schema.sql`).
+  Needs a live chain + Anchor webhooks to populate.
+- **Browse/storefront + image pipeline** — `web/components/surfaces/shop/BrowseSurface.tsx`
+  + `web/lib/catalog.ts`/`image.ts`/`storefront.ts`. Renders from a seed catalog; needs the
+  product catalog + image pipeline (IPFS endpoint) to go live.
+- **Passkey + social auth** — `web/lib/passkey.ts` (Daimo-format WebAuthn signer, matched to
+  the on-chain test vector) + `services/auth/` (OAuth PKCE, Telegram HMAC, OTP). Needs OAuth
+  client IDs + the account SDK/bundler to submit UserOperations.
+- **GH/KE rail adapters** — `services/rail/gh.mjs`/`ke.mjs` (provider-agnostic scaffolds).
+  Need a licensed PSP + credentials per jurisdiction.
+- **Anchor fixed-IP tunnel** — documented in `services/anchor/README.md` (sandbox IP
+  allowlist via `ANCHOR_PROXY` SOCKS dispatcher).
 
-**Deferred (later phases per the plan, §4.32 / §10):**
-- Stake **secondary-trading Seaport Zone wiring + wash-trade detection** — the policy layer
-  (`StakeTradePolicy`) is built; the Seaport Zone integration + counsel clearance remain.
-- **Other country adapters** (§4.8, e.g. GH/KE rails — `NG_ANCHOR` and `NG_PAYSTACK` are
-  code-complete in `services/`).
+**External only (no code substitutes):**
+- **Audits + Nigerian counsel** — required before any mainnet deployment (plan §8). The
+  hand-off brief is [`docs/AUDIT-ENGAGEMENT.md`](docs/AUDIT-ENGAGEMENT.md).
+- **UMA OOv3 live wiring** — live resolution needs a treasury-funded bond (USDC).
+- **EntryPoint v0.8 + CTF + P256-verifier + EAS bytecode verification** — `cast code` checks
+  against published artifacts before mainnet (`docs/DEPENDENCIES.md`).
+- **Anchor live funding run** — needs the sandbox API key unblocked (IP allowlist).
+
+**Deferred (later phases, §4.32 / §10):**
+- Stake **secondary-trading Seaport Zone** — the Zone contract (`StakeSecondaryZone`) is built
+  as a reference implementation (Seaport 1.6 `ZoneInterface`, policy gate at fill time,
+  position commit). It remains gated on **counsel clearance + audit** before mainnet, plus
+  wash-trade detection at the indexer level (§4.7).

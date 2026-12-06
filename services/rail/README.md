@@ -24,6 +24,11 @@ RailAdapter {
 |---|---|---|
 | `NG_ANCHOR` | `services/anchor/anchor-client.mjs` | fiat-holding rail — NUBAN wallets, book transfers, EIP-712 `FundsHeld` attestation, HMAC-SHA1 webhook |
 | `NG_PAYSTACK` | `services/paystack/paystack-client.mjs` | card rail — checkout + transfers, HMAC-SHA512 webhook |
+| `GH_XXX` | `services/rail/gh.mjs` | **scaffold — licensed provider credentials required.** Provider-agnostic Ghana rail (GHS, integer pesewas). No licensed Ghanaian PSP wired yet; every method throws `PROVIDER_NOT_CONFIGURED` until `GH_RAIL_API_KEY` + a concrete client are injected via `createGhRail({ client })`. |
+| `KE_XXX` | `services/rail/ke.mjs` | **scaffold — licensed provider credentials required.** Provider-agnostic Kenya rail (KES, integer cents; e.g. M-Pesa via a licensed PSP). No licensed Kenyan PSP wired yet; every method throws `PROVIDER_NOT_CONFIGURED` until `KE_RAIL_API_KEY` + a concrete client are injected via `createKeRail({ client })`. |
+
+The registry is `services/rail/adapters.mjs` — it exports `ADAPTERS` (descriptors for all
+four rails) and the pure `resolveRail(countryCode, assets)` routing helper.
 
 **Rules (§4.8):**
 - Launch is `NG_ANCHOR` only; `NG_PAYSTACK` is the card rail — it never becomes the

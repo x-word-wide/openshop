@@ -7,7 +7,12 @@ import { useAccount } from "wagmi";
 import ThemeToggle from "@/components/ThemeToggle";
 import SignInModal from "@/components/SignInModal";
 import { Button } from "@/components/ui/Button";
-import { truncateAddress } from "@/lib/money-format";
+import { truncateAddress, formatNaira, koboToNaira, truncateHash } from "@/lib/money-format";
+import {
+  useWalletBalance,
+  useAgentActivity,
+  type ActivityItem,
+} from "@/lib/useWallet";
 
 export type TabId = "shop" | "stake" | "foodbarn";
 
@@ -18,8 +23,8 @@ const TABS: { id: TabId; label: string }[] = [
 ];
 
 /// App shell (UI §3): single-line top nav (three tabs), sticky wallet bar, and a 320px
-/// agent rail on wide screens. The agent rail is a designed structure — the indexer that
-/// fills it (on-chain events) is wired separately.
+/// agent rail on wide screens. The wallet bar shows the live NGN balance and the rail shows
+/// on-chain activity — both fed by the indexer read API (services/indexer) via `useWallet`.
 export default function AppShell({
   active,
   onTab,
@@ -31,6 +36,8 @@ export default function AppShell({
 }) {
   const { address, isConnected } = useAccount();
   const [signInOpen, setSignInOpen] = useState(false);
+  const { balance } = useWalletBalance();
+  const { activity } = useAgentActivity();
 
   return (
     <div className="min-h-[100dvh] pb-16 md:pb-0">
@@ -94,7 +101,33 @@ export default function AppShell({
               Connect a wallet to see your balance
             </span>
           )}
-          <span className="text-sm text-ink-2">· NGN balance appears after Anchor funding</span>
+          {isConnected && balance ? (
+            <span className="flex items-baseline gap-2 text-sm text-ink-2">
+              <span className="font-mono tabular-nums text-ink">
+                {formatNaira(balance.available)}
+              </span>
+              {BigInt(balance.lockedKobo) > 0n && (
+                <span>
+                  <span className="font-mono tabular-nums">
+                    {koboToNaira(balance.lockedKobo)}
+                  </span>{" "}
+                  locked
+                </span>
+              )}
+              {BigInt(balance.foodOnly) > 0n && (
+                <span>
+                  <span className="font-mono tabular-nums">
+                    {koboToNaira(balance.foodOnly)}
+                  </span>{" "}
+                  food-only
+                </span>
+              )}
+            </span>
+          ) : (
+            <span className="text-sm text-ink-2">
+              · NGN balance appears after Anchor funding
+            </span>
+          )}
           <button className="ml-auto rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink">
             + Fund
           </button>
@@ -104,7 +137,7 @@ export default function AppShell({
       <div className="mx-auto flex max-w-[1440px] gap-6 px-4 py-6 sm:px-6">
         <main className="min-w-0 flex-1">{children}</main>
         <aside className="hidden w-80 shrink-0 xl:block">
-          <AgentRail />
+          <AgentRail activity={activity} />
         </aside>
       </div>
 
@@ -146,7 +179,7 @@ function IconButton({
   );
 }
 
-function AgentRail() {
+function AgentRail({ activity }: { activity: ActivityItem[] }) {
   return (
     <div className="sticky top-24 rounded-xl border border-line bg-surface">
       <div className="flex items-center gap-2 border-b border-line px-4 py-3">
@@ -170,9 +203,29 @@ function AgentRail() {
       </div>
       <div className="border-t border-line px-4 py-3">
         <p className="text-xs uppercase tracking-wide text-ink-2">Activity</p>
-        <p className="mt-2 text-sm text-ink-2">
-          No agent activity yet. Deals and blind picks will appear here.
-        </p>
+        {activity.length === 0 ? (
+          <p className="mt-2 text-sm text-ink-2">
+            No agent activity yet. Deals and blind picks will appear here.
+          </p>
+        ) : (
+          <ul className="mt-2 space-y-2.5">
+            {activity.map((a) => (
+              <li key={a.id} className="text-sm">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-ink">{a.label}</span>
+                  {a.amountKobo != null && (
+                    <span className="font-mono text-xs tabular-nums text-ink-2">
+                      {formatNaira(a.amountKobo)}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-0.5 font-mono text-[11px] text-ink-2">
+                  blk {Number(a.block).toLocaleString("en-NG")} · {truncateHash(a.tx)}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   );
