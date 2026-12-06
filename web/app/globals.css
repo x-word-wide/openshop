@@ -47,3 +47,14 @@
   }
   /* No serif, no Inter; Geist via next/font (layout.tsx) with a system fallback. */
 }
+
+/* Accessibility (§10): reduced motion removes all non-essential animation. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

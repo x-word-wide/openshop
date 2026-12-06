@@ -1,4 +1,13 @@
-import { keccak256, toHex, stringToBytes, pad, bytesToHex, type Hex } from "viem";
+import {
+  keccak256,
+  toHex,
+  stringToBytes,
+  pad,
+  bytesToHex,
+  concat,
+  numberToHex,
+  type Hex,
+} from "viem";
 
 // Privacy/commitment helpers for the deal-kind surfaces. Titles, item descriptions and
 // pickup/return codes are stored on-chain as hashes (blind before, transparent after).
@@ -16,4 +25,31 @@ export function codeToBytes32(code: string): Hex {
 /** On-chain code hash: keccak256(bytes32(code)) == keccak256(abi.encodePacked(code)). */
 export function hashCode(code: string): Hex {
   return keccak256(codeToBytes32(code));
+}
+
+/// Stake blind-commitment hash — matches StakeMarketFactory.commitmentHash's
+/// keccak256(abi.encodePacked(marketId, direction, amount, salt, kycNullifier)).
+export function commitmentHash(
+  marketId: Hex,
+  direction: boolean,
+  amount: bigint,
+  salt: Hex,
+  nullifier: Hex,
+): Hex {
+  return keccak256(
+    concat([
+      marketId,
+      direction ? "0x01" : "0x00",
+      numberToHex(amount, { size: 32 }),
+      salt,
+      nullifier,
+    ]),
+  );
+}
+
+/** A random 32-byte salt for blind commitments. */
+export function randomBytes32(): Hex {
+  const b = new Uint8Array(32);
+  crypto.getRandomValues(b);
+  return bytesToHex(b);
 }

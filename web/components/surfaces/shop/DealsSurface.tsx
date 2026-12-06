@@ -13,7 +13,9 @@ import { MoneyState, phaseOfStatus } from "@/components/ui/MoneyState";
 import { StatusPill, type StatusIcon } from "@/components/ui/StatusPill";
 import { ReleaseWarningModal } from "@/components/ui/ReleaseWarningModal";
 import { CommissionPanel } from "@/components/ui/CommissionPanel";
+import { CancellationSheet } from "@/components/ui/CancellationSheet";
 import ChatDeal from "@/components/ChatDeal";
+import InvitePanel from "./InvitePanel";
 
 const STATUS_NAMES = ["NONE", "FUNDED", "DISPUTED", "SETTLED", "REFUNDED"] as const;
 const RELEASE_WARNING_KEY = "openshop-release-warning-dismissed";
@@ -62,6 +64,7 @@ export default function DealsSurface() {
   } | null>(null);
 
   const [releaseOpen, setReleaseOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
   const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
 
   // Tick the auto-release countdown once per second while a timer is active.
@@ -291,6 +294,8 @@ export default function DealsSurface() {
         </Button>
       </Card>
 
+      <InvitePanel />
+
       {agreementId && agreement && meta && (
         <Card className="p-5">
           <CardHeader
@@ -351,6 +356,11 @@ export default function DealsSurface() {
                 <Warning size={16} /> Raise dispute
               </Button>
             )}
+            {agreement.status === 1 && (
+              <Button variant="secondary" size="sm" onClick={() => setCancelOpen(true)} disabled={busy}>
+                Cancel deal
+              </Button>
+            )}
           </div>
         </Card>
       )}
@@ -386,6 +396,17 @@ export default function DealsSurface() {
         releaseAmount={releaseAmount}
         heldAmount={heldAmount}
         holdDays={7}
+      />
+
+      <CancellationSheet
+        open={cancelOpen}
+        onClose={() => setCancelOpen(false)}
+        returned={agreement ? agreement.fundedAmount : 0n}
+        fee={agreement ? agreement.fee : 0n}
+        compensation={0n}
+        reputation="Cancelled before work started"
+        onConfirm={() => setCancelOpen(false)}
+        confirmDisabled
       />
     </div>
   );

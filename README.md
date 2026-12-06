@@ -43,8 +43,11 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 | `Circle` | contribution circle (Ajo/ROSCA) — no-bid, deterministic longest-waiter rotation |
 | `BidCircle` | contribution circle (Ajo/ROSCA) — sealed-bid auction, lowest-discount wins, patience pool |
 
-`web/` is a Next.js + viem + Tailwind client for the v1 Shop surface (connect, create
-deal, deal room, approve/dispute).
+`web/` is a Next.js + viem + Tailwind client implementing the UI spec
+(`docs/superpowers/plans/openshop-ui-design.md`): design tokens (light/dark), Geist
+typography, the Shop (Deals/Rentals/Swaps/Tasks), Stake and Food Barn surfaces, sign-in,
+agent rail, and the trust-first money UX (money-state flow, release warning, approvals,
+commissions, cancellation sheet). See `web/README.md`.
 
 **Tests:** `forge test` — 249 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets + AMM + post-completion disputes + commissions + deal engine + rentals + swaps + tasks + subscriptions + jurors + paymaster + secondary-trading policy).
 

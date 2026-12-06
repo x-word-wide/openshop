@@ -1,9 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { Bell, Gear, Robot, BoundingBox } from "@phosphor-icons/react";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useAccount } from "wagmi";
 import ThemeToggle from "@/components/ThemeToggle";
+import SignInModal from "@/components/SignInModal";
+import { Button } from "@/components/ui/Button";
 import { truncateAddress } from "@/lib/money-format";
 
 export type TabId = "shop" | "stake" | "foodbarn";
@@ -27,9 +30,10 @@ export default function AppShell({
   children: React.ReactNode;
 }) {
   const { address, isConnected } = useAccount();
+  const [signInOpen, setSignInOpen] = useState(false);
 
   return (
-    <div className="min-h-[100dvh]">
+    <div className="min-h-[100dvh] pb-16 md:pb-0">
       <header className="sticky top-0 z-20 border-b border-line bg-surface">
         <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-5 px-4 sm:px-6">
           <div className="flex items-center gap-2">
@@ -67,7 +71,13 @@ export default function AppShell({
             <IconButton label="Settings">
               <Gear size={18} />
             </IconButton>
-            <ConnectButton />
+            {isConnected ? (
+              <ConnectButton />
+            ) : (
+              <Button size="sm" onClick={() => setSignInOpen(true)}>
+                Sign in
+              </Button>
+            )}
           </div>
         </div>
       </header>
@@ -97,6 +107,24 @@ export default function AppShell({
           <AgentRail />
         </aside>
       </div>
+
+      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface md:hidden">
+        <div className="flex">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => onTab(t.id)}
+              className={`flex-1 py-3 text-xs font-medium transition-colors ${
+                active === t.id ? "text-accent" : "text-ink-2"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      <SignInModal open={signInOpen} onClose={() => setSignInOpen(false)} />
     </div>
   );
 }
