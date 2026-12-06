@@ -53,3 +53,8 @@ export function randomBytes32(): Hex {
   crypto.getRandomValues(b);
   return bytesToHex(b);
 }
+
+/// BidCircle sealed-bid commitment: keccak256(abi.encodePacked(discount, salt)).
+export function discountCommitment(discount: bigint, salt: Hex): Hex {
+  return keccak256(concat([numberToHex(discount, { size: 32 }), salt]));
+}

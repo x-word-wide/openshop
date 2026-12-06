@@ -1,14 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { decodeEventLog, type Address } from "viem";
-import { foodbarnAbi, circleAbi, slotTradeAbi, CONTRACTS } from "@/lib/contracts";
+import { decodeEventLog, type Address, type Hex } from "viem";
+import { foodbarnAbi, circleAbi, slotTradeAbi, bidCircleAbi, CONTRACTS } from "@/lib/contracts";
 import { useChain } from "@/lib/useChain";
 import { nairaToKobo } from "@/lib/money-format";
+import { discountCommitment, randomBytes32 } from "@/lib/hash";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Field, Input } from "@/components/ui/Input";
 import { MoneyValue } from "@/components/ui/MoneyValue";
+import { MarketCardBox } from "@/components/ui/MarketCardBox";
 import { ApprovalModal } from "@/components/ui/ApprovalModal";
 
 const SLOT_STATUS = ["OPEN", "BID", "ACCEPTED", "DECLINED", "FROZEN"] as const;
@@ -38,6 +40,11 @@ export default function FoodBarnSurface() {
   const [slotId, setSlotId] = useState("");
   const [slotAsk, setSlotAsk] = useState("");
   const [slot, setSlot] = useState<{ seller: Address; askPrice: bigint; bidder: Address; bid: bigint; bidFee: bigint; status: number } | null>(null);
+
+  // bid circle (sealed-bid Ajo)
+  const [bidCircle, setBidCircle] = useState<{ cycle: bigint; collected: bigint; capacity: bigint; contribution: bigint; totalPaidOut: bigint; patiencePool: bigint; isMember: boolean; hasTaken: boolean } | null>(null);
+  const [bidDiscount, setBidDiscount] = useState("0");
+  const [bidSalt, setBidSalt] = useState<Hex | null>(null);
 
   function fail(msg: string) { setError(msg); }
 
@@ -189,6 +196,63 @@ export default function FoodBarnSurface() {
     } catch (e: any) { fail(e?.message ?? "freeze failed"); } finally { setBusy(false); }
   }
 
+  async function loadBidCircle() {
+    if (!publicClient || !account) return;
+    try {
+      const [cycle, collected, capacity, contribution, totalPaidOut, patiencePool, isMember, hasTaken] = await Promise.all([
+        publicClient.readContract({ address: CONTRACTS.bidCircle, abi: bidCircleAbi, functionName: "cycle" }),
+        publicClient.readContract({ address: CONTRACTS.bidCircle, abi: bidCircleAbi, functionName: "collected" }),
+        publicClient.readContract({ address: CONTRACTS.bidCircle, abi: bidCircleAbi, functionName: "capacity" }),
+        publicClient.readContract({ address: CONTRACTS.bidCircle, abi: bidCircleAbi, functionName: "contribution" }),
+        publicClient.readContract({ address: CONTRACTS.bidCircle, abi: bidCircleAbi, functionName: "totalPaidOut" }),
+        publicClient.readContract({ address: CONTRACTS.bidCircle, abi: bidCircleAbi, functionName: "patiencePool" }),
+        publicClient.readContract({ address: CONTRACTS.bidCircle, abi: bidCircleAbi, functionName: "isMember", args: [account] }),
+        publicClient.readContract({ address: CONTRACTS.bidCircle, abi: bidCircleAbi, functionName: "hasTaken", args: [account] }),
+      ]);
+      setBidCircle({ cycle: cycle as bigint, collected: collected as bigint, capacity: capacity as bigint, contribution: contribution as bigint, totalPaidOut: totalPaidOut as bigint, patiencePool: patiencePool as bigint, isMember: isMember as boolean, hasTaken: hasTaken as boolean });
+    } catch (e: any) { fail(e?.message ?? "bid circle read failed"); }
+  }
+
+  async function joinBidCircle() {
+    if (!ready) return fail("Connect a wallet first.");
+    setBusy(true); setError(null);
+    try {
+      await walletClient!.writeContract({ address: CONTRACTS.bidCircle, abi: bidCircleAbi, functionName: "join", account: account!, args: [] });
+      await loadBidCircle();
+    } catch (e: any) { fail(e?.message ?? "join failed"); } finally { setBusy(false); }
+  }
+
+  async function commitBidCircle() {
+    if (!ready) return fail("Connect a wallet first.");
+    setBusy(true); setError(null);
+    try {
+      const salt = randomBytes32();
+      setBidSalt(salt);
+      const commitment = discountCommitment(nairaToKobo(bidDiscount), salt);
+      await walletClient!.writeContract({ address: CONTRACTS.bidCircle, abi: bidCircleAbi, functionName: "commitBid", account: account!, args: [commitment] });
+      await loadBidCircle();
+    } catch (e: any) { fail(e?.message ?? "commit failed"); } finally { setBusy(false); }
+  }
+
+  async function revealBidCircle() {
+    if (!ready || !bidSalt) return fail("Commit a bid first.");
+    setBusy(true); setError(null);
+    try {
+      await walletClient!.writeContract({ address: CONTRACTS.bidCircle, abi: bidCircleAbi, functionName: "revealBid", account: account!, args: [nairaToKobo(bidDiscount), bidSalt] });
+      setBidSalt(null);
+      await loadBidCircle();
+    } catch (e: any) { fail(e?.message ?? "reveal failed"); } finally { setBusy(false); }
+  }
+
+  async function settleBidCircle() {
+    if (!ready) return fail("Connect a wallet first.");
+    setBusy(true); setError(null);
+    try {
+      await walletClient!.writeContract({ address: CONTRACTS.bidCircle, abi: bidCircleAbi, functionName: "settle", account: account!, args: [] });
+      await loadBidCircle();
+    } catch (e: any) { fail(e?.message ?? "settle failed"); } finally { setBusy(false); }
+  }
+
   return (
     <div className="space-y-5">
       {error && (
@@ -282,6 +346,50 @@ export default function FoodBarnSurface() {
             <div><dt className="text-xs text-ink-2">Status</dt><dd className="mt-1 font-mono text-sm">{SLOT_STATUS[slot.status] ?? slot.status}</dd></div>
           </dl>
         )}
+      </Card>
+
+      <Card className="p-5">
+        <CardHeader title="Bid circle (sealed-bid Ajo)" action={<Button size="sm" variant="secondary" onClick={loadBidCircle}>Load</Button>} />
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button onClick={joinBidCircle} disabled={busy || !isConnected}>Join</Button>
+          <Field label="Discount (NGN)">
+            <Input value={bidDiscount} onChange={(e) => setBidDiscount(e.target.value)} inputMode="decimal" />
+          </Field>
+          <Button onClick={commitBidCircle} disabled={busy || !isConnected}>Commit bid</Button>
+          <Button variant="positive" onClick={revealBidCircle} disabled={busy || !bidSalt}>Reveal</Button>
+          <Button variant="secondary" onClick={settleBidCircle} disabled={busy || !isConnected}>Settle</Button>
+        </div>
+        {bidCircle && (
+          <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div><dt className="text-xs text-ink-2">Cycle</dt><dd className="mt-1 font-mono text-sm tabular-nums">{bidCircle.cycle.toString()}</dd></div>
+            <div><dt className="text-xs text-ink-2">Collected / target</dt><dd className="mt-1 font-mono text-sm tabular-nums">{bidCircle.collected.toString()} / {(bidCircle.capacity * bidCircle.contribution).toString()}</dd></div>
+            <div><dt className="text-xs text-ink-2">Patience pool</dt><dd className="mt-1 font-mono text-sm tabular-nums">{bidCircle.patiencePool.toString()}</dd></div>
+            <div><dt className="text-xs text-ink-2">You</dt><dd className="mt-1 font-mono text-sm">{bidCircle.isMember ? (bidCircle.hasTaken ? "took pot" : "member") : "not joined"}</dd></div>
+          </dl>
+        )}
+      </Card>
+
+      <Card className="p-5">
+        <CardHeader title="Market cards" />
+        <p className="mt-1 text-sm text-ink-2">
+          Card state comes from the FoodBarnVault card registry — this grid renders the
+          design (§4.5 / §7).
+        </p>
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <MarketCardBox state="partial" amount={50000n} target={100000n}>
+            <p className="mt-2 text-xs text-ink-2">KADI · Full household</p>
+            <p className="mt-0.5 text-xs text-ink-2">25kg rice · 3 paints garri · 12.5kg beans · 4L veg oil</p>
+          </MarketCardBox>
+          <MarketCardBox state="open">
+            <p className="mt-2 text-xs text-ink-2">Family · 2kg sugar</p>
+          </MarketCardBox>
+          <MarketCardBox state="paid">
+            <p className="mt-2 text-xs text-ink-2">Student · 5kg rice</p>
+          </MarketCardBox>
+          <MarketCardBox state="food_only">
+            <p className="mt-2 text-xs text-ink-2">Personal · 2L veg oil</p>
+          </MarketCardBox>
+        </div>
       </Card>
 
       <ApprovalModal
