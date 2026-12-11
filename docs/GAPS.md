@@ -13,18 +13,20 @@
 
 | Item | State | Detail |
 |---|---|---|
-| Wallet sign-in (RainbowKit) | ✅ | The only wired method. `SignInModal` opens the RainbowKit connect modal. |
-| Passkey sign-in | 🔴 | `web/lib/passkey.ts` does client-side WebAuthn crypto only (create credential + sign UserOp). **No submission path**: no bundler, no factory deployed, no account-creation call. Dead end until deploy gate #1 clears. |
-| Google sign-in | 🔴 | Button disabled. Primitives exist (`services/auth/oauth.mjs`: state+PKCE+token exchange+ID-token verify) but **no HTTP server exposes them** and no client IDs configured. |
-| Telegram sign-in | 🔴 | Button disabled. `services/auth/telegram.mjs` HMAC verification complete + tested; no server, no `TELEGRAM_BOT_TOKEN`. |
-| Email sign-in | 🔴 | Button disabled. `services/auth/otp.mjs` mint/verify complete + tested; no delivery provider, no server. |
-| Phone sign-in | 🔴 | Same as email; no SMS provider. |
-| Session management | 🔴 | No session store, no cookie/JWT issuance, no replay-nonce tracking, no rate limiting anywhere in `web/`. `web/app/` has **no `api/` directory** — zero auth API routes exist. |
+| Wallet sign-in (RainbowKit) | ✅ | The always-available method. `SignInModal` opens the RainbowKit connect modal. |
+| Passkey sign-in | 🔴 | `web/lib/passkey.ts` does client-side WebAuthn crypto only (create credential + sign UserOp). **No submission path**: no bundler, no factory deployed, no account-creation call. Dead end until deploy gate #1 clears. Marked "soon" in the UI. |
+| Google sign-in | 🟡 | **Wired** to `services/auth/http.mjs` (`web/lib/auth.ts` → `/auth/oauth/start` → redirect → callback → session). Blocked only on `GOOGLE_CLIENT_ID`/`SECRET` (server reports "not configured" → UI shows "soon"). |
+| Telegram sign-in | 🟡 | **Wired** — official Login Widget embedded when `NEXT_PUBLIC_TELEGRAM_BOT` is set; widget callback → `/auth/telegram/verify` (HMAC) → session. Blocked on `TELEGRAM_BOT_TOKEN` (server) + bot username (client). |
+| Email sign-in | 🟡 | **Wired** — OTP request/verify form in the modal → `/auth/otp/request` + `/auth/otp/verify` → session. Blocked on an email delivery provider (server-side `deliver`). |
+| Phone sign-in | 🟡 | Same as email; blocked on an SMS provider. |
+| Session management | 🟡 | Auth server issues/revokes opaque sessions (in-memory store); web stores the token in `sessionStorage` and consumes the OAuth redirect (`AuthRedirectHandler`). Production should move to httpOnly cookies + a persistent store. |
+| Replay + rate limiting | ✅ | Server-side: single-use OAuth state, single-use OTP challenges, replay-nonce cache, per-IP + per-destination rate limits (tested). |
 | Account binding | 🔴 | A verified identity (`sub` / Telegram `id` / phone) must be bound to a session key via `PolicyAdapter` (relayer-signed). Not implemented on any surface. Depends on factory + bundler (deploy gate #1). |
 
-**Net:** 5 of 6 sign-in methods are disabled buttons. The crypto primitives are done and
-tested; the missing layer is (a) an HTTP server exposing them, (b) session issuance,
-(c) account binding, (d) credentials.
+**Net:** all six methods now have a real path. Wallet works today; the other five light up
+as credentials/providers land (the UI degrades to "soon — not configured" per method, and
+shows an offline notice if the auth server isn't running). The remaining hard gate is
+account binding (deploy gate #1).
 
 ### 1.2 Mobile (`mobile/`)
 
@@ -42,9 +44,9 @@ tested; the missing layer is (a) an HTTP server exposing them, (b) session issua
 | OAuth PKCE + state + Google ID-token verify | ✅ | `oauth.mjs`, tested. |
 | Telegram HMAC verify | ✅ | `telegram.mjs`, tested. |
 | OTP mint/verify (salted hash, TTL, timing-safe) | ✅ | `otp.mjs`, tested. |
-| HTTP server exposing the above | 🔴 | **None exists.** Primitives are library-only. (Fixed in this pass: `services/auth/http.mjs`.) |
-| Session store / issuance | 🔴 | No session store. (Fixed in this pass: in-memory session store with opaque tokens.) |
-| Replay-nonce tracking + rate limiting | 🔴 | Called out in `services/auth/README.md` as the caller's job; not implemented. (Fixed in this pass: nonce replay cache + per-IP rate limit in the server.) |
+| HTTP server exposing the above | ✅ | `services/auth/http.mjs` (added this pass): OAuth start/callback, Telegram verify, OTP request/verify, session issuance/revocation. Tested (`http.test.mjs`). |
+| Session store / issuance | ✅ | In-memory opaque-token store (swap for Redis in production). |
+| Replay-nonce tracking + rate limiting | ✅ | Single-use OAuth state + OTP challenges, replay-nonce cache, per-IP + per-destination fixed-window limits (tested). |
 | OTP delivery (email/SMS) | 🔒 | No provider. Server accepts an injected `deliver` fn; production needs a provider + credentials. |
 | Google/Telegram credentials | 🔒 | `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `TELEGRAM_BOT_TOKEN` not set. |
 | JWKS (local RS256 verify) | 🟡 | Uses Google `tokeninfo` fallback; production should verify locally with key rotation. |
@@ -100,11 +102,16 @@ tested; the missing layer is (a) an HTTP server exposing them, (b) session issua
 
 1. **`services/auth/http.mjs`** — HTTP server exposing the auth primitives: OAuth
    start/callback (Google), Telegram verify, OTP request/verify, session issuance +
-   revocation, replay-nonce cache, per-IP rate limiting. Modeled on `services/mcp/http.mjs`.
-2. **`services/auth/http.test.mjs`** — tests for the server (state/PKCE binding, replay,
-   rate limit, OTP TTL, session lifecycle).
-3. **`README.md`** — broken doc references removed/redirected.
-4. **`docs/GAPS.md`** — this file.
+   revocation, replay-nonce cache, per-IP + per-destination rate limits. Modeled on
+   `services/mcp/http.mjs`.
+2. **`services/auth/http.test.mjs`** — end-to-end server tests (wired into `npm test`).
+3. **`web/lib/auth.ts` + `web/components/SignInModal.tsx`** — the five dead sign-in
+   methods now have real client paths (Google redirect, Telegram Login Widget, email/phone
+   OTP form) against the auth server, with graceful "soon — not configured" / offline
+   states. `web/components/AuthRedirectHandler.tsx` consumes the OAuth callback redirect.
+4. **`README.md`** — broken doc references removed/redirected.
+5. **`docs/GAPS.md`** — this file.
+6. **Mobile rebuild committed** (was entirely untracked).
 
 ## 5. What remains externally gated (cannot fix locally)
 
@@ -124,8 +131,11 @@ tested; the missing layer is (a) an HTTP server exposing them, (b) session issua
 1. Deploy factory + paymaster (unblocks the whole passkey path).
 2. Stand up a bundler (Pimlico/Biconomy or self-host).
 3. Add `initializeAccountWithPasskey` to `OpenShopAccount` + factory support.
-4. Point `web/` SignInModal at `services/auth/http.mjs` (server now exists; needs
-   credentials + a session-cookie strategy for the browser).
-5. Commit the mobile rebuild; verify passkey + deep links on device.
+4. Provide credentials for the auth server (`GOOGLE_CLIENT_ID`/`SECRET`,
+   `TELEGRAM_BOT_TOKEN` + `NEXT_PUBLIC_TELEGRAM_BOT`, email/SMS delivery provider) — the
+   server and web client are already wired; then move sessions to httpOnly cookies + a
+   persistent store for production.
+5. Commit the mobile rebuild; verify passkey + deep links on device. *(rebuild committed
+   this pass; on-device verification still pending)*
 6. Decide the shared design language (or formally split web/mobile tokens).
 7. Audits + counsel before mainnet.

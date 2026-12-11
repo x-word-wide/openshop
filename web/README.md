@@ -19,6 +19,28 @@ NEXT_PUBLIC_RPC_URL=http://localhost:8545 npm run dev
 
 Set deployed addresses via `NEXT_PUBLIC_*` (see `lib/contracts.ts`) or `.env.local`.
 
+## Sign-in
+
+Wallet sign-in (RainbowKit) works out of the box. The other five methods (passkey, Google,
+Telegram, email, phone) go through the auth server in `services/auth/`:
+
+```sh
+cd ../services
+GOOGLE_CLIENT_ID=… GOOGLE_CLIENT_SECRET=… TELEGRAM_BOT_TOKEN=… npm run auth:http
+```
+
+Then set in `web/.env.local`:
+
+```sh
+NEXT_PUBLIC_AUTH_URL=http://localhost:3012   # auth server (default)
+# NEXT_PUBLIC_TELEGRAM_BOT=OpenShopBot       # optional: enables the Telegram Login Widget
+```
+
+The modal probes the server on open and marks unconfigured methods "soon" instead of
+showing dead buttons. Sessions are opaque tokens held in `sessionStorage` (move to
+httpOnly cookies for production). Passkey smart-account sign-in awaits the factory +
+bundler deployment — see [`docs/GAPS.md`](../docs/GAPS.md).
+
 ## Design system
 
 - Tokens (light/dark) are CSS variables in `app/globals.css`, swapped by `[data-theme]`.

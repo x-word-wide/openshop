@@ -7,6 +7,7 @@ import { RainbowKitProvider, getDefaultConfig } from "@rainbow-me/rainbowkit";
 import { defineChain } from "viem";
 import { baseSepolia } from "viem/chains";
 import { CHAIN_ID, RPC_URL } from "@/lib/contracts";
+import { AuthRedirectHandler } from "@/components/AuthRedirectHandler";
 
 const localChain = defineChain({
   id: CHAIN_ID,
@@ -32,7 +33,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <WagmiProvider config={config}>
       <QueryClientProvider client={queryClient}>
-        <RainbowKitProvider>{children}</RainbowKitProvider>
+        <RainbowKitProvider>
+          <AuthRedirectHandler />
+          {children}
+        </RainbowKitProvider>
       </QueryClientProvider>
     </WagmiProvider>
   );
