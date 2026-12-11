@@ -14,12 +14,13 @@ import {
   type ActivityItem,
 } from "@/lib/useWallet";
 
-export type TabId = "shop" | "stake" | "foodbarn";
+export type TabId = "shop" | "stake" | "foodbarn" | "admin";
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "shop", label: "Shop" },
   { id: "stake", label: "Stake" },
   { id: "foodbarn", label: "Food Barn" },
+  { id: "admin", label: "Admin" },
 ];
 
 /// App shell (UI §3): single-line top nav (three tabs), sticky wallet bar, and a 320px
