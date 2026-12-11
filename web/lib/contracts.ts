@@ -25,6 +25,7 @@ import accountAbiJson from "@/abi/OpenShopAccount.json";
 import accountFactoryAbiJson from "@/abi/OpenShopAccountFactory.json";
 import paymasterAbiJson from "@/abi/OpenShopPaymaster.json";
 import reputationStakeAbiJson from "@/abi/ReputationStake.json";
+import adminRegistryAbiJson from "@/abi/AdminRegistry.json";
 
 export const escrowAbi = escrowAbiJson as Abi;
 export const mirrorAbi = mirrorAbiJson as Abi;
@@ -51,6 +52,7 @@ export const accountAbi = accountAbiJson as Abi;
 export const accountFactoryAbi = accountFactoryAbiJson as Abi;
 export const paymasterAbi = paymasterAbiJson as Abi;
 export const reputationStakeAbi = reputationStakeAbiJson as Abi;
+export const adminRegistryAbi = adminRegistryAbiJson as Abi;
 
 // Chain — default to local Anvil (31337); override for Base Sepolia (84532) via env.
 export const CHAIN_ID = Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? 31337);
@@ -86,6 +88,7 @@ export const CONTRACTS: Record<string, Address> = {
   accountFactory: env("NEXT_PUBLIC_ACCOUNTFACTORY", "0x0000000000000000000000000000000000000000"),
   paymaster: env("NEXT_PUBLIC_PAYMASTER", "0x0000000000000000000000000000000000000000"),
   reputationStake: env("NEXT_PUBLIC_REPUTATIONSTAKE", "0x0000000000000000000000000000000000000000"),
+  adminRegistry: env("NEXT_PUBLIC_ADMIN_REGISTRY", "0x0000000000000000000000000000000000000000"),
 };
 
 export const EMPTY_BYTES32 = ("0x" + "0".repeat(64)) as `0x${string}`;
