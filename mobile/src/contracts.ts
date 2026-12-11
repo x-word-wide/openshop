@@ -60,14 +60,31 @@ export function koboToNaira(kobo: bigint): string {
 }
 
 /// Integer-only kobo formatter (no float math, no rounding drift): `125050` → `₦1,250.50`.
+/// Whole amounts drop the decimals: `4500000` → `₦45,000`.
 export function formatKobo(kobo: string | bigint): string {
   const value = typeof kobo === "bigint" ? kobo : BigInt(kobo || "0");
   const naira = value / 100n;
   const remainder = (value % 100n).toString().padStart(2, "0");
   const grouped = naira.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return `₦${grouped}.${remainder}`;
+  return remainder === "00" ? `₦${grouped}` : `₦${grouped}.${remainder}`;
+}
+
+/// Headline money: compact above ₦1m. `₦1,250,000` → `₦1.25m`.
+export function formatKoboCompact(kobo: string | bigint): string {
+  const value = typeof kobo === "bigint" ? kobo : BigInt(kobo || "0");
+  const naira = value / 100n;
+  if (naira >= 1_000_000n) {
+    const whole = naira / 1_000_000n;
+    const tenths = (naira % 1_000_000n) / 100_000n;
+    return `₦${whole}${tenths > 0n ? `.${tenths}` : ""}m`;
+  }
+  return formatKobo(value);
 }
 
 export function shortAddress(address: string): string {
   return address.length > 12 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address;
+}
+
+export function shortDealId(id: string): string {
+  return id.length > 10 ? `${id.slice(0, 6)}…${id.slice(-4)}` : id;
 }

@@ -5,23 +5,61 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "scheme": "openshop",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.anonymous.mobile"
+      "bundleIdentifier": "com.anonymous.mobile",
+      "appleTeamId": "5KB66VZ87Y",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "OpenShop uses Face ID to protect the key that signs your escrow transactions.",
+        "LSApplicationQueriesSchemes": [
+          "metamask",
+          "trust"
+        ]
+      }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#08090A",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.anonymous.mobile"
     },
     "web": {
+      "bundler": "metro",
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-router",
+      "./plugins/withWalletQueries",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F6F7F8",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 140,
+          "dark": {
+            "backgroundColor": "#08090A",
+            "image": "./assets/splash-icon-dark.png"
+          }
+        }
+      ],
+      [
+        "expo-system-ui",
+        {
+          "backgroundColor": "#F6F7F8"
+        }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "OpenShop uses Face ID to protect the key that signs your escrow transactions."
+        }
+      ]
+    ]
   }
 }

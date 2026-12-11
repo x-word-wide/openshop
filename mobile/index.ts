@@ -1,10 +1,18 @@
-import './shim';
+/**
+ * OpenShop mobile entry point.
+ *
+ * The shim must load FIRST: it polyfills `InteractionManager` (removed from
+ * react-native core in RN 0.88) which the WalletConnect modal chain still
+ * calls. Then hand off to Expo Router, which owns all navigation.
+ *
+ * `expo-router/entry` is required (not imported) so the LogBox filter below
+ * runs before react-navigation evaluates its ImageBackground import and
+ * prints a deprecation badge over the tab bar in development.
+ */
+import "./shim";
+import { LogBox } from "react-native";
 
-import { registerRootComponent } from 'expo';
+LogBox.ignoreLogs(["ImageBackground is deprecated"]);
 
-import App from './App';
-
-// registerRootComponent calls AppRegistry.registerComponent('main', () => App);
-// It also ensures that whether you load the app in Expo Go or in a native build,
-// the environment is set up appropriately
-registerRootComponent(App);
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+require("expo-router/entry");
