@@ -3,6 +3,7 @@ pragma solidity ^0.8.28;
 
 import {Script} from "forge-std/Script.sol";
 import {console} from "forge-std/console.sol";
+import {AdminRegistry} from "../src/AdminRegistry.sol";
 import {EscrowVault} from "../src/EscrowVault.sol";
 import {KYCRegistry} from "../src/KYCRegistry.sol";
 import {Resolver} from "../src/Resolver.sol";
@@ -34,6 +35,11 @@ import {IKYCRegistry} from "../src/interfaces/IKYCRegistry.sol";
 import {IConditionalTokens} from "../src/interfaces/IConditionalTokens.sol";
 import {IEAS} from "../src/interfaces/IEAS.sol";
 
+interface IAccessControlLike {
+    function DEFAULT_ADMIN_ROLE() external view returns (bytes32);
+    function grantRole(bytes32 role, address account) external;
+}
+
 /// @notice Deploys the full v1 Shop on-chain core and wires the roles.
 /// Run: `PRIVATE_KEY=0x... forge script script/Deploy.s.sol:Deploy --rpc-url base --broadcast`
 contract Deploy is Script {
@@ -63,6 +69,7 @@ contract Deploy is Script {
         address stakeZone;
         address countryBadge;
         address jurisdiction;
+        address adminRegistry;
     }
 
     function run() external returns (address vault, address mirror) {
@@ -142,6 +149,10 @@ contract Deploy is Script {
         bytes2 jurisdiction = "NG";
         uint256 jurorThreshold = vm.envOr("JUROR_THRESHOLD", uint256(3));
         d.jurisdiction = address(new JurisdictionEscalationManager(jurisdiction, jurorThreshold));
+
+        // Central admin registry (docs/GAPS.md §4). The deployer is the initial SUPER_ADMIN;
+        // ADMIN_ROLE holders are appointed later via the registry itself.
+        d.adminRegistry = address(new AdminRegistry(deployer));
     }
 
     function _wireRoles(address deployer, Deployed memory d) internal {
@@ -159,6 +170,50 @@ contract Deploy is Script {
         EscrowVault(d.vault).revokeRole(EscrowVault(d.vault).RECEIPT_MIRROR_ROLE(), deployer);
         EscrowVault(d.vault).setPolicyAdapter(d.policy);
         EscrowVault(d.vault).setKycRegistry(d.kyc);
+
+        _wireAdminRegistry(deployer, d);
+    }
+
+    /// @notice Hand DEFAULT_ADMIN_ROLE on the admin-manageable contracts to the
+    /// AdminRegistry and whitelist the roles admins may move through it (docs/GAPS.md §4).
+    /// The deployer keeps direct control (it remains DEFAULT_ADMIN_ROLE holder on every
+    /// contract) and can renounce later; the registry is the management layer on top.
+    function _wireAdminRegistry(address deployer, Deployed memory d) internal {
+        AdminRegistry reg = AdminRegistry(d.adminRegistry);
+
+        // (contract, role) pairs admins may grant/revoke. Deliberately narrow: only
+        // operational roles, never DEFAULT_ADMIN_ROLE or system-owned roles
+        // (RECEIPT_MIRROR_ROLE, SLASH_ROLE, ...).
+        _manage(reg, d.kyc, true, KYCRegistry(d.kyc).VERIFIER_ROLE());
+        _manage(reg, d.cfg, true, ProtocolConfig(d.cfg).OPERATOR_ROLE());
+        _manage(reg, d.resolver, true, Resolver(d.resolver).MINTER_ROLE());
+        _manage(reg, d.foodbarn, true, FoodBarnVault(d.foodbarn).DISPATCHER_ROLE());
+        _manage(reg, d.hubRedemption, true, HubRedemption(d.hubRedemption).HUB_ROLE());
+        _manage(reg, d.dealTemplate, true, DealTemplateRegistry(d.dealTemplate).GUARDIAN_ROLE());
+        _manage(reg, d.policy, true, PolicyAdapter(d.policy).GRANTER_ROLE());
+        _manage(reg, d.rental, true, RentalVault(d.rental).CREDITOR_ROLE());
+        _manage(reg, d.swap, true, SwapVault(d.swap).RESOLVER_ROLE());
+        _manage(reg, d.task, true, TaskVault(d.task).CREDITOR_ROLE());
+        _manage(reg, d.subscription, true, SubscriptionVault(d.subscription).CREDITOR_ROLE());
+        _manage(reg, d.stakeMarket, true, StakeMarketFactory(d.stakeMarket).RESOLVER_ROLE());
+
+        // Registered but NOT role-whitelisted: super-admin-only management (e.g. handover
+        // of DEFAULT_ADMIN_ROLE via grantRoleOnAsSuper).
+        reg.register(d.vault, false);
+        reg.register(d.mirror, false);
+        reg.register(d.circle, false);
+        reg.register(d.bidCircle, false);
+        reg.register(d.reputation, false);
+        reg.register(d.stakeAmm, false);
+    }
+
+    function _manage(AdminRegistry reg, address contract_, bool roleWhitelisted, bytes32 role) internal {
+        // The registry must hold DEFAULT_ADMIN_ROLE on the contract to act on its behalf.
+        IAccessControlLike(contract_).grantRole(IAccessControlLike(contract_).DEFAULT_ADMIN_ROLE(), address(reg));
+        reg.register(contract_, roleWhitelisted);
+        if (roleWhitelisted) {
+            reg.whitelistRole(contract_, role);
+        }
     }
 
     function _log(Deployed memory d) internal view {
@@ -187,5 +242,6 @@ contract Deploy is Script {
         console.log("StakeSecondaryZone:", d.stakeZone);
         console.log("CountryBadge:", d.countryBadge);
         console.log("JurisdictionEscalationManager:", d.jurisdiction);
+        console.log("AdminRegistry:", d.adminRegistry);
     }
 }
