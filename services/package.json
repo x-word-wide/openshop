@@ -40,11 +40,12 @@
     "access": "public"
   },
   "scripts": {
-    "test": "node indexer/projection.test.mjs && node rail/adapters.test.mjs && node auth/auth.test.mjs && node ipfs/contenthash.test.mjs && node paystack/webhook.test.mjs && node anomaly/anomaly-detector.test.mjs && node mcp/agent-registry.test.mjs && node mcp/tools.test.mjs && node mcp/server.test.mjs && node chat/agent.test.mjs && node chat/chain.test.mjs",
+    "test": "node indexer/projection.test.mjs && node rail/adapters.test.mjs && node auth/auth.test.mjs && node auth/http.test.mjs && node ipfs/contenthash.test.mjs && node paystack/webhook.test.mjs && node anomaly/anomaly-detector.test.mjs && node mcp/agent-registry.test.mjs && node mcp/tools.test.mjs && node mcp/server.test.mjs && node chat/agent.test.mjs && node chat/chain.test.mjs",
     "test:mcp": "node mcp/agent-registry.test.mjs && node mcp/tools.test.mjs && node mcp/server.test.mjs",
     "prepublishOnly": "npm test",
     "mcp": "node mcp/run.mjs",
-    "mcp:http": "node mcp/http.mjs"
+    "mcp:http": "node mcp/http.mjs",
+    "auth:http": "node auth/http.mjs"
   },
   "dependencies": {
     "viem": "2.21.19",

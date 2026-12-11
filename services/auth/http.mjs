@@ -1,0 +1,395 @@
+#!/usr/bin/env node
+// OpenShop auth HTTP server — exposes the social sign-in primitives (build plan §4.1)
+// over HTTP so web/mobile clients can actually use them.
+//
+// Every method (Google OAuth, Telegram, email/phone OTP) verifies an external identity and
+// issues an opaque session token. The session is a *key to the account*, not the account:
+// binding a verified identity to a Smart Account session key (via PolicyAdapter) is the
+// account SDK's job and depends on a deployed factory + bundler (deploy gate #1).
+//
+// Security (build plan §4.1):
+//   - OAuth: CSRF `state` bound server-side + PKCE S256; state is single-use (replay-safe).
+//   - Telegram: HMAC-SHA256 over sorted data_check_string, timing-safe, auth_date freshness.
+//   - OTP: salted SHA-256 hashes (never plaintext), timing-safe compare, 10-min TTL,
+//     single-use challenges, per-destination + per-IP rate limits.
+//   - Sessions: opaque 256-bit tokens, TTL, explicit revocation.
+//
+// Env:
+//   AUTH_PORT (default 3012), AUTH_HOST (default 127.0.0.1)
+//   GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET   (required for /auth/oauth/*)
+//   TELEGRAM_BOT_TOKEN                        (required for /auth/telegram/verify)
+//   AUTH_SESSION_TTL_MS (default 7 days), AUTH_WEB_URL (where callbacks redirect)
+//
+// Run: node services/auth/http.mjs
+
+import { createServer } from 'node:http';
+import crypto from 'node:crypto';
+import {
+  safeEqual,
+  generateState,
+  generatePkce,
+  exchangeCode,
+  verifyGoogleIdToken,
+} from './oauth.mjs';
+import { verifyTelegramLogin } from './telegram.mjs';
+import { generateOtp, hashOtp, verifyOtp } from './otp.mjs';
+
+const PORT = Number(process.env.AUTH_PORT || 3012);
+const HOST = process.env.AUTH_HOST || '127.0.0.1';
+const SESSION_TTL_MS = Number(process.env.AUTH_SESSION_TTL_MS || 7 * 24 * 60 * 60 * 1000);
+const WEB_URL = process.env.AUTH_WEB_URL || 'http://localhost:3000';
+const MAX_BODY = 64 * 1024; // 64 KiB
+
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
+const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || '';
+const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
+
+const GOOGLE_AUTHORIZE_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
+const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
+
+// --------------------------------------------------------------------------- stores
+
+/// In-memory stores. Single-instance by design; swap for Redis in production.
+export function createStore({ now = () => Date.now(), ttlMs = SESSION_TTL_MS } = {}) {
+  const sessions = new Map(); // token -> { identity, createdAt, expiresAt }
+  const oauthStates = new Map(); // state -> { codeVerifier, redirectUri, createdAt }
+  const otpChallenges = new Map(); // challengeId -> { hash, salt, destination, channel, issuedAt, used }
+  const usedNonces = new Map(); // nonce -> expiresAt (replay cache)
+  const rateBuckets = new Map(); // key -> { count, resetAt }
+
+  function sweep() {
+    const t = now();
+    for (const [k, v] of sessions) if (v.expiresAt <= t) sessions.delete(k);
+    for (const [k, v] of oauthStates) if (t - v.createdAt > 10 * 60 * 1000) oauthStates.delete(k);
+    for (const [k, v] of otpChallenges) if (v.used || t - v.issuedAt > 15 * 60 * 1000) otpChallenges.delete(k);
+    for (const [k, exp] of usedNonces) if (exp <= t) usedNonces.delete(k);
+  }
+
+  return {
+    now,
+    sweep,
+
+    // -- sessions
+    issueSession(identity) {
+      const token = crypto.randomBytes(32).toString('base64url');
+      const createdAt = now();
+      sessions.set(token, { identity, createdAt, expiresAt: createdAt + ttlMs });
+      return { token, expiresAt: createdAt + ttlMs };
+    },
+    getSession(token) {
+      sweep();
+      const s = sessions.get(token);
+      return s && s.expiresAt > now() ? s : null;
+    },
+    revokeSession(token) {
+      return sessions.delete(token);
+    },
+
+    // -- OAuth state (single-use, 10-min TTL)
+    putOauthState(state, data) {
+      oauthStates.set(state, { ...data, createdAt: now() });
+    },
+    takeOauthState(state) {
+      sweep();
+      const entry = oauthStates.get(state);
+      if (!entry) return null;
+      oauthStates.delete(state); // single use — replay-safe
+      if (now() - entry.createdAt > 10 * 60 * 1000) return null;
+      return entry;
+    },
+
+    // -- OTP challenges (single-use)
+    putOtpChallenge(challengeId, data) {
+      otpChallenges.set(challengeId, { ...data, issuedAt: now(), used: false });
+    },
+    takeOtpChallenge(challengeId) {
+      sweep();
+      const entry = otpChallenges.get(challengeId);
+      if (!entry || entry.used) return null;
+      otpChallenges.delete(challengeId);
+      return entry;
+    },
+
+    // -- replay nonce cache
+    nonceSeen(nonce, ttlMs = 5 * 60 * 1000) {
+      sweep();
+      if (usedNonces.has(nonce)) return true;
+      usedNonces.set(nonce, now() + ttlMs);
+      return false;
+    },
+
+    // -- rate limiting (fixed window)
+    rateLimit(key, { max, windowMs }) {
+      sweep();
+      const t = now();
+      const bucket = rateBuckets.get(key);
+      if (!bucket || bucket.resetAt <= t) {
+        rateBuckets.set(key, { count: 1, resetAt: t + windowMs });
+        return { ok: true, remaining: max - 1 };
+      }
+      bucket.count += 1;
+      return { ok: bucket.count <= max, remaining: Math.max(0, max - bucket.count) };
+    },
+  };
+}
+
+// --------------------------------------------------------------------------- helpers
+
+function setCors(res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Max-Age', '86400');
+}
+
+function send(res, status, body) {
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(text);
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > MAX_BODY) {
+        reject(new Error('payload too large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+function bearer(req) {
+  const header = req.headers.authorization || '';
+  return header.startsWith('Bearer ') ? header.slice(7) : '';
+}
+
+function clientIp(req) {
+  return req.socket?.remoteAddress || 'unknown';
+}
+
+// --------------------------------------------------------------------------- server
+
+/// Dependency-injected factory so tests can run without network or credentials.
+/// `deliver({ channel, destination, code })` sends the OTP (email/SMS provider) — inject
+/// your provider; the default logs to stdout (dev only).
+export function createAuthServer({
+  store = createStore(),
+  deliver = async ({ channel, destination, code }) => {
+    process.stdout.write(`[openshop-auth] OTP for ${channel}:${destination}: ${code}\n`);
+  },
+  google = { clientId: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET },
+  telegram = { botToken: TELEGRAM_BOT_TOKEN },
+  rateLimits = {
+    otpRequestPerIp: { max: 5, windowMs: 10 * 60 * 1000 },
+    otpRequestPerDestination: { max: 3, windowMs: 10 * 60 * 1000 },
+    verifyPerIp: { max: 10, windowMs: 10 * 60 * 1000 },
+  },
+} = {}) {
+  return createServer(async (req, res) => {
+    setCors(res);
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204);
+      return res.end();
+    }
+
+    const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    const path = url.pathname;
+
+    try {
+      // -- health
+      if (path === '/healthz') {
+        return send(res, 200, {
+          ok: true,
+          server: 'openshop-auth',
+          providers: {
+            google: Boolean(google.clientId),
+            telegram: Boolean(telegram.botToken),
+            otp: true,
+          },
+        });
+      }
+
+      // -- OAuth start (Google)
+      if (req.method === 'POST' && path === '/auth/oauth/start') {
+        if (!google.clientId) return send(res, 503, { error: 'GOOGLE_CLIENT_ID not configured' });
+        const body = await readJson(req);
+        const redirectUri = body.redirectUri || `${WEB_URL}/auth/oauth/callback`;
+        const state = generateState();
+        const { codeVerifier, codeChallenge } = generatePkce();
+        store.putOauthState(state, { codeVerifier, redirectUri });
+        const authorizeUrl =
+          `${GOOGLE_AUTHORIZE_URL}?` +
+          new URLSearchParams({
+            client_id: google.clientId,
+            redirect_uri: redirectUri,
+            response_type: 'code',
+            scope: 'openid email profile',
+            state,
+            code_challenge: codeChallenge,
+            code_challenge_method: 'S256',
+          });
+        return send(res, 200, { authorizeUrl, state });
+      }
+
+      // -- OAuth callback (Google)
+      if (req.method === 'GET' && path === '/auth/oauth/callback') {
+        if (!google.clientId || !google.clientSecret) {
+          return send(res, 503, { error: 'GOOGLE_CLIENT_ID/SECRET not configured' });
+        }
+        const code = url.searchParams.get('code');
+        const state = url.searchParams.get('state');
+        if (!code || !state) return send(res, 400, { error: 'missing code or state' });
+        const entry = store.takeOauthState(state);
+        if (!entry) return send(res, 400, { error: 'invalid or expired state (replay?)' });
+        let tokens;
+        try {
+          tokens = await exchangeCode({
+            code,
+            codeVerifier: entry.codeVerifier,
+            clientId: google.clientId,
+            clientSecret: google.clientSecret,
+            redirectUri: entry.redirectUri,
+            tokenUrl: GOOGLE_TOKEN_URL,
+          });
+        } catch (e) {
+          return send(res, 401, { error: `token exchange failed: ${e.message}` });
+        }
+        if (!tokens.id_token) return send(res, 401, { error: 'no id_token in response' });
+        let identity;
+        try {
+          identity = await verifyGoogleIdToken(tokens.id_token, google.clientId);
+        } catch (e) {
+          return send(res, 401, { error: `id_token invalid: ${e.message}` });
+        }
+        const session = store.issueSession({ method: 'google', sub: identity.sub, email: identity.email });
+        // Browser flow: redirect back to the web app with the session token.
+        const target = `${WEB_URL}/?auth=google&session=${encodeURIComponent(session.token)}`;
+        res.writeHead(302, { Location: target });
+        return res.end();
+      }
+
+      // -- Telegram Login Widget verification
+      if (req.method === 'POST' && path === '/auth/telegram/verify') {
+        if (!telegram.botToken) return send(res, 503, { error: 'TELEGRAM_BOT_TOKEN not configured' });
+        const rl = store.rateLimit(`tg:${clientIp(req)}`, rateLimits.verifyPerIp);
+        if (!rl.ok) return send(res, 429, { error: 'rate limited' });
+        const authData = await readJson(req);
+        let user;
+        try {
+          user = verifyTelegramLogin(authData, telegram.botToken);
+        } catch (e) {
+          return send(res, 401, { error: e.message });
+        }
+        const session = store.issueSession({ method: 'telegram', id: user.id, username: user.username });
+        return send(res, 200, { session, user });
+      }
+
+      // -- OTP request (email or phone)
+      if (req.method === 'POST' && path === '/auth/otp/request') {
+        const rlIp = store.rateLimit(`otp-ip:${clientIp(req)}`, rateLimits.otpRequestPerIp);
+        if (!rlIp.ok) return send(res, 429, { error: 'rate limited' });
+        const body = await readJson(req);
+        const channel = body.channel === 'sms' || body.channel === 'phone' ? 'phone' : body.channel === 'email' ? 'email' : null;
+        if (!channel) return send(res, 400, { error: 'channel must be "email" or "phone"' });
+        const destination = String(body.destination || '').trim();
+        if (!destination) return send(res, 400, { error: 'destination required' });
+        const rlDest = store.rateLimit(`otp-dest:${channel}:${destination}`, rateLimits.otpRequestPerDestination);
+        if (!rlDest.ok) return send(res, 429, { error: 'rate limited for this destination' });
+        const code = generateOtp();
+        const salt = crypto.randomBytes(16).toString('hex');
+        const challengeId = crypto.randomBytes(16).toString('base64url');
+        store.putOtpChallenge(challengeId, {
+          hash: hashOtp(code, salt),
+          salt,
+          destination,
+          channel,
+        });
+        try {
+          await deliver({ channel, destination, code });
+        } catch (e) {
+          return send(res, 502, { error: `delivery failed: ${e.message}` });
+        }
+        return send(res, 200, { challengeId, expiresInMs: 10 * 60 * 1000 });
+      }
+
+      // -- OTP verify
+      if (req.method === 'POST' && path === '/auth/otp/verify') {
+        const rl = store.rateLimit(`otp-verify:${clientIp(req)}`, rateLimits.verifyPerIp);
+        if (!rl.ok) return send(res, 429, { error: 'rate limited' });
+        const body = await readJson(req);
+        const challenge = store.takeOtpChallenge(String(body.challengeId || ''));
+        if (!challenge) return send(res, 400, { error: 'invalid or already-used challenge' });
+        const ok = verifyOtp(String(body.code || ''), challenge.hash, challenge.salt, {
+          issuedAt: challenge.issuedAt,
+        });
+        if (!ok) return send(res, 401, { error: 'invalid or expired code' });
+        const session = store.issueSession({
+          method: challenge.channel === 'email' ? 'email' : 'phone',
+          destination: challenge.destination,
+        });
+        return send(res, 200, { session });
+      }
+
+      // -- Session introspection
+      if (req.method === 'GET' && path === '/auth/session') {
+        const token = bearer(req);
+        if (!token) return send(res, 401, { error: 'missing bearer token' });
+        const s = store.getSession(token);
+        if (!s) return send(res, 401, { error: 'invalid or expired session' });
+        return send(res, 200, { identity: s.identity, expiresAt: s.expiresAt });
+      }
+
+      // -- Logout
+      if (req.method === 'POST' && path === '/auth/logout') {
+        const token = bearer(req);
+        const revoked = token ? store.revokeSession(token) : false;
+        return send(res, 200, { revoked });
+      }
+
+      res.setHeader('Allow', 'GET, POST, OPTIONS');
+      return send(res, 404, { error: 'not found' });
+    } catch (e) {
+      if (e.message === 'payload too large') return send(res, 413, { error: e.message });
+      return send(res, 500, { error: e.message });
+    }
+  });
+}
+
+async function readJson(req) {
+  const raw = await readBody(req);
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new Error('invalid JSON body');
+  }
+}
+
+export function start() {
+  const server = createAuthServer();
+  server.listen(PORT, HOST, () => {
+    const configured = [
+      google.clientId ? 'google' : null,
+      TELEGRAM_BOT_TOKEN ? 'telegram' : null,
+      'otp',
+    ].filter(Boolean);
+    process.stdout.write(
+      `openshop-auth on http://${HOST}:${PORT} — providers: ${configured.join(', ')}\n`,
+    );
+  });
+  return server;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  start();
+}
+
+export default { createAuthServer, createStore, start };

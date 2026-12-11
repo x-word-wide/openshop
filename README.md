@@ -6,9 +6,10 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 (business-performance markets) and FoodBarn (group food layaway).
 
 > **Status: on-chain build complete for Phases 0–3 + FoodBarn (reference implementation).**
-> Single source of truth for the design: `buychat/docs/superpowers/plans/openshop-full-build-plan.md`
-> (v2.13). This repo is the implementation home. **Not yet audited or deployed — do not
-> put real money in it.**
+> Single source of truth for the design: the OpenShop full build plan (v2.13), maintained
+> in the sibling `buychat` repo at `docs/superpowers/plans/openshop-full-build-plan.md`.
+> This repo is the implementation home. **Not yet audited or deployed — do not put real
+> money in it.** See [`docs/GAPS.md`](docs/GAPS.md) for the current gap audit.
 
 **Open source under the [MIT License](LICENSE).** Contributions are welcome — see
 [CONTRIBUTING.md](CONTRIBUTING.md) and the audit/counsel hand-off in
@@ -48,8 +49,8 @@ via Anchor, seedless Smart Accounts, and AI-agent discovery — plus Stake
 | `Circle` | contribution circle (Ajo/ROSCA) — no-bid, deterministic longest-waiter rotation |
 | `BidCircle` | contribution circle (Ajo/ROSCA) — sealed-bid auction, lowest-discount wins, patience pool |
 
-`web/` is a Next.js + viem + Tailwind client implementing the UI spec
-(`docs/superpowers/plans/openshop-ui-design.md`): design tokens (light/dark), Geist
+`web/` is a Next.js + viem + Tailwind client implementing the UI spec (maintained in the
+sibling `buychat` repo at `docs/superpowers/plans/openshop-ui-design.md`): design tokens (light/dark), Geist
 typography, the Shop (Deals/Rentals/Swaps/Tasks), Stake and Food Barn surfaces, sign-in,
 agent rail, and the trust-first money UX (money-state flow, release warning, approvals,
 commissions, cancellation sheet). See `web/README.md`.
