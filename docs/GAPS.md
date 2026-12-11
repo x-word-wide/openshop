@@ -112,6 +112,14 @@ account binding (deploy gate #1).
 4. **`README.md`** — broken doc references removed/redirected.
 5. **`docs/GAPS.md`** — this file.
 6. **Mobile rebuild committed** (was entirely untracked).
+7. **Admin system** — central `AdminRegistry.sol` contract (SUPER_ADMIN + ADMIN roles,
+   whitelist-gated role management on 12 operational contracts), deployed + wired in
+   `script/Deploy.s.sol` (grants DEFAULT_ADMIN on managed contracts, whitelists operational
+   roles). Off-chain admin service (`services/admin/http.mjs` + `chain.mjs`) with
+   introspection + prepared-tx actions (server never holds keys; caller signs with their own
+   wallet). Web admin surface (`web/components/surfaces/AdminSurface.tsx`) mounted in the app
+   shell: registry introspection, role management UI, managed contracts table. 14 forge tests
+   + 13 service test sections all passing.
 
 ## 5. What remains externally gated (cannot fix locally)
 
