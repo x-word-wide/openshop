@@ -49,6 +49,38 @@ contract CoreContractsTest is Test {
         assertTrue(kyc.isVerifiedAccount(BUYER));
     }
 
+    /// @dev One person (nullifier) may link MANY accounts — e.g. a passkey smart account
+    /// and a MetaMask EOA — and all of them read as the same verified identity. The only
+    /// constraint is one link per account (an account can never hold two nullifiers).
+    function test_oneNullifierManyAccounts() public {
+        address passkeyAccount = address(0xFACE);
+        address otherEoa = address(0xBEEF);
+        bytes32 otherNullifier = keccak256("other-person");
+
+        kyc.setKyc(NULLIFIER, 2, bytes2("NG"));
+        kyc.setKyc(otherNullifier, 1, bytes2("NG"));
+
+        // Same person, three wallets -> all verified under the same nullifier.
+        kyc.linkAccount(BUYER, NULLIFIER);
+        kyc.linkAccount(passkeyAccount, NULLIFIER);
+        kyc.linkAccount(otherEoa, NULLIFIER);
+        assertTrue(kyc.isVerifiedAccount(BUYER));
+        assertTrue(kyc.isVerifiedAccount(passkeyAccount));
+        assertTrue(kyc.isVerifiedAccount(otherEoa));
+        assertEq(kyc.accountNullifier(passkeyAccount), NULLIFIER);
+        assertEq(kyc.accountNullifier(otherEoa), NULLIFIER);
+
+        // One link per account: re-linking to a different nullifier reverts.
+        vm.expectRevert("already linked");
+        kyc.linkAccount(BUYER, otherNullifier);
+
+        // Sybil gates still see ONE person: the Resolver allows only one handle per
+        // nullifier, even with three accounts linked to it.
+        resolver.mint("kemi", BUYER, NULLIFIER);
+        vm.expectRevert("already has handle");
+        resolver.mint("kemi2", passkeyAccount, NULLIFIER);
+    }
+
     function test_kycGate() public {
         vault.setKycRegistry(address(kyc));
         kyc.setKyc(NULLIFIER, 2, bytes2("NG"));
