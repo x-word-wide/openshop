@@ -68,6 +68,17 @@ account binding (deploy gate #1).
 | Agent session keys via PolicyAdapter | ✅ on-chain | Caps/expiry/kill-switch/allow-list/recovery-freeze all implemented + tested. |
 | Agent ↔ account binding UX | 🟡 | `docs/AGENT.md` covers config; no in-app flow that lets a user grant an agent a session key from a signed-in session. |
 
+### 1.6 Admin / management
+
+| Item | State | Detail |
+|---|---|---|
+| On-chain `AdminRegistry.sol` | ✅ | Central registry holding `DEFAULT_ADMIN_ROLE` on managed contracts; `SUPER_ADMIN_ROLE` + `ADMIN_ROLE`; whitelist-gated role management; 14 tests. |
+| Deploy wiring | ✅ | `script/Deploy.s.sol` `_wireAdminRegistry` grants `DEFAULT_ADMIN` on managed contracts + whitelists operational roles; verified end-to-end on anvil. |
+| Admin HTTP service | ✅ | `services/admin/http.mjs` + `chain.mjs` — introspection + prepared-tx actions (server never holds keys; caller signs); 13-section test suite; `npm run admin:http` (port 3013). |
+| Web admin surface | ✅ | `web/components/surfaces/AdminSurface.tsx` — registry introspection, role management, managed-contracts table; mounted as an "admin" tab in `AppShell`. |
+| ABI export | ✅ | `scripts/export-abis.mjs` exports `AdminRegistry.json` to `web/abi/` + `mobile/abi/`; `web/lib/contracts.ts` wires the address via `NEXT_PUBLIC_ADMIN_REGISTRY`. |
+| Admin auth/credentials | 🟡 | The service validates the caller's on-chain authority and returns calldata for the caller to sign; there is no separate admin login/session layer yet (relies on wallet authority). |
+
 ---
 
 ## 2. Design
