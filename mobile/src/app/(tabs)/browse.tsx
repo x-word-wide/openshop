@@ -18,6 +18,8 @@ import { PressableScale } from "../../components/ui/PressableScale";
 import { Sheet } from "../../components/ui/Sheet";
 import { Money } from "../../components/ui/Money";
 import { StatusDot } from "../../components/ui/StatusDot";
+import { AuroraBackground } from "../../components/AuroraBackground";
+import { GradientButton } from "../../components/GradientButton";
 import { useWallet } from "../../lib/wallet";
 import { nairaToKobo, shortAddress } from "../../contracts";
 import { type as typeTokens } from "../../lib/design-tokens";
@@ -69,6 +71,7 @@ export default function BrowseScreen() {
 
   return (
     <SafeAreaView className="flex-1" style={{ backgroundColor: palette.canvas }} edges={["top"]}>
+      <AuroraBackground />
       <View style={{ paddingHorizontal: layout.gutter, paddingTop: 12 }}>
         <Text
           style={{
@@ -274,27 +277,14 @@ export default function BrowseScreen() {
               />
             </View>
 
-            <PressableScale
+            <GradientButton
+              label={isConnected ? "Start an escrow deal" : "Sign in to buy"}
+              height={56}
               onPress={() => {
                 setSelected(null);
                 if (!isConnected) open();
               }}
-              haptic
-            >
-              <View
-                style={{
-                  height: 56,
-                  borderRadius: 28,
-                  backgroundColor: palette.accent,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Text style={{ fontSize: 16, fontWeight: "600", color: palette.accentInk }}>
-                  {isConnected ? "Start an escrow deal" : "Sign in to buy"}
-                </Text>
-              </View>
-            </PressableScale>
+            />
             {isConnected && address ? (
               <Text
                 style={{

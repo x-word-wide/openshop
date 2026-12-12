@@ -295,7 +295,7 @@ export default function FoodBarnSurface() {
           <Field label="Contribute (NGN)">
             <Input value={potAmount} onChange={(e) => setPotAmount(e.target.value)} inputMode="decimal" />
           </Field>
-          <Button onClick={contributeToPot} disabled={busy || !isConnected}>Contribute</Button>
+          <Button variant="gold" onClick={contributeToPot} disabled={busy || !isConnected}>Contribute</Button>
         </div>
       </Card>
 

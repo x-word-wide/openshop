@@ -8,14 +8,26 @@ import * as Haptics from "expo-haptics";
 import { motion } from "../../lib/design-tokens";
 import { spring, useAnimatedValue } from "../../lib/animation";
 
+/// Haptic intensity for a press. "selection" is the quiet tick for
+/// low-stakes taps; "impact" is the deliberate thunk for money actions;
+/// "success" confirms something landed.
+export type HapticLevel = "none" | "selection" | "impact" | "success";
+
 type PressableScaleProps = PressableProps & {
   children: React.ReactNode;
-  haptic?: boolean;
+  haptic?: boolean | HapticLevel;
   style?: ViewStyle | ViewStyle[];
   scaleTo?: number;
 };
 
-/// Every tappable in the app. 0.98 press + optional selection haptic.
+const HAPTIC_MAP: Record<Exclude<HapticLevel, "none">, () => Promise<void>> = {
+  selection: () => Haptics.selectionAsync(),
+  impact: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium),
+  success: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
+};
+
+/// Every tappable in the app. 0.98 press + optional haptic.
+/// `haptic` accepts a boolean (quiet selection tick) or an intensity level.
 export function PressableScale({
   children,
   haptic = false,
@@ -28,9 +40,11 @@ export function PressableScale({
 }: PressableScaleProps) {
   const scale = useAnimatedValue(1);
 
+  const level: HapticLevel = haptic === true ? "selection" : haptic === false ? "none" : haptic;
+
   const pressIn = (e: any) => {
     Animated.spring(scale, { toValue: scaleTo, ...spring.press }).start();
-    if (haptic) Haptics.selectionAsync().catch(() => {});
+    if (level !== "none") HAPTIC_MAP[level]().catch(() => {});
     onPressIn?.(e);
   };
 

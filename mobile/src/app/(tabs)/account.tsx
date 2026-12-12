@@ -14,8 +14,11 @@ import { shortAddress } from "../../contracts";
 import { Row } from "../../components/ui/Row";
 import { StatusDot } from "../../components/ui/StatusDot";
 import { PressableScale } from "../../components/ui/PressableScale";
+import { GradientButton } from "../../components/GradientButton";
 import { Sheet } from "../../components/ui/Sheet";
-import { type as typeTokens } from "../../lib/design-tokens";
+import { AuroraBackground } from "../../components/AuroraBackground";
+import { LinearGradient } from "expo-linear-gradient";
+import { brandGradient, type as typeTokens } from "../../lib/design-tokens";
 import { usePalette } from "../../lib/theme";
 import { useLayout } from "../../lib/layout";
 
@@ -34,6 +37,7 @@ export default function AccountScreen() {
 
   return (
     <SafeAreaView className="flex-1" style={{ backgroundColor: palette.canvas }} edges={["top"]}>
+      <AuroraBackground />
       <ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}
@@ -60,18 +64,31 @@ export default function AccountScreen() {
 
         {/* Identity */}
         <View className="items-center pt-10 pb-8">
-          <View
+          <LinearGradient
+            colors={[...brandGradient(palette).colors]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
             style={{
-              width: 76,
-              height: 76,
-              borderRadius: 38,
-              backgroundColor: palette.surface2,
+              width: 80,
+              height: 80,
+              borderRadius: 40,
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            <User size={32} color={palette.ink2} weight="duotone" />
-          </View>
+            <View
+              style={{
+                width: 76,
+                height: 76,
+                borderRadius: 38,
+                backgroundColor: palette.surface2,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <User size={32} color={palette.ink2} weight="duotone" />
+            </View>
+          </LinearGradient>
           <Text
             style={{
               marginTop: 14,
@@ -93,23 +110,12 @@ export default function AccountScreen() {
           </View>
 
           {!isConnected ? (
-            <PressableScale onPress={open} haptic>
-              <View
-                style={{
-                  marginTop: 22,
-                  height: 48,
-                  paddingHorizontal: 28,
-                  borderRadius: 24,
-                  backgroundColor: palette.accent,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Text style={{ fontSize: 15, fontWeight: "600", color: palette.accentInk }}>
-                  Sign in
-                </Text>
-              </View>
-            </PressableScale>
+            <GradientButton
+              label="Sign in"
+              onPress={open}
+              height={48}
+              style={{ marginTop: 22 }}
+            />
           ) : null}
         </View>
 

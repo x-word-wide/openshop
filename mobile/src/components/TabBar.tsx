@@ -1,5 +1,6 @@
 import { Platform, Pressable, Text, View } from "react-native";
 import { BlurView } from "expo-blur";
+import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   House,
@@ -60,7 +61,7 @@ export function TabBar({ state, navigateToTab }: TabBarProps) {
         const focused = state.index === index;
         const Icon = ICONS[route.name as keyof typeof ICONS] ?? House;
         const label = LABELS[route.name as keyof typeof LABELS] ?? route.name;
-        const color = focused ? palette.ink : palette.ink3;
+        const color = focused ? palette.accent : palette.ink3;
 
         return (
           <Pressable
@@ -68,7 +69,10 @@ export function TabBar({ state, navigateToTab }: TabBarProps) {
             accessibilityRole="button"
             accessibilityState={focused ? { selected: true } : {}}
             onPress={() => {
-              if (!focused) navigateToTab(route.key);
+              if (!focused) {
+                Haptics.selectionAsync().catch(() => {});
+                navigateToTab(route.key);
+              }
             }}
             style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
             hitSlop={6}
@@ -96,7 +100,7 @@ export function TabBar({ state, navigateToTab }: TabBarProps) {
       <BlurView
         intensity={80}
         tint={isDark ? "dark" : "light"}
-        style={{ backgroundColor: isDark ? "rgba(8,9,10,0.72)" : "rgba(246,247,248,0.72)" }}
+        style={{ backgroundColor: isDark ? "rgba(20,17,16,0.78)" : "rgba(250,247,242,0.78)" }}
       >
         {row}
       </BlurView>
@@ -105,7 +109,7 @@ export function TabBar({ state, navigateToTab }: TabBarProps) {
 
   return (
     <View
-      style={{ backgroundColor: isDark ? "rgba(8,9,10,0.98)" : "rgba(246,247,248,0.98)" }}
+      style={{ backgroundColor: isDark ? "rgba(20,17,16,0.98)" : "rgba(250,247,242,0.98)" }}
     >
       {row}
     </View>

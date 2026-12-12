@@ -31,6 +31,7 @@ import {
 import { CONTRACTS, MCP_URL, WEB_URL, escrowAbi, formatKobo, shortAddress } from "../../contracts";
 import { publicClient } from "../../lib/chain";
 import { PressableScale } from "../../components/ui/PressableScale";
+import { GradientButton } from "../../components/GradientButton";
 import { StatusDot } from "../../components/ui/StatusDot";
 import { type as typeTokens } from "../../lib/design-tokens";
 import { usePalette } from "../../lib/theme";
@@ -339,31 +340,20 @@ export default function AgentScreen() {
               />
             </View>
 
-            <PressableScale
+            <GradientButton
+              label={
+                busy
+                  ? "Signing…"
+                  : isConnected
+                  ? "Sign & create agreement"
+                  : "Sign in to sign"
+              }
               onPress={isConnected ? sign : open}
-              haptic
               disabled={busy}
+              busy={busy}
+              height={56}
               style={{ marginTop: 16 }}
-            >
-              <View
-                style={{
-                  height: 56,
-                  borderRadius: 28,
-                  backgroundColor: palette.accent,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  opacity: busy ? 0.5 : 1,
-                }}
-              >
-                <Text style={{ fontSize: 16, fontWeight: "600", color: palette.accentInk }}>
-                  {busy
-                    ? "Signing…"
-                    : isConnected
-                    ? "Sign & create agreement"
-                    : "Sign in to sign"}
-                </Text>
-              </View>
-            </PressableScale>
+            />
           </View>
         ) : null}
 

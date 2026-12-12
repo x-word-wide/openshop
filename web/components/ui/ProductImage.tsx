@@ -43,7 +43,7 @@ export function ProductImage({
             }`}
           />
           {status === "loading" && (
-            <div className="absolute inset-0 animate-pulse bg-surface-2" />
+            <div className="skeleton absolute inset-0 rounded-none" />
           )}
           {status === "error" && (
             <div className="absolute inset-0 grid place-items-center text-ink-2">

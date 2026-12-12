@@ -292,7 +292,7 @@ export default function DealsSurface() {
           )}
         </div>
 
-        <Button onClick={createAgreement} disabled={busy || !isConnected} className="mt-4">
+        <Button variant="brand" onClick={createAgreement} disabled={busy || !isConnected} className="mt-4">
           {busy ? "Signing…" : "Create agreement"}
         </Button>
       </Card>

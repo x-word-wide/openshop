@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -17,6 +16,7 @@ import { useLayout } from "../../lib/layout";
 import { createAgreement, resolveHandle } from "../../lib/escrow";
 import { nairaToKobo, shortAddress } from "../../contracts";
 import { PressableScale } from "../../components/ui/PressableScale";
+import { GradientButton } from "../../components/GradientButton";
 import { type as typeTokens } from "../../lib/design-tokens";
 import { usePalette } from "../../lib/theme";
 
@@ -228,48 +228,19 @@ export default function NewDealScreen() {
           ) : null}
 
           {!isConnected ? (
-            <PressableScale onPress={open} haptic style={{ marginTop: 24 }}>
-              <View
-                style={{
-                  height: 52,
-                  borderRadius: 16,
-                  backgroundColor: palette.accent,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Text style={{ fontSize: 15, fontWeight: "600", color: palette.accentInk }}>
-                  Sign in to create a deal
-                </Text>
-              </View>
-            </PressableScale>
+            <GradientButton
+              label="Sign in to create a deal"
+              onPress={open}
+              style={{ marginTop: 24 }}
+            />
           ) : (
-            <PressableScale
+            <GradientButton
+              label={amountKobo > 0n ? `Hold ${formatAmount(amount)} in escrow` : "Create agreement"}
               onPress={handleCreate}
-              haptic
               disabled={!canSubmit}
-              style={{ marginTop: 24, opacity: canSubmit ? 1 : 0.45 }}
-            >
-              <View
-                style={{
-                  height: 52,
-                  borderRadius: 16,
-                  backgroundColor: palette.accent,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                {busy ? (
-                  <ActivityIndicator color={palette.accentInk} />
-                ) : (
-                  <Text style={{ fontSize: 15, fontWeight: "600", color: palette.accentInk }}>
-                    {amountKobo > 0n
-                      ? `Hold ${formatAmount(amount)} in escrow`
-                      : "Create agreement"}
-                  </Text>
-                )}
-              </View>
-            </PressableScale>
+              busy={busy}
+              style={{ marginTop: 24 }}
+            />
           )}
 
           <Text

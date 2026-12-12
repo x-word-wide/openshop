@@ -48,7 +48,7 @@ export function ReleaseWarningModal({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={confirm}>Release {formatNaira(releaseAmount)}</Button>
+          <Button variant="brand" onClick={confirm}>Release {formatNaira(releaseAmount)}</Button>
         </>
       }
     >

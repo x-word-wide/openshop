@@ -1,7 +1,7 @@
 import { forwardRef, type ButtonHTMLAttributes } from "react";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger" | "positive";
-type Size = "sm" | "md";
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "positive" | "brand" | "gold";
+type Size = "sm" | "md" | "lg";
 
 const variantClasses: Record<Variant, string> = {
   primary: "bg-accent text-accent-ink hover:opacity-90",
@@ -9,11 +9,14 @@ const variantClasses: Record<Variant, string> = {
   ghost: "text-ink-2 hover:text-ink hover:bg-surface-2",
   danger: "border border-negative text-negative hover:bg-negative/5",
   positive: "border border-positive text-positive hover:bg-positive/5",
+  brand: "btn-brand",
+  gold: "btn-gold",
 };
 
 const sizeClasses: Record<Size, string> = {
   sm: "h-8 px-3 text-[13px]",
   md: "h-9 px-4 text-sm",
+  lg: "h-12 px-6 text-base",
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -22,6 +25,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 /// Primary action surface. One primary intent per screen; labels 1–3 words on one line.
+/// `brand` = BuyChat sunset gradient CTA. `gold` = Naija gold for rewards/FoodBarn.
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ({ variant = "primary", size = "md", className = "", ...props }, ref) => (
     <button

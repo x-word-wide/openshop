@@ -6,10 +6,11 @@ import {
   Wallet,
   Cube,
 } from "phosphor-react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { Sheet } from "./ui/Sheet";
 import { PressableScale } from "./ui/PressableScale";
 import { useWallet, type WalletKind } from "../lib/wallet";
-import { type as typeTokens } from "../lib/design-tokens";
+import { brandGradient, type as typeTokens } from "../lib/design-tokens";
 import { usePalette } from "../lib/theme";
 
 /// The way in. Passkey first, then MetaMask / Trust, then WalletConnect.
@@ -90,33 +91,35 @@ export function SignInSheet() {
         disabled={connecting}
         style={{ opacity: connecting && pendingKind !== "passkey" ? 0.5 : 1 }}
       >
-        <View
+        <LinearGradient
+          colors={brandGradient(palette).colors}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
           style={{
             height: 56,
             borderRadius: 16,
-            backgroundColor: palette.accent,
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "center",
           }}
         >
           {connecting && pendingKind === "passkey" ? (
-            <ActivityIndicator color={palette.accentInk} />
+            <ActivityIndicator color="#FFFFFF" />
           ) : (
-            <Fingerprint size={20} color={palette.accentInk} weight="fill" />
+            <Fingerprint size={20} color="#FFFFFF" weight="fill" />
           )}
           <View className="ml-2.5">
             <Text
               style={{
                 fontSize: typeTokens.body.fontSize,
                 fontWeight: "600",
-                color: palette.accentInk,
+                color: "#FFFFFF",
               }}
             >
               Continue with Passkey
             </Text>
           </View>
-        </View>
+        </LinearGradient>
       </PressableScale>
       <Text
         style={{

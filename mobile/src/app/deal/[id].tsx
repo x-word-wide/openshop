@@ -24,6 +24,7 @@ import { ProductHero } from "../../components/ProductHero";
 import { SlideToConfirm } from "../../components/SlideToConfirm";
 import { Money } from "../../components/ui/Money";
 import { PressableScale } from "../../components/ui/PressableScale";
+import { GradientButton } from "../../components/GradientButton";
 import { StatusDot } from "../../components/ui/StatusDot";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { tintFor, type as typeTokens } from "../../lib/design-tokens";
@@ -333,21 +334,11 @@ export default function DealDetailScreen() {
           style={{ position: "absolute", left: 0, right: 0, top: -56, height: 56 }}
         />
         {!isConnected ? (
-          <PressableScale onPress={open} haptic>
-            <View
-              style={{
-                height: 56,
-                borderRadius: 28,
-                backgroundColor: palette.accent,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Text style={{ fontSize: 16, fontWeight: "600", color: palette.accentInk }}>
-                Sign in to act on this deal
-              </Text>
-            </View>
-          </PressableScale>
+          <GradientButton
+            label="Sign in to act on this deal"
+            onPress={open}
+            height={56}
+          />
         ) : showRelease ? (
           <>
             <SlideToConfirm

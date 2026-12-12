@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   View,
   Text,
   ScrollView,
@@ -34,7 +35,9 @@ import { SectionHeader } from "../../components/ui/SectionHeader";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { StatusDot } from "../../components/ui/StatusDot";
 import { Sheet } from "../../components/ui/Sheet";
-import { type as typeTokens } from "../../lib/design-tokens";
+import { AuroraBackground } from "../../components/AuroraBackground";
+import { goldGradient, type as typeTokens } from "../../lib/design-tokens";
+import { LinearGradient } from "expo-linear-gradient";
 import { usePalette } from "../../lib/theme";
 import { useLayout } from "../../lib/layout";
 
@@ -118,6 +121,7 @@ export default function FoodBarnScreen() {
 
   return (
     <SafeAreaView className="flex-1" style={{ backgroundColor: palette.canvas }} edges={["top"]}>
+      <AuroraBackground />
       <ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}
@@ -179,33 +183,35 @@ export default function FoodBarnScreen() {
             </View>
           ) : null}
 
-          {/* One action */}
+          {/* One action — gold gradient, the FoodBarn signature */}
           <PressableScale
             onPress={() => (isConnected ? setPotSheet(true) : open())}
-            haptic
+            haptic="impact"
           >
-            <View
+            <LinearGradient
+              colors={[...goldGradient(palette).colors]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
               style={{
                 height: 56,
                 borderRadius: 28,
-                backgroundColor: palette.accent,
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <Coins size={18} color={palette.accentInk} weight="fill" />
+              <Coins size={18} color="#3A2A00" weight="fill" />
               <Text
                 style={{
                   marginLeft: 8,
                   fontSize: 16,
                   fontWeight: "600",
-                  color: palette.accentInk,
+                  color: "#3A2A00",
                 }}
               >
                 {isConnected ? "Add to the pot" : "Sign in to contribute"}
               </Text>
-            </View>
+            </LinearGradient>
           </PressableScale>
 
           {/* Your balance */}
@@ -387,11 +393,13 @@ export default function FoodBarnScreen() {
           haptic
           disabled={busy || !potAmount}
         >
-          <View
+          <LinearGradient
+            colors={goldGradient(palette).colors}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
             style={{
               height: 56,
               borderRadius: 28,
-              backgroundColor: palette.accent,
               alignItems: "center",
               justifyContent: "center",
               marginTop: 20,
@@ -399,10 +407,14 @@ export default function FoodBarnScreen() {
               opacity: busy || !potAmount ? 0.5 : 1,
             }}
           >
-            <Text style={{ fontSize: 16, fontWeight: "600", color: palette.accentInk }}>
-              {busy ? "Contributing…" : "Contribute"}
-            </Text>
-          </View>
+            {busy ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={{ fontSize: 16, fontWeight: "600", color: "#FFFFFF" }}>
+                Contribute
+              </Text>
+            )}
+          </LinearGradient>
         </PressableScale>
       </Sheet>
     </SafeAreaView>
@@ -460,8 +472,8 @@ function PotRing({
           width: size * 0.6,
           height: size * 0.6,
           borderRadius: size * 0.3,
-          backgroundColor: palette.healthy,
-          opacity: 0.05,
+          backgroundColor: palette.gold,
+          opacity: 0.07,
         }}
       />
       <Svg width={size} height={size}>
@@ -478,7 +490,7 @@ function PotRing({
             cx={size / 2}
             cy={size / 2}
             r={radius}
-            stroke={palette.healthy}
+            stroke={palette.gold}
             strokeWidth={stroke}
             fill="none"
             strokeDasharray={`${dash} ${circumference - dash}`}

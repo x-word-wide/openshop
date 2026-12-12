@@ -3,37 +3,54 @@
 @tailwind utilities;
 
 /*
- * OpenShop design tokens (build plan UI §2.1). One accent; semantic status colours.
- * Values are RGB triplets so Tailwind opacity modifiers (`bg-accent/30`) work, and so
- * `[data-theme="dark"]` swaps the whole palette by overriding the same channels.
+ * OpenShop design tokens — BuyChat brand, warm instrument.
+ *
+ * Light: warm cream canvas, terracotta accent, Naija gold highlights.
+ * Dark: ember-black canvas, sunset gradient accent, warm gold.
+ * Values are RGB triplets so Tailwind opacity modifiers (`bg-accent/30`) work,
+ * and `[data-theme="dark"]` swaps the whole palette by overriding the same channels.
  */
 :root {
-  --canvas: 246 247 249; /* #F6F7F9 */
+  --canvas: 250 247 242; /* #FAF7F2 — warm cream */
   --surface: 255 255 255; /* #FFFFFF */
-  --surface-2: 239 241 245; /* #EFF1F5 */
-  --ink: 20 23 28; /* #14171C */
-  --ink-2: 74 82 97; /* #4A5261 */
-  --line: 217 222 231; /* #D9DEE7 */
-  --accent: 36 80 200; /* #2450C8 */
+  --surface-2: 243 238 230; /* #F3EEE6 */
+  --surface-3: 232 225 215; /* #E8E1D7 */
+  --ink: 34 30 26; /* #221E1A */
+  --ink-2: 107 100 92; /* #6B645C */
+  --ink-3: 114 107 98; /* #726B62 */
+  --line: 34 30 26 / 0.10; /* hairline */
+  --accent: 176 74 47; /* #B04A2F — terracotta */
+  --accent-press: 142 59 37; /* #8E3B25 */
   --accent-ink: 255 255 255; /* #FFFFFF */
-  --positive: 15 123 90; /* #0F7B5A */
-  --warning: 168 112 26; /* #A8701A */
-  --negative: 179 64 46; /* #B3402E */
+  --gold: 242 169 0; /* #F2A900 — Naija gold */
+  --gradient-from: 176 74 47; /* #B04A2F */
+  --gradient-to: 232 168 62; /* #E8A83E */
+  --positive: 24 122 72; /* #187A48 */
+  --warning: 176 120 24; /* #B07818 */
+  --negative: 188 58 43; /* #BC3A2B */
+  --info: 43 95 199; /* #2B5FC7 */
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --canvas: 16 19 23; /* #101317 */
-  --surface: 23 27 33; /* #171B21 */
-  --surface-2: 31 36 44; /* #1F242C */
-  --ink: 242 244 248; /* #F2F4F8 */
-  --ink-2: 166 175 191; /* #A6AFBF */
-  --line: 44 51 61; /* #2C333D */
-  --accent: 110 147 255; /* #6E93FF */
-  --accent-ink: 11 18 32; /* #0B1220 */
+  --canvas: 20 17 16; /* #141110 — ember black */
+  --surface: 33 29 25; /* #211D19 */
+  --surface-2: 43 38 33; /* #2B2621 */
+  --surface-3: 54 48 42; /* #36302A */
+  --ink: 245 241 236; /* #F5F1EC */
+  --ink-2: 168 158 146; /* #A89E92 */
+  --ink-3: 140 131 120; /* #8C8378 */
+  --line: 245 241 236 / 0.08; /* hairline */
+  --accent: 212 120 92; /* #D4785C — sunset terracotta */
+  --accent-press: 176 74 47; /* #B04A2F */
+  --accent-ink: 255 255 255; /* #FFFFFF */
+  --gold: 240 180 84; /* #F0B454 */
+  --gradient-from: 212 120 92; /* #D4785C */
+  --gradient-to: 232 168 62; /* #E8A83E */
   --positive: 79 209 165; /* #4FD1A5 */
   --warning: 227 179 65; /* #E3B341 */
   --negative: 255 138 115; /* #FF8A73 */
+  --info: 122 162 247; /* #7AA2F7 */
   color-scheme: dark;
 }
 
@@ -46,6 +63,121 @@
     color: rgb(var(--ink));
   }
   /* No serif, no Inter; Geist via next/font (layout.tsx) with a system fallback. */
+}
+
+/*
+ * BuyChat brand ambient wash — three slow-drifting colour blobs behind content.
+ * Purely decorative; pointer-events none; respects prefers-reduced-motion.
+ */
+.aurora-blob {
+  position: fixed;
+  border-radius: 9999px;
+  filter: blur(80px);
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform;
+}
+.aurora-blob-1 {
+  width: 60vmax;
+  height: 60vmax;
+  top: -20vmax;
+  left: -15vmax;
+  background: radial-gradient(circle, rgb(var(--accent) / 0.14), transparent 70%);
+  animation: aurora-drift-1 18s ease-in-out infinite;
+}
+.aurora-blob-2 {
+  width: 50vmax;
+  height: 50vmax;
+  bottom: -15vmax;
+  right: -10vmax;
+  background: radial-gradient(circle, rgb(var(--gold) / 0.12), transparent 70%);
+  animation: aurora-drift-2 22s ease-in-out infinite;
+}
+.aurora-blob-3 {
+  width: 40vmax;
+  height: 40vmax;
+  top: 40%;
+  left: 50%;
+  background: radial-gradient(circle, rgb(var(--gradient-from) / 0.10), transparent 70%);
+  animation: aurora-drift-3 26s ease-in-out infinite;
+}
+@keyframes aurora-drift-1 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(5vmax, 3vmax) scale(1.05); }
+  66% { transform: translate(-3vmax, 5vmax) scale(0.95); }
+}
+@keyframes aurora-drift-2 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(-4vmax, -3vmax) scale(1.08); }
+  66% { transform: translate(3vmax, -4vmax) scale(0.92); }
+}
+@keyframes aurora-drift-3 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-5vmax, 4vmax) scale(1.1); }
+}
+
+/*
+ * Skeleton shimmer — warm gold light sweep across a loading placeholder.
+ * Replaces grey pulse; loading should feel like light moving over the surface.
+ */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: rgb(var(--surface-2));
+  border-radius: 8px;
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 60%;
+  background: linear-gradient(90deg, transparent, rgb(var(--gold) / 0.25), transparent);
+  animation: skeleton-sweep 1.4s ease-in-out infinite;
+}
+[data-theme="dark"] .skeleton::after {
+  background: linear-gradient(90deg, transparent, rgb(var(--gold) / 0.16), transparent);
+}
+@keyframes skeleton-sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(260%); }
+}
+
+/*
+ * Brand gradient CTA — sunset gradient for primary actions.
+ */
+.btn-brand {
+  background: linear-gradient(135deg, rgb(var(--gradient-from)), rgb(var(--gradient-to)));
+  color: #FFFFFF;
+  border: none;
+  transition: opacity 150ms, transform 150ms;
+}
+.btn-brand:hover:not(:disabled) {
+  opacity: 0.9;
+}
+.btn-brand:active:not(:disabled) {
+  transform: translateY(-1px);
+}
+.btn-brand:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* Gold accent — for rewards, stakes, FoodBarn highlights */
+.btn-gold {
+  background: linear-gradient(135deg, rgb(var(--gold)), rgb(var(--gradient-to)));
+  color: #FFFFFF;
+  border: none;
+  transition: opacity 150ms, transform 150ms;
+}
+.btn-gold:hover:not(:disabled) {
+  opacity: 0.9;
+}
+.btn-gold:active:not(:disabled) {
+  transform: translateY(-1px);
+}
+.btn-gold:disabled {
+  opacity: 0.5;
+  pointer-events: none;
 }
 
 /* Accessibility (§10): reduced motion removes all non-essential animation. */

@@ -5,6 +5,7 @@ import { TrendUp, Users } from "phosphor-react-native";
 import { Money } from "../../components/ui/Money";
 import { StatusDot } from "../../components/ui/StatusDot";
 import { SectionHeader } from "../../components/ui/SectionHeader";
+import { AuroraBackground } from "../../components/AuroraBackground";
 import { type as typeTokens } from "../../lib/design-tokens";
 import { usePalette } from "../../lib/theme";
 import { useLayout } from "../../lib/layout";
@@ -55,6 +56,7 @@ export default function StakeScreen() {
 
   return (
     <SafeAreaView className="flex-1" style={{ backgroundColor: palette.canvas }} edges={["top"]}>
+      <AuroraBackground />
       <ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}

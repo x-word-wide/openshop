@@ -12,6 +12,8 @@ import { PressableScale } from "../../components/ui/PressableScale";
 import { SectionHeader } from "../../components/ui/SectionHeader";
 import { StatusDot } from "../../components/ui/StatusDot";
 import { Skeleton } from "../../components/ui/Skeleton";
+import { AuroraBackground } from "../../components/AuroraBackground";
+import { GradientButton } from "../../components/GradientButton";
 import { type as typeTokens } from "../../lib/design-tokens";
 import { usePalette } from "../../lib/theme";
 import { useLayout } from "../../lib/layout";
@@ -65,6 +67,7 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView className="flex-1" style={{ backgroundColor: palette.canvas }} edges={["top"]}>
+      <AuroraBackground />
       <ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}
@@ -165,7 +168,7 @@ export default function HomeScreen() {
             <MoneyRing
               segments={[
                 { value: locked, color: palette.accent },
-                { value: foodPool, color: palette.healthy },
+                { value: foodPool, color: palette.gold },
                 { value: available, color: palette.ink3 },
               ]}
               centerLabel="protected in escrow"
@@ -228,34 +231,12 @@ export default function HomeScreen() {
 
           {/* The primary action of the screen. Available signed in or out —
               the create screen asks for a sign-in itself. */}
-          <PressableScale
+          <GradientButton
+            label="New deal"
+            icon={<PlusIcon size={17} color="#FFFFFF" weight="bold" />}
             onPress={() => router.push("/deal/new")}
-            haptic
             style={{ marginBottom: 28 }}
-          >
-            <View
-              style={{
-                height: 52,
-                borderRadius: 16,
-                backgroundColor: palette.accent,
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <PlusIcon size={17} color={palette.accentInk} weight="bold" />
-              <Text
-                style={{
-                  marginLeft: 8,
-                  fontSize: 15,
-                  fontWeight: "600",
-                  color: palette.accentInk,
-                }}
-              >
-                New deal
-              </Text>
-            </View>
-          </PressableScale>
+          />
         </View>
 
         {/* Activity */}
