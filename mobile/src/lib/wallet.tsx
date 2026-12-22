@@ -49,7 +49,7 @@ const WC_NAMESPACES = {
 };
 
 const METADATA = {
-  name: "OpenShop",
+  name: "BuyChat",
   description: "Programmable escrow on Base",
   url: "https://openshop.ng",
   icons: ["https://openshop.ng/icon.png"],
@@ -183,7 +183,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     const isNew = !key;
 
     const auth = await LocalAuthentication.authenticateAsync({
-      promptMessage: isNew ? "OpenShop" : "Sign in to OpenShop",
+      promptMessage: isNew ? "BuyChat" : "Sign in to BuyChat",
       cancelLabel: "Cancel",
       fallbackLabel: "Use passcode",
       disableDeviceFallback: false,

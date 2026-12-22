@@ -225,7 +225,7 @@ export default function SignInModal({
         <span className="grid h-11 w-11 place-items-center rounded-xl bg-accent text-accent-ink">
           <BoundingBox size={24} weight="bold" />
         </span>
-        <h2 className="mt-3 text-lg font-semibold tracking-tight">OpenShop</h2>
+        <h2 className="mt-3 text-lg font-semibold tracking-tight">BuyChat</h2>
         <p className="mt-1 text-sm text-ink-2">Continue with</p>
       </div>
 

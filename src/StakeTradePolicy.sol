@@ -57,6 +57,8 @@ contract StakeTradePolicy is AccessControl {
     function adjustPosition(bytes32 marketId, address trader, int256 delta) public onlyRole(RECORDER_ROLE) {
         Market storage m = markets[marketId];
         if (m.cap == 0) revert NotConfigured();
+        if (m.subject == address(0)) revert NotConfigured(); // market not properly configured
+        
         if (delta >= 0) {
             positionOf[marketId][trader] += uint256(delta);
             m.totalVolume += uint256(delta);

@@ -30,9 +30,7 @@ forge test
 cd web && npm install && npm run typecheck && npm run build
 
 # Off-chain services
-cd services && node indexer/projection.test.mjs
-cd services && node rail/adapters.test.mjs
-cd services && node auth/auth.test.mjs
+cd services && npm test   # runs all service tests (indexer, rails, auth, admin, kyc, ipfs, paystack, anomaly, mcp, chat)
 ```
 
 A PR should state:

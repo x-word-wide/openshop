@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Bell, Gear, Robot, BoundingBox } from "@phosphor-icons/react";
+import Link from "next/link";
+import { Bell, Gear, Robot, BoundingBox, Storefront } from "@phosphor-icons/react";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useAccount } from "wagmi";
 import ThemeToggle from "@/components/ThemeToggle";
 import SignInModal from "@/components/SignInModal";
+import { NotificationBell } from "@/components/NotificationBell";
 import { Button } from "@/components/ui/Button";
 import { truncateAddress, formatNaira, koboToNaira, truncateHash } from "@/lib/money-format";
 import {
@@ -48,7 +50,7 @@ export default function AppShell({
             <span className="grid h-7 w-7 place-items-center rounded-lg bg-accent text-accent-ink">
               <BoundingBox size={18} weight="bold" />
             </span>
-            <span className="text-[15px] font-semibold tracking-tight">OpenShop</span>
+            <span className="text-[15px] font-semibold tracking-tight">BuyChat</span>
           </div>
 
           <nav className="flex items-center gap-1">
@@ -73,9 +75,7 @@ export default function AppShell({
               Agent live
             </span>
             <ThemeToggle />
-            <IconButton label="Alerts">
-              <Bell size={18} />
-            </IconButton>
+            <NotificationBell />
             <IconButton label="Settings">
               <Gear size={18} />
             </IconButton>
@@ -94,16 +94,24 @@ export default function AppShell({
         <div className="mx-auto flex h-12 max-w-[1440px] items-center gap-3 px-4 sm:px-6">
           <span className="text-sm font-medium">Wallet</span>
           {isConnected && address ? (
-            <span className="font-mono text-sm tabular-nums text-ink-2">
+            <Link
+              href="/wallet"
+              className="font-mono text-sm tabular-nums text-ink-2 hover:text-ink hover:underline"
+              title="View wallet"
+            >
               {truncateAddress(address, 4)}
-            </span>
+            </Link>
           ) : (
             <span className="text-sm text-ink-2">
               Connect a wallet to see your balance
             </span>
           )}
           {isConnected && balance ? (
-            <span className="flex items-baseline gap-2 text-sm text-ink-2">
+            <Link
+              href="/wallet"
+              className="flex items-baseline gap-2 text-sm text-ink-2 hover:underline"
+              title="View wallet"
+            >
               <span className="font-mono tabular-nums text-ink">
                 {formatNaira(balance.available)}
               </span>
@@ -123,15 +131,24 @@ export default function AppShell({
                   food-only
                 </span>
               )}
-            </span>
+            </Link>
           ) : (
             <span className="text-sm text-ink-2">
               · NGN balance appears after Anchor funding
             </span>
           )}
-          <button className="ml-auto rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink">
-            + Fund
-          </button>
+          <div className="ml-auto flex items-center gap-2">
+            <Link
+              href="/vendor"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink-2 transition-colors hover:text-ink"
+              title="Vendor dashboard"
+            >
+              <Storefront size={14} /> Vendor
+            </Link>
+            <button className="rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink">
+              + Fund
+            </button>
+          </div>
         </div>
       </div>
 

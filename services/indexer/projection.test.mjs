@@ -1,6 +1,6 @@
 // Test-only: wallet projection — FoodBarn balance math + escrow attribution + locked balance.
 import assert from 'node:assert';
-import { project, balanceOf, activityFor } from './projection.mjs';
+import { project, balanceOf, activityFor, vendorSummary } from './projection.mjs';
 
 const ANVIL = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266';
 const ALICE = '0x1111111111111111111111111111111111111111';
@@ -77,4 +77,44 @@ assert.strictEqual(p.agreements['0xAg'].status, 'funded');
 assert.strictEqual(p.agreements['0xAg2'].buyer, BUYER.toLowerCase());
 assert.strictEqual(p.agreements['0xAg2'].seller, SELLER.toLowerCase());
 
-console.log('projection: OK (FoodBarn balance + refund reset + escrow attribution + locked balance)');
+// --- vendorSummary (BuyChat 3.0 plan P2 §6) ---------------------------------------
+// Separate fixture: one fully-settled deal for SELLER, one funded deal, one deal
+// where SELLER is the buyer (must not count as vendor revenue).
+const vendorEvents = [
+  { surface: 'escrow', event: 'Created', args: { agreementId: '0xV1', fundedAmount: '5000', fee: '100', buyer: BUYER, seller: SELLER }, block: '20', tx: '0x20' },
+  { surface: 'escrow', event: 'Funded', args: { agreementId: '0xV1', receiptNonce: '0x1', amount: '5000' }, block: '20', tx: '0x21' },
+  { surface: 'escrow', event: 'MilestoneReleased', args: { agreementId: '0xV1', amount: '5000' }, block: '21', tx: '0x22' },
+  { surface: 'escrow', event: 'Resolved', args: { agreementId: '0xV1', buyerWins: false }, block: '21', tx: '0x23' },
+  { surface: 'escrow', event: 'Created', args: { agreementId: '0xV2', fundedAmount: '3000', fee: '100', buyer: BUYER, seller: SELLER }, block: '22', tx: '0x24' },
+  { surface: 'escrow', event: 'Funded', args: { agreementId: '0xV2', receiptNonce: '0x2', amount: '3000' }, block: '22', tx: '0x25' },
+  { surface: 'escrow', event: 'Created', args: { agreementId: '0xV3', fundedAmount: '7000', fee: '100', buyer: SELLER, seller: BUYER }, block: '23', tx: '0x26' },
+  { surface: 'escrow', event: 'Funded', args: { agreementId: '0xV3', receiptNonce: '0x3', amount: '7000' }, block: '23', tx: '0x27' },
+];
+const vp = project(vendorEvents);
+
+// 10. Vendor summary counts only deals where the address is the seller.
+const vendor = vendorSummary(vp, SELLER);
+assert.strictEqual(vendor.orders, 2); // 0xV1 + 0xV2 (0xV3 has SELLER as buyer)
+assert.strictEqual(vendor.revenueKobo, '5000'); // only 0xV1 released
+assert.strictEqual(vendor.fundedKobo, '8000'); // 5000 + 3000
+assert.deepStrictEqual(vendor.byStatus, { none: 0, funded: 1, disputed: 0, 'resolved-buyer': 0, 'resolved-seller': 1 });
+assert.deepStrictEqual(
+  vendor.deals.map((d) => d.agreementId),
+  ['0xV2', '0xV1'], // newest-created first
+);
+assert.strictEqual(vendor.deals[0].status, 'funded');
+assert.strictEqual(vendor.deals[1].status, 'resolved-seller');
+
+// 11. Unknown address -> zeroed summary, never undefined.
+const noVendor = vendorSummary(vp, '0xdead');
+assert.strictEqual(noVendor.orders, 0);
+assert.strictEqual(noVendor.revenueKobo, '0');
+assert.strictEqual(noVendor.fundedKobo, '0');
+assert.deepStrictEqual(noVendor.deals, []);
+
+// 12. Buyer-side deals never leak into the seller's revenue.
+const buyerVendor = vendorSummary(vp, BUYER);
+assert.strictEqual(buyerVendor.orders, 1); // 0xV3 only
+assert.strictEqual(buyerVendor.revenueKobo, '0'); // nothing released on 0xV3
+
+console.log('projection: OK (FoodBarn balance + refund reset + escrow attribution + locked balance + vendor summary)');

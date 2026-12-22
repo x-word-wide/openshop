@@ -14,7 +14,7 @@ import { CHAIN_ID, RPC_URL } from "../contracts";
 
 export const chain = defineChain({
   id: CHAIN_ID,
-  name: "OpenShop",
+  name: "BuyChat",
   nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
   rpcUrls: { default: { http: [RPC_URL] } },
 });

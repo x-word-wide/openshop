@@ -33,11 +33,14 @@ contract StakeAMM is Ownable, ReentrancyGuard {
     address public treasury;
 
     event LiquidityAdded(address indexed lp, uint256 amount);
+    event LiquidityRemoved(address indexed lp, uint256 amount);
     event Bought(address indexed trader, bool direction, uint256 investment, uint256 shares, uint256 feeShares);
     event FeesWithdrawn(address indexed treasury, uint256 amount);
 
     error ZeroAmount();
     error BadFee();
+    error InsufficientLiquidity();
+    error SlippageExceeded();
 
     constructor(IERC20 collateral_, uint256 takerFeeBps_) Ownable(msg.sender) {
         require(address(collateral_) != address(0), "zero");
@@ -69,10 +72,25 @@ contract StakeAMM is Ownable, ReentrancyGuard {
         emit LiquidityAdded(msg.sender, amount);
     }
 
+    /// @notice LP removes liquidity. Pro-rata withdrawal from both reserves.
+    /// @param amount The amount of collateral to remove (must be <= min(yesReserve, noReserve)).
+    function removeLiquidity(uint256 amount) external nonReentrant {
+        if (amount == 0) revert ZeroAmount();
+        if (amount > yesReserve || amount > noReserve) revert InsufficientLiquidity();
+        
+        yesReserve -= amount;
+        noReserve -= amount;
+        collateral.transfer(msg.sender, amount);
+        emit LiquidityRemoved(msg.sender, amount);
+    }
+
     /// @notice Buy an outcome with `amount` collateral. Returns the net outcome-token
     /// shares received (after the taker fee). The outcome tokens are minted to the trader
     /// by the market via CTF; this contract only prices the trade and moves collateral.
-    function buy(bool direction, uint256 amount) external nonReentrant returns (uint256 netShares) {
+    /// @param direction True for YES, false for NO.
+    /// @param amount The amount of collateral to spend.
+    /// @param minShares Minimum shares to receive (slippage protection). Reverts if netShares < minShares.
+    function buy(bool direction, uint256 amount, uint256 minShares) external nonReentrant returns (uint256 netShares) {
         if (amount == 0) revert ZeroAmount();
         collateral.transferFrom(msg.sender, address(this), amount);
 
@@ -81,6 +99,9 @@ contract StakeAMM is Ownable, ReentrancyGuard {
         uint256 grossShares = (amount * (buyReserve + sellReserve + amount)) / (sellReserve + amount);
         uint256 feeShares = _takerFee(grossShares, buyReserve, sellReserve);
         netShares = grossShares - feeShares;
+
+        // Slippage protection
+        if (netShares < minShares) revert SlippageExceeded();
 
         // Pool receives the trader's `amount` of the opposite outcome; it gives out
         // `grossShares` of the bought outcome, keeping `feeShares` as LP reward.
@@ -108,7 +129,10 @@ contract StakeAMM is Ownable, ReentrancyGuard {
     /// collateral via CTF merge). For the reference, treasury may sweep the fee shares.
     function withdrawFees() external onlyOwner {
         uint256 amount = totalFeeShares;
+        if (amount == 0) revert ZeroAmount();
         totalFeeShares = 0;
+        // Transfer the fee shares as collateral to the treasury
+        collateral.transfer(treasury, amount);
         emit FeesWithdrawn(treasury, amount);
     }
 

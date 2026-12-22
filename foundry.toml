@@ -19,6 +19,13 @@ fail_on_revert = true
 
 # RPC endpoints for fork tests (only resolved when a test uses them).
 # Set BASE_RPC_URL / BASE_SEPOLIA_RPC_URL in .env before running fork tests.
+# cast 1.4.x resolves its chain id against the mainnet ENS registry when no rpc_url is set;
+# on anvil (chainId 31337) that lookup returns empty data and every `cast call` dies with
+# "Failed to get resolver from the ENS registry". Empty eth_rpc_url disables the fallback —
+# cast then reads the chain id straight from --rpc-url. Keep it empty unless you want a
+# global ETHER_RPC_URL override for scripts run outside this repo.
+eth_rpc_url = ""
+
 [rpc_endpoints]
 base = "${BASE_RPC_URL}"
 base_sepolia = "${BASE_SEPOLIA_RPC_URL}"

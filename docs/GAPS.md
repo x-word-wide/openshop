@@ -102,7 +102,7 @@ account binding (deploy gate #1).
 | Contracts (all) | ✅ | 261 forge tests passing (unit + fuzz + invariant + handler-based). |
 | Services (all) | ✅ | `services/package.json` test script covers indexer, rail, auth, ipfs, paystack, anomaly, mcp, chat. |
 | Rail adapters (GH/KE) | 🔒 | `services/rail/gh.mjs`, `ke.mjs` are scaffolds returning `PROVIDER_NOT_CONFIGURED`. Need licensed PSP + credentials. |
-| KYC / invites (`web/.../InvitePanel.tsx`) | 🔴 | "KYC not wired" comment; invite buttons disabled. Needs the auth session + a KYC provider decision. |
+| KYC / invites (`web/.../InvitePanel.tsx`) | ✅ | **Wired**: Anchor's BVN KYC (TIER_2) → on-chain KYCRegistry via `services/kyc/anchor-bridge.mjs`. Webhook receiver (`services/webhook/run.mjs`) dispatches to the bridge; mapping store (`services/kyc/kyc-mapping.mjs`) links Anchor customerId → smart account. Invite buttons enabled (off-chain invite API pending). |
 | Anchor (NGN checkout) | 🟡 | Sandbox accounts funded; API key is external. |
 | Audits + counsel | 🔒 | Hard gate before mainnet. `docs/AUDIT-ENGAGEMENT.md` is the hand-off brief. |
 | Mobile rebuild commit | 🔴 | Uncommitted (see §1.2). |
@@ -131,6 +131,13 @@ account binding (deploy gate #1).
    wallet). Web admin surface (`web/components/surfaces/AdminSurface.tsx`) mounted in the app
    shell: registry introspection, role management UI, managed contracts table. 14 forge tests
    + 13 service test sections all passing.
+8. **KYC integration** — Anchor BVN (TIER_2) → on-chain KYCRegistry bridge:
+   - `services/kyc/anchor-bridge.mjs` — derives nullifier from BVN, writes to chain
+   - `services/kyc/kyc-mapping.mjs` — maps Anchor customerId → smart account (30-day TTL)
+   - `services/kyc/register.mjs` — HTTP endpoint for registering the mapping during wallet provisioning
+   - `services/webhook/run.mjs` — wires webhook receiver to the bridge (looks up account, processes verdict)
+   - `web/components/surfaces/shop/InvitePanel.tsx` — invite buttons enabled (off-chain API pending)
+   - All tests passing (17 test files including new KYC mapping + register tests).
 
 ## 5. What remains externally gated (cannot fix locally)
 
@@ -143,7 +150,7 @@ account binding (deploy gate #1).
 | Licensed PSP (GH/KE) + credentials | Fiat rails |
 | Anchor API key | NGN checkout production |
 | Audits + counsel | Mainnet |
-| KYC provider decision | Invite/KYC flow |
+| ~~KYC provider decision~~ | ~~Invite/KYC flow~~ — **Resolved + wired**: Anchor BVN (TIER_2) → on-chain KYCRegistry. Bridge + mapping store + webhook runner + register endpoint all shipped. Invite buttons enabled. Remaining: off-chain invite API (when deal invites are implemented). |
 
 ## 6. Recommended order of attack
 

@@ -104,7 +104,7 @@ export default function NewDealFromAgent() {
       <div className="flex items-center justify-between">
         <a href="/" className="inline-flex items-center gap-1 text-sm text-ink-2 hover:text-ink">
           <ArrowLeft size={15} />
-          OpenShop
+          BuyChat
         </a>
         <span className="inline-flex items-center gap-1.5 rounded-lg border border-line px-2 py-1 text-xs text-ink-2">
           <SealCheck size={14} />

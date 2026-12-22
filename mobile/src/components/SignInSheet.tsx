@@ -71,7 +71,7 @@ export function SignInSheet() {
             color: palette.ink,
           }}
         >
-          OpenShop
+          BuyChat
         </Text>
         <Text
           style={{

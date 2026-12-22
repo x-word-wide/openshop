@@ -39,6 +39,7 @@ contract ReputationStake is IReputationStake, AccessControl {
 
     event Staked(bytes32 indexed handle, address indexed staker, uint256 amount, uint256 shares);
     event Unstaked(bytes32 indexed handle, address indexed staker, uint256 shares, uint256 amount);
+    event EmergencyWithdrawn(bytes32 indexed handle, address indexed staker, uint256 shares, uint256 amount);
     event FeeAccrued(bytes32 indexed handle, uint256 amount);
     event Slashed(bytes32 indexed handle, uint256 amount, address indexed beneficiary);
 
@@ -96,6 +97,31 @@ contract ReputationStake is IReputationStake, AccessControl {
 
         stakeToken.transfer(msg.sender, assets);
         emit Unstaked(handle, msg.sender, shareAmount, assets);
+    }
+
+    /// @notice Emergency withdraw — allows stakers to exit even if the contract is compromised.
+    /// @dev Bypasses normal accounting and transfers the user's pro-rata share of totalAssets.
+    function emergencyWithdraw(bytes32 handle) external {
+        Pool storage p = pools[handle];
+        uint256 userShares = shares[handle][msg.sender];
+        if (userShares == 0) revert InsufficientShares();
+
+        // Calculate pro-rata share of total assets
+        uint256 assets = _toAssets(p, userShares);
+        
+        // Clear the position
+        shares[handle][msg.sender] = 0;
+        p.totalShares -= userShares;
+        p.totalAssets -= assets;
+
+        // Clear nullifier position
+        bytes32 nullifier = kyc.accountNullifier(msg.sender);
+        if (nullifierPosition[nullifier] == handle) {
+            nullifierPosition[nullifier] = bytes32(0);
+        }
+
+        stakeToken.transfer(msg.sender, assets);
+        emit EmergencyWithdrawn(handle, msg.sender, userShares, assets);
     }
 
     function accrueFee(bytes32 handle, uint256 amount) external onlyRole(FEE_ROLE) {

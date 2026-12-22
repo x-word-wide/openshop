@@ -18,9 +18,12 @@ CREATE TABLE IF NOT EXISTS ledger_entries (
 CREATE INDEX IF NOT EXISTS ledger_entries_surface_event ON ledger_entries (surface, event);
 CREATE INDEX IF NOT EXISTS ledger_entries_block ON ledger_entries (block);
 
--- Single-row cursor so the scanner resumes from the last indexed block.
+-- Single-row cursor so the scanner resumes from the last indexed block. `scanned_hash`
+-- is the hash of the block at `scanned_to`, used to detect a chain reset (a fresh chain
+-- with the same id would otherwise silently mix two event histories).
 CREATE TABLE IF NOT EXISTS indexer_state (
-  id         boolean PRIMARY KEY DEFAULT true CHECK (id),
-  scanned_to bigint  NOT NULL DEFAULT 0
+  id           boolean PRIMARY KEY DEFAULT true CHECK (id),
+  scanned_to   bigint  NOT NULL DEFAULT 0,
+  scanned_hash text
 );
 INSERT INTO indexer_state (id, scanned_to) VALUES (true, 0) ON CONFLICT (id) DO NOTHING;

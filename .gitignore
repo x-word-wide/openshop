@@ -19,3 +19,11 @@ keystore/
 # Reown skill installer mirrors (canonical copy lives in .agents/skills)
 .claude/
 agent/
+# Off-chain service runtime state (regenerated on run; the chain is the source of truth)
+services/indexer/ledger.json
+services/indexer/.notify-cursor.json
+services/notify/notifications.json
+services/mcp/audit.jsonl
+
+# Scraped Starlink reference data (research artifacts, not code)
+starlink-re/

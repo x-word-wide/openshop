@@ -6,8 +6,8 @@ import { Providers } from "./providers";
 import { AuroraBackground } from "@/components/AuroraBackground";
 
 export const metadata: Metadata = {
-  title: "OpenShop",
-  description: "Programmable multi-milestone escrow on Base",
+  title: "BuyChat",
+  description: "Programmable multi-milestone escrow on Base — by OpenShop",
 };
 
 // Set the theme before hydration to avoid a flash of the wrong palette. Defaults to the
@@ -24,7 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInit }} />
         <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-title" content="OpenShop" />
+        <meta name="apple-mobile-web-app-title" content="BuyChat" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="theme-color" content="#FAF7F2" media="(prefers-color-scheme: light)" />
         <meta name="theme-color" content="#141110" media="(prefers-color-scheme: dark)" />

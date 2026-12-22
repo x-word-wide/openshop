@@ -38,6 +38,7 @@ import {IEAS} from "../src/interfaces/IEAS.sol";
 interface IAccessControlLike {
     function DEFAULT_ADMIN_ROLE() external view returns (bytes32);
     function grantRole(bytes32 role, address account) external;
+    function revokeRole(bytes32 role, address account) external;
 }
 
 /// @notice Deploys the full v1 Shop on-chain core and wires the roles.
@@ -210,6 +211,12 @@ contract Deploy is Script {
     function _manage(AdminRegistry reg, address contract_, bool roleWhitelisted, bytes32 role) internal {
         // The registry must hold DEFAULT_ADMIN_ROLE on the contract to act on its behalf.
         IAccessControlLike(contract_).grantRole(IAccessControlLike(contract_).DEFAULT_ADMIN_ROLE(), address(reg));
+        // Revoke the SENDER's own copy (not vm.addr(PRIVATE_KEY): under forge script --broadcast
+        // the constructor runs as tx.origin, which can differ when PRIVATE_KEY isn't anvil's
+        // account 0). With both holders present, OZ v5 AccessControl's hasRole() is satisfied by
+        // ANY holder, so "deployer still holds DEFAULT_ADMIN" becomes unobservable; registry-only
+        // after this handover.
+        IAccessControlLike(contract_).revokeRole(IAccessControlLike(contract_).DEFAULT_ADMIN_ROLE(), tx.origin);
         reg.register(contract_, roleWhitelisted);
         if (roleWhitelisted) {
             reg.whitelistRole(contract_, role);

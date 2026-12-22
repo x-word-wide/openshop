@@ -169,4 +169,29 @@ contract ReputationStakeTest is Test {
         assertEq(token.balanceOf(bob), 1000 ether);
         assertEq(token.balanceOf(address(reputation)), 0);
     }
+
+    function test_emergencyWithdraw_returnsProRata() public {
+        _stake(alice, HANDLE, 100 ether);
+        _stake(bob, HANDLE, 100 ether);
+
+        // Add some fees to increase totalAssets
+        vm.prank(feeSource);
+        token.approve(address(reputation), 50 ether);
+        vm.prank(feeSource);
+        reputation.accrueFee(HANDLE, 50 ether); // totalAssets -> 250
+
+        // Alice emergency withdraws her pro-rata share (100/200 * 250 = 125)
+        vm.prank(alice);
+        reputation.emergencyWithdraw(HANDLE);
+
+        assertEq(token.balanceOf(alice), 1025 ether); // 1000 - 100 + 125
+        assertEq(reputation.assetsOf(HANDLE, alice), 0);
+        assertEq(reputation.assetsOf(HANDLE, bob), 125 ether); // Bob still has his share
+    }
+
+    function test_emergencyWithdraw_noShares_reverts() public {
+        vm.prank(alice);
+        vm.expectRevert(ReputationStake.InsufficientShares.selector);
+        reputation.emergencyWithdraw(HANDLE);
+    }
 }

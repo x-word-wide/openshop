@@ -183,7 +183,7 @@ export default function AccountScreen() {
               color: palette.ink3,
             }}
           >
-            OpenShop 1.0 · Base Sepolia{"\n"}
+            BuyChat 1.0 · Base Sepolia{"\n"}
             Your keys never leave your device or wallet.
           </Text>
         </View>

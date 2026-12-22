@@ -22,9 +22,11 @@ export const slotTradeAbi = slotTradeAbiJson as Abi;
 // WalletConnect (Reown) project id — from dashboard.reown.com.
 export const WC_PROJECT_ID = "6485812047a9a04d8be5f1474f72a3ab";
 
-// Chain — Base Sepolia (84532), a public testnet.
-export const CHAIN_ID = 84532;
-export const RPC_URL = "https://sepolia.base.org";
+// Chain — Base Sepolia (84532) by default; EXPO_PUBLIC_CHAIN_ID / EXPO_PUBLIC_RPC_URL override 
+// so a local-anvil build can point at http://<lan-ip>:8545 without editing code. 
+export const CHAIN_ID = Number(process.env.EXPO_PUBLIC_CHAIN_ID ?? 84532);
+export const RPC_URL = process.env.EXPO_PUBLIC_RPC_URL || "https://sepolia.base.org";
+
 
 // Service endpoints. `EXPO_PUBLIC_*` values are inlined at build time and are public.
 // On a physical device `localhost` is the phone itself — use your machine's LAN IP.
@@ -33,18 +35,19 @@ export const MCP_URL = process.env.EXPO_PUBLIC_MCP_URL || "http://localhost:3011
 export const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL || "https://openshop.ng";
 export const APP_SCHEME = "openshop";
 
-// Base Sepolia deployment (forge script script/Deploy.s.sol:Deploy --broadcast).
+// Deployed addresses. Defaults below = Base Sepolia; scripts/sync-local-addresses.mjs rewrites 
+// them from the local anvil broadcast (run by scripts/dev.sh). Restore from git for Sepolia. 
 export const CONTRACTS: Record<string, Address> = {
-  escrow: "0xFb128C555925B39D12C6119283103A4777bb3B00",
-  kyc: "0xFEA95aAacC1433aa01967DCD4aF7b1CEdB67dD7e",
-  resolver: "0xc341c46B707008c63cF5990eef5Cd0704923a253",
-  config: "0x14ca0C0c7Bf095bc4AF2255c2b62Fa886C092aC8",
-  policy: "0x9D313e335Dd59EbEAb17B404Ca31A3d1DfdDBF55",
-  foodbarn: "0x73f1741268974233C7fF08273B491f84cf9305E0",
-  mirror: "0x1CA1eF8fFe5a57b16746E55807D242Cf9D81D8fD",
-  slotTrade: "0xd167B5CD6835898465e49A0523e7a7d1816ef772",
-  hubRedemption: "0x42Eb3C4D3f1ce0c4B20D2FA756ddDD2699932B6A",
-  circle: "0xe64dF971e57c8333F677BB6c6e2bc80B047AAADA",
+  escrow: "0x6b39b761b1b64c8c095bf0e3bb0c6a74705b4788",
+  kyc: "0xec827421505972a2ae9c320302d3573b42363c26",
+  resolver: "0x74df809b1dfc099e8cdbc98f6a8d1f5c2c3f66f8",
+  config: "0x3f9a1b67f3a3548e0ea5c9eaf43a402d12b6a273",
+  policy: "0xfd6d23ee2b6b136e34572fc80cbcd33e9787705e",
+  foodbarn: "0x4daf17c8142a483b2e2348f56ae0f2cfdae22cee",
+  mirror: "0xc0bb1650a8ea5ddf81998f17b5319afd656f4c11",
+  slotTrade: "0x1d13ff25b10c9a6741dfdce229073bed652197c7",
+  hubRedemption: "0x24d41dbc3d60d0784f8a937c59fbde51440d5140",
+  circle: "0xc976c932092eccd8f328ffd85066c0c05ed54044",
 };
 
 export const EMPTY_BYTES32 = ("0x" + "0".repeat(64)) as `0x${string}`;

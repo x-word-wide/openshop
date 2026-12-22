@@ -96,12 +96,16 @@ Copy `mobile/.env.example` to `.env.local`:
 EXPO_PUBLIC_INDEXER_URL=http://localhost:3007
 EXPO_PUBLIC_MCP_URL=http://localhost:3011/mcp
 EXPO_PUBLIC_WEB_URL=https://openshop.ng
+# Optional chain override (defaults = Base Sepolia 84532 + sepolia.base.org): 
+# EXPO_PUBLIC_CHAIN_ID=31337 
+# EXPO_PUBLIC_RPC_URL=http://192.168.1.20:8545   # local anvil via LAN IP 
 ```
 
 On a physical device `localhost` is the phone itself. Use your machine's LAN IP for the
 indexer and MCP endpoint, or a tunnel/hosted URL. Contract addresses stay in
 `mobile/src/contracts.ts`; `CONTRACTS.escrow` must equal the MCP's `ESCROW_ADDRESS` or the
-app refuses the sign link.
+app refuses the sign link. (`scripts/dev.sh` + `scripts/sync-local-addresses.mjs` keep both
+sides on the same local-anvil deploy automatically.)
 
 ## 6. Run + verify
 

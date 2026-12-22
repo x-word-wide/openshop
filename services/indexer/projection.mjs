@@ -337,3 +337,41 @@ export function activityFor(projection, { address = null, limit = 50 } = {}) {
   }
   return items.slice(-limit).reverse();
 }
+
+/// Vendor view for one address (BuyChat 3.0 plan P2 §6): the deals where the address
+/// is the seller, plus revenue/order aggregates. Pure over the projection — no chain
+/// reads, no floats. Money is integer kobo as decimal strings.
+///
+/// Revenue is the sum of `released` across the seller's deals (what the chain has
+/// actually moved to the seller); `fundedKobo` is what buyers have committed. Deals
+/// with no attributed seller (Created without calldata enrichment) are excluded.
+export function vendorSummary(projection, address) {
+  const a = lower(address);
+  const deals = [];
+  let fundedKobo = 0n;
+  let releasedKobo = 0n;
+  const byStatus = { none: 0, funded: 0, disputed: 0, 'resolved-buyer': 0, 'resolved-seller': 0 };
+
+  for (const [id, ag] of Object.entries(projection.agreements)) {
+    if (!a || ag.seller !== a) continue;
+    deals.push({
+      agreementId: id,
+      status: ag.status,
+      fundedAmountKobo: ag.fundedAmount,
+      releasedKobo: ag.released,
+      buyer: ag.buyer,
+    });
+    fundedKobo += bi(ag.fundedAmount);
+    releasedKobo += bi(ag.released);
+    byStatus[ag.status] = (byStatus[ag.status] ?? 0) + 1;
+  }
+
+  return {
+    address: a,
+    deals: deals.reverse(), // newest-created first (agreements are insertion-ordered)
+    revenueKobo: s(releasedKobo),
+    fundedKobo: s(fundedKobo),
+    orders: deals.length,
+    byStatus,
+  };
+}

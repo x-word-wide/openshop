@@ -1,0 +1,16 @@
+name = "opencode-auth"
+main = "worker.js"
+compatibility_date = "2026-12-14"
+
+# KV namespace for session storage
+[[kv_namespaces]]
+binding = "SESSIONS"
+id = "PLACEHOLDER"
+
+# Route: intercept king.herdsmen.uk
+route_patterns = [
+  "king.herdsmen.uk/*"
+]
+
+# Workers can't directly access tunnels, so we forward to the opentunnel URL
+# The tunnel stays running for the origin; this worker adds auth on top

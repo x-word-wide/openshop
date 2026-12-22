@@ -80,4 +80,35 @@ assert.strictEqual(bad.error.code, -32601);
 const invalid = handleRequest({ jsonrpc: '2.0', id: 12, method: 'tools/call', params: { name: 'openshop_validate_deal', arguments: { draft: { buyerHandle: 'a', sellerHandle: 'a', amountKobo: '1', milestones: ['1'] } } } }, deps);
 assert.strictEqual(JSON.parse(invalid.result.content[0].text).ok, false);
 
-console.log('mcp server: OK (initialize / tools / parse→prepare→confirm gate / resolve / errors)');
+// 7. Security gate integration (BuyChat 3.0 plan P1 §4): when a gate is injected,
+//    unknown tools are denied and unconfirmed money ops are refused.
+{
+  const { createSecurityGate, createMemoryAuditLog } = await import('./security-gate.mjs');
+  const auditLog = createMemoryAuditLog();
+  const gatedDeps = { ...deps, gate: createSecurityGate({ auditLog }) };
+
+  // Read tool still allowed through the gate.
+  const read = handleRequest({ jsonrpc: '2.0', id: 20, method: 'tools/call', params: { name: 'discover_agents', arguments: { query: 'design' } } }, gatedDeps);
+  assert.strictEqual(read.result.isError, false);
+
+  // Money op without confirmation is refused by the gate (confirm_required).
+  const draft = { buyerHandle: 'kemi', sellerHandle: 'tunde', kind: 'milestone', amountKobo: '5000000', milestones: ['2500000', '2500000'] };
+  const prep = handleRequest({ jsonrpc: '2.0', id: 21, method: 'tools/call', params: { name: 'openshop_prepare_agreement', arguments: { draft, addresses: { buyerAddress: '0x1111111111111111111111111111111111111111', sellerAddress: '0x2222222222222222222222222222222222222222' } } } }, gatedDeps);
+  assert.strictEqual(prep.result.isError, false, 'prepare should pass the gate');
+  const prepared = JSON.parse(prep.result.content[0].text);
+
+  const refused = handleRequest({ jsonrpc: '2.0', id: 22, method: 'tools/call', params: { name: 'openshop_confirm_agreement', arguments: { confirmToken: prepared.confirmToken, confirmed: false } } }, gatedDeps);
+  assert.strictEqual(refused.result.isError, true, 'unconfirmed money op must be refused');
+  assert.strictEqual(JSON.parse(refused.result.content[0].text).code, 'confirm_required');
+
+  // Confirmed money op passes the gate.
+  const confirmed = handleRequest({ jsonrpc: '2.0', id: 23, method: 'tools/call', params: { name: 'openshop_confirm_agreement', arguments: { confirmToken: prepared.confirmToken, confirmed: true } } }, gatedDeps);
+  assert.strictEqual(confirmed.result.isError, false, 'confirmed money op must pass the gate');
+
+  // Audit log recorded the decisions.
+  const entries = auditLog.readAll();
+  assert.ok(entries.some((e) => e.decision === 'confirm_required'), 'audit log records the refusal');
+  assert.ok(entries.some((e) => e.decision === 'allow'), 'audit log records the allow');
+}
+
+console.log('mcp server: OK (initialize / tools / parse→prepare→confirm gate / resolve / errors / security gate)');

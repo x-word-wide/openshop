@@ -377,7 +377,7 @@ export function start() {
   const server = createAuthServer();
   server.listen(PORT, HOST, () => {
     const configured = [
-      google.clientId ? 'google' : null,
+      GOOGLE_CLIENT_ID ? 'google' : null, // use env consts directly — `google` is a factory param default, not in scope here 
       TELEGRAM_BOT_TOKEN ? 'telegram' : null,
       'otp',
     ].filter(Boolean);

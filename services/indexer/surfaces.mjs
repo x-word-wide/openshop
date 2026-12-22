@@ -41,8 +41,12 @@ const TABLE = [
 
 // Deterministic Anvil addresses from `forge script Deploy` (matches web/lib/contracts.ts).
 const ANVIL = {
-  escrow: '0x5FbDB2315678afecb367f032d93F642f64180aa3',
-  foodbarn: '0x5FC8d32690cc91D4c39d9d3abcBD16989F875707',
+
+
+
+
+  escrow: '0x6b39b761b1b64c8c095bf0e3bb0c6a74705b4788',
+  foodbarn: '0x4daf17c8142a483b2e2348f56ae0f2cfdae22cee'
 };
 
 /// Active chain: `CHAIN=sepolia` (or an RPC_URL pointing at Sepolia) selects the live
@@ -70,4 +74,4 @@ export function targets() {
   return surfaces().filter((s) => s.address && s.address !== ZERO);
 }
 
-export default { surfaces, targets, ZERO };
+export default { surfaces, targets, ZERO }

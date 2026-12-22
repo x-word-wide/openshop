@@ -1,12 +1,14 @@
 // OpenShop indexer API — a dependency-free HTTP read layer over the wallet projection.
-// Serves per-address NGN balances + a global activity feed. The ledger is re-read on each
-// request so a running `scan()` (see demo.mjs / run.mjs) is reflected immediately without
-// a restart. Production swaps the JSON ledger for Postgres; the HTTP surface stays the same.
+// Serves per-address NGN balances + a global activity feed + trust scores. The ledger is
+// re-read on each request so a running `scan()` (see demo.mjs / run.mjs) is reflected
+// immediately without a restart. Production swaps the JSON ledger for Postgres; the HTTP
+// surface stays the same.
 import http from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { project, balanceOf, activityFor } from './projection.mjs';
+import { project, balanceOf, activityFor, vendorSummary } from './projection.mjs';
+import { computeTrust, trustGates } from '../trust/trust.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const LEDGER = join(__dirname, 'ledger.json');
@@ -20,6 +22,14 @@ export function loadProjection() {
     scannedTo: ledger.scannedTo ?? '0',
     eventCount: (ledger.events ?? []).length,
   };
+}
+
+/// Load raw ledger events (for the trust engine, which consumes the event stream
+/// directly rather than the projection). Returns [].
+export function loadEvents() {
+  if (!existsSync(LEDGER)) return [];
+  const ledger = JSON.parse(readFileSync(LEDGER, 'utf8'));
+  return ledger.events ?? [];
 }
 
 function json(res, status, body) {
@@ -64,6 +74,30 @@ export function handle(req, res) {
     });
   }
 
+  // Trust scores (off-chain behavioral, computed from the event stream). Read-only.
+  // ?role=buyer|seller (default seller). Returns both roles' profiles + gates.
+  const trust = path.match(/^\/api\/v1\/trust\/(0x[a-fA-F0-9]{40})$/);
+  if (req.method === 'GET' && trust) {
+    const address = trust[1];
+    const role = url.searchParams.get('role') === 'buyer' ? 'buyer' : 'seller';
+    const events = loadEvents();
+    const profile = computeTrust(events, address, role);
+    return send(res, 200, {
+      address,
+      role,
+      profile,
+      gates: trustGates(profile),
+    });
+  }
+
+  // Vendor dashboard (BuyChat 3.0 plan P2 §6): deals where the address is the seller,
+  // plus revenue/order aggregates. Read-only, derived from the projection.
+  const vendor = path.match(/^\/api\/v1\/vendor\/(0x[a-fA-F0-9]{40})$/);
+  if (req.method === 'GET' && vendor) {
+    const { projection } = loadProjection();
+    return send(res, 200, vendorSummary(projection, vendor[1]));
+  }
+
   return send(res, 404, { error: 'not found' });
 }
 
@@ -80,4 +114,4 @@ export function startServer(port = 3007) {
   return server;
 }
 
-export default { loadProjection, handle, startServer };
+export default { loadProjection, loadEvents, handle, startServer };

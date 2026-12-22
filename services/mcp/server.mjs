@@ -213,6 +213,7 @@ export function handleRequest(req, deps = {}) {
     session: deps.session ?? defaultSession,
     resolveHandle: deps.resolveHandle ?? defaultResolveHandle,
     getAgreement: deps.getAgreement ?? ((id) => defaultReadAgreement(id)),
+    gate: deps.gate ?? null, // optional security gate (see security-gate.mjs)
   };
   switch (req?.method) {
     case 'initialize':
@@ -237,6 +238,21 @@ export function handleRequest(req, deps = {}) {
       if (!TOOLS.some((t) => t.name === name)) {
         return { jsonrpc: '2.0', id, error: { code: -32601, message: `Unknown tool: ${name}` } };
       }
+      // Security gate (BuyChat 3.0 plan P1 §4): deny-by-default + confirm-gate for money
+      // ops + audit log. Optional — when no gate is injected the server behaves as before.
+      if (merged.gate) {
+        const decision = merged.gate.check(name, {
+          confirmed: args?.confirmed === true,
+          agent: args?.agent ?? null,
+          args: args ?? {},
+        });
+        if (decision.decision === 'deny') {
+          return fail(id, new ToolError('tool_denied', decision.reason, { tool: name }));
+        }
+        if (decision.decision === 'confirm_required') {
+          return fail(id, new ToolError('confirm_required', decision.reason, { tool: name }));
+        }
+      }
       try {
         const result = callTool(name, args ?? {}, merged);
         if (result && typeof result.then === 'function') {
@@ -258,6 +274,7 @@ export function runStdioServer(options = {}) {
     session: options.session ?? new AgreementSession(),
     resolveHandle: options.resolveHandle ?? defaultResolveHandle,
     getAgreement: options.getAgreement ?? ((id) => defaultReadAgreement(id)),
+    gate: options.gate ?? null, // optional security gate (see security-gate.mjs)
   };
   process.stdin.setEncoding('utf8');
   let buf = '';

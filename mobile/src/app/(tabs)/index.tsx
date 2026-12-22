@@ -92,7 +92,7 @@ export default function HomeScreen() {
                 color: palette.ink,
               }}
             >
-              OpenShop
+              BuyChat
             </Text>
             <Text
               style={{

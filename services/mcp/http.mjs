@@ -18,6 +18,7 @@ import { handleRequest, TOOLS } from './server.mjs';
 import { AgreementSession } from '../chat/tools.mjs';
 import { resolveHandle } from '../chat/resolve.mjs';
 import { readAgreement } from '../chat/chain.mjs';
+import { createSecurityGate, createFileAuditLog } from './security-gate.mjs';
 
 const PORT = Number(process.env.MCP_PORT || 3011);
 const HOST = process.env.MCP_HOST || '127.0.0.1';
@@ -68,8 +69,8 @@ function readBody(req) {
   });
 }
 
-export function createMcpServer({ session = new AgreementSession(), resolve = resolveHandle, getAgreement = readAgreement } = {}) {
-  const deps = { session, resolveHandle: resolve, getAgreement };
+export function createMcpServer({ session = new AgreementSession(), resolve = resolveHandle, getAgreement = readAgreement, gate = null } = {}) {
+  const deps = { session, resolveHandle: resolve, getAgreement, gate };
   return createServer(async (req, res) => {
     setCors(res);
     if (req.method === 'OPTIONS') {
@@ -131,7 +132,14 @@ export function start() {
       'refusing to bind a public MCP endpoint without OPENSHOP_AGENT_TOKEN — set a token or use MCP_HOST=127.0.0.1',
     );
   }
-  const server = createMcpServer();
+  // Security gate enabled by default (BuyChat 3.0 plan P1 §4): deny-by-default +
+  // confirm-gate for money ops + append-only audit log. Set MCP_AUDIT_LOG=off to disable.
+  const auditPath = process.env.MCP_AUDIT_LOG ?? new URL('./audit.jsonl', import.meta.url).pathname;
+  const gate =
+    process.env.MCP_AUDIT_LOG === 'off'
+      ? null
+      : createSecurityGate({ auditLog: createFileAuditLog(auditPath) });
+  const server = createMcpServer({ gate });
   server.listen(PORT, HOST, () => {
     const auth = TOKEN ? 'bearer token required' : 'loopback only (no token set)';
     process.stdout.write(`openshop-agent MCP on http://${HOST}:${PORT}/mcp — ${auth}\n`);

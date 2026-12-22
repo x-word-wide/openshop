@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { decodeEventLog, type Address, type Hex } from "viem";
-import { CheckCircle, Warning, Timer } from "@phosphor-icons/react";
+import { CheckCircle, Warning, Timer, ArrowRight } from "@phosphor-icons/react";
 import { escrowAbi, CONTRACTS, EMPTY_BYTES32 } from "@/lib/contracts";
 import { useChain } from "@/lib/useChain";
 import { nairaToKobo, formatNaira } from "@/lib/money-format";
@@ -306,6 +307,12 @@ export default function DealsSurface() {
             action={<StatusPill icon={meta.icon} tone={meta.tone}>{meta.label}</StatusPill>}
           />
           <p className="mt-2 break-all font-mono text-xs text-ink-2">{agreementId}</p>
+          <Link
+            href={`/deal/${agreementId}`}
+            className="mt-2 inline-flex items-center gap-1.5 text-sm text-accent hover:underline"
+          >
+            Open deal timeline <ArrowRight size={14} />
+          </Link>
 
           <div className="mt-4">
             <MoneyState

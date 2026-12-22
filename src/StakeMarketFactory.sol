@@ -90,6 +90,7 @@ contract StakeMarketFactory is AccessControl, ReentrancyGuard {
     event MarketResolved(bytes32 indexed marketId, bool outcome);
     event MarketAsserted(bytes32 indexed marketId, bytes32 indexed assertionId, bool outcome);
     event BondSlashed(bytes32 indexed marketId, address indexed beneficiary, uint256 amount);
+    event BondRefunded(bytes32 indexed marketId, address indexed creator, uint256 amount);
     event Committed(bytes32 indexed marketId, address indexed committer, bytes32 commitmentHash);
     event Revealed(bytes32 indexed marketId, address indexed committer, bool direction, uint256 amount);
     event Forfeited(bytes32 indexed marketId, uint256 amount);
@@ -347,6 +348,7 @@ contract StakeMarketFactory is AccessControl, ReentrancyGuard {
             uint256 bond = m.bond;
             m.bond = 0;
             collateral.transfer(m.creator, bond);
+            emit BondRefunded(marketId, m.creator, bond);
         }
 
         // Forfeit unrevealed commitments to the treasury (§4.7 "unrevealed picks forfeit").

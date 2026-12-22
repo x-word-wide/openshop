@@ -21,8 +21,8 @@ import {
   verifyPayload,
 } from "../src/agreement-link.ts";
 
-// The MCP default escrow (services/chat/chain.mjs) — Base Sepolia.
-const ESCROW = "0xFb128C555925B39D12C6119283103A4777bb3B00";
+// The MCP default escrow (services/chat/chain.mjs) — honors ESCROW_ADDRESS like the server does.
+const ESCROW = process.env.ESCROW_ADDRESS || "0xFb128C555925B39D12C6119283103A4777bb3B00";
 const BUYER = "0x1111111111111111111111111111111111111111";
 const SELLER = "0x2222222222222222222222222222222222222222";
 

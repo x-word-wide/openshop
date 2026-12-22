@@ -55,7 +55,7 @@ typography, the Shop (Deals/Rentals/Swaps/Tasks), Stake and Food Barn surfaces, 
 agent rail, and the trust-first money UX (money-state flow, release warning, approvals,
 commissions, cancellation sheet). See `web/README.md`.
 
-**Tests:** `forge test` — 261 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets + AMM + post-completion disputes + commissions + deal engine + rentals + swaps + tasks + subscriptions + jurors + paymaster + secondary-trading policy + Seaport Zone).
+**Tests:** `forge test` — 284 passing (unit + fuzz + handler-based invariant + smart-account/recovery + reputation staking + stake markets + AMM + post-completion disputes + commissions + deal engine + rentals + swaps + tasks + subscriptions + jurors + paymaster + secondary-trading policy + Seaport Zone).
 
 ## Layout
 
@@ -91,10 +91,19 @@ Four layers, never to be confused:
 ## Commands
 
 ```sh
+./scripts/dev.sh        # one-command local stack: anvil + deploy + indexer/mcp/auth/admin/kyc/notify + web (:3000)
+                        # logs in /tmp/openshop-dev; stop services with `kill $(cat /tmp/openshop-dev/*.pid)`
 forge build          # compile
-forge test           # run the full suite (261 tests)
+forge test           # run the full suite (284 tests)
 cd web && npm install && npm run dev   # web app (set NEXT_PUBLIC_RPC_URL)
 ```
+
+Local-chain notes: a fresh anvil has no EntryPoint v0.8 at the canonical address, so
+`dev.sh` deploys it first (`script/DeployEntryPoint.s.sol`) and passes `ENTRY_POINT=` to the
+main deploy. Anvil restarts shift deterministic addresses — `scripts/sync-local-addresses.mjs`
+re-syncs `web/.env.local`, `services/indexer/surfaces.mjs` and `mobile/src/contracts.ts` from
+the broadcast after every deploy. Mobile defaults to Base Sepolia in git; `dev.sh` repoints it
+at anvil via `mobile/.env.local` (`EXPO_PUBLIC_CHAIN_ID/RPC_URL`) — comment those out to go back.
 
 Off-chain service tests:
 
@@ -102,7 +111,15 @@ Off-chain service tests:
 cd services && node indexer/projection.test.mjs
 cd services && node rail/adapters.test.mjs
 cd services && node auth/auth.test.mjs
+cd services && node auth/http.test.mjs
+cd services && node admin/http.test.mjs
+cd services && node kyc/http.test.mjs
+cd services && node ipfs/contenthash.test.mjs
+cd services && node paystack/webhook.test.mjs
+cd services && node anomaly/anomaly-detector.test.mjs
+cd services && node mcp/agent-registry.test.mjs
 cd services && node mcp/tools.test.mjs && node mcp/server.test.mjs
+cd services && node chat/agent.test.mjs && node chat/chain.test.mjs
 # or all of them:
 cd services && npm test
 ```

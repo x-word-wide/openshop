@@ -40,14 +40,15 @@
     "access": "public"
   },
   "scripts": {
-    "test": "node indexer/projection.test.mjs && node rail/adapters.test.mjs && node auth/auth.test.mjs && node auth/http.test.mjs && node admin/http.test.mjs && node kyc/http.test.mjs && node ipfs/contenthash.test.mjs && node paystack/webhook.test.mjs && node anomaly/anomaly-detector.test.mjs && node mcp/agent-registry.test.mjs && node mcp/tools.test.mjs && node mcp/server.test.mjs && node chat/agent.test.mjs && node chat/chain.test.mjs",
+    "test": "node indexer/projection.test.mjs && node rail/adapters.test.mjs && node auth/auth.test.mjs && node auth/http.test.mjs && node admin/http.test.mjs && node kyc/http.test.mjs && node kyc/anchor-bridge.test.mjs && node kyc/kyc-mapping.test.mjs && node kyc/register.test.mjs && node ipfs/contenthash.test.mjs && node paystack/webhook.test.mjs && node anomaly/anomaly-detector.test.mjs && node mcp/agent-registry.test.mjs && node mcp/tools.test.mjs && node mcp/server.test.mjs && node mcp/security-gate.test.mjs && node chat/agent.test.mjs && node chat/chain.test.mjs && node notify/notify.test.mjs && node trust/trust.test.mjs",
     "test:mcp": "node mcp/agent-registry.test.mjs && node mcp/tools.test.mjs && node mcp/server.test.mjs",
     "prepublishOnly": "npm test",
     "mcp": "node mcp/run.mjs",
     "mcp:http": "node mcp/http.mjs",
     "auth:http": "node auth/http.mjs",
     "admin:http": "node admin/http.mjs",
-    "kyc:http": "node kyc/http.mjs"
+    "kyc:http": "node kyc/http.mjs",
+    "notify:http": "node notify/run.mjs"
   },
   "dependencies": {
     "viem": "2.21.19",

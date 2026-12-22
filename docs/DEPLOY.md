@@ -29,6 +29,12 @@ sole `RECEIPT_MIRROR_ROLE`, the admin revokes its own credit power, and the KYC 
 + policy adapter are set. The deterministic Anvil addresses in `web/lib/contracts.ts` are
 only for local dev — override them with the Sepolia deploy.
 
+Local anvil caveat: a fresh chain has no EntryPoint v0.8 at the canonical address, so
+`./scripts/dev.sh` deploys it first (`script/DeployEntryPoint.s.sol`) and passes
+`ENTRY_POINT=` to `Deploy.s.sol`. Each anvil restart shifts the deterministic addresses;
+`node scripts/sync-local-addresses.mjs` re-syncs web/.env.local, the indexer surfaces map
+and mobile/src/contracts.ts from the broadcast (dev.sh runs it automatically).
+
 ## 2. Wire live UMA disputes
 
 **Input needed:** USDC on Base + a treasury willing to post the assertion bond.

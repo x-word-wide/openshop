@@ -29,7 +29,7 @@ contract StakeAMMTest is Test {
     function _buy(address taker, bool direction, uint256 amount) internal returns (uint256 shares) {
         vm.startPrank(taker);
         collateral.approve(address(amm), amount);
-        shares = amm.buy(direction, amount);
+        shares = amm.buy(direction, amount, 0); // minShares = 0 for tests
         vm.stopPrank();
     }
 
@@ -66,7 +66,7 @@ contract StakeAMMTest is Test {
     function test_buy_requiresAmount() public {
         vm.startPrank(trader);
         vm.expectRevert(StakeAMM.ZeroAmount.selector);
-        amm.buy(true, 0);
+        amm.buy(true, 0, 0);
         vm.stopPrank();
     }
 
@@ -79,5 +79,56 @@ contract StakeAMMTest is Test {
         uint256 shares = _buy(trader2, false, 10 ether);
         assertGt(shares, 18 ether);
         assertLt(shares, 20 ether);
+    }
+
+    function test_removeLiquidity_returnsCollateral() public {
+        vm.startPrank(lp);
+        amm.removeLiquidity(50 ether);
+        vm.stopPrank();
+        
+        assertEq(amm.yesReserve(), 50 ether);
+        assertEq(amm.noReserve(), 50 ether);
+        assertEq(collateral.balanceOf(lp), 950 ether); // 1000 - 100 + 50
+    }
+
+    function test_removeLiquidity_insufficient_reverts() public {
+        vm.startPrank(lp);
+        vm.expectRevert(StakeAMM.InsufficientLiquidity.selector);
+        amm.removeLiquidity(200 ether); // more than reserves
+        vm.stopPrank();
+    }
+
+    function test_withdrawFees_transfersCollateral() public {
+        _buy(trader, true, 10 ether);
+        uint256 fees = amm.totalFeeShares();
+        assertGt(fees, 0);
+        
+        uint256 treasuryBalanceBefore = collateral.balanceOf(amm.treasury());
+        amm.withdrawFees();
+        uint256 treasuryBalanceAfter = collateral.balanceOf(amm.treasury());
+        
+        assertEq(treasuryBalanceAfter, treasuryBalanceBefore + fees);
+        assertEq(amm.totalFeeShares(), 0);
+    }
+
+    function test_withdrawFees_zero_reverts() public {
+        vm.expectRevert(StakeAMM.ZeroAmount.selector);
+        amm.withdrawFees();
+    }
+
+    function test_buy_slippageProtection_reverts() public {
+        vm.startPrank(trader);
+        collateral.approve(address(amm), 10 ether);
+        vm.expectRevert(StakeAMM.SlippageExceeded.selector);
+        amm.buy(true, 10 ether, 100 ether); // minShares way too high
+        vm.stopPrank();
+    }
+
+    function test_buy_slippageProtection_passes() public {
+        vm.startPrank(trader);
+        collateral.approve(address(amm), 10 ether);
+        uint256 shares = amm.buy(true, 10 ether, 18 ether); // minShares = 18
+        assertGt(shares, 18 ether);
+        vm.stopPrank();
     }
 }

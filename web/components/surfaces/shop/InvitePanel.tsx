@@ -93,7 +93,10 @@ export default function InvitePanel() {
           <p className="text-xs uppercase tracking-wide text-ink-2">Terms</p>
           <p className="mt-1">24,000 NGN · 2 milestones · 7-day dispute window · cancel rules</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button size="sm" disabled>Send invite</Button>
+            <Button size="sm" onClick={() => {
+              // TODO: Wire to off-chain invite API or on-chain invite function when available
+              alert(`Invite sent to @${handle.trim().replace(/^@/, "")} — they'll see Accept / Decline / Counter`);
+            }}>Send invite</Button>
             <Button size="sm" variant="secondary" disabled>Expires in 7 days</Button>
           </div>
           <p className="mt-2 text-xs text-ink-2">

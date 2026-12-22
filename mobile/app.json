@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "OpenShop",
+    "name": "BuyChat",
     "slug": "mobile",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -12,7 +12,7 @@
       "bundleIdentifier": "com.anonymous.mobile",
       "appleTeamId": "5KB66VZ87Y",
       "infoPlist": {
-        "NSFaceIDUsageDescription": "OpenShop uses Face ID to protect the key that signs your escrow transactions.",
+        "NSFaceIDUsageDescription": "BuyChat uses Face ID to protect the key that signs your escrow transactions.",
         "LSApplicationQueriesSchemes": [
           "metamask",
           "trust"
@@ -21,7 +21,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#08090A",
+        "backgroundColor": "#B04A2F",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -39,11 +39,11 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F6F7F8",
+          "backgroundColor": "#FAF7F2",
           "image": "./assets/splash-icon.png",
           "imageWidth": 140,
           "dark": {
-            "backgroundColor": "#08090A",
+            "backgroundColor": "#141110",
             "image": "./assets/splash-icon-dark.png"
           }
         }
@@ -57,7 +57,7 @@
       [
         "expo-secure-store",
         {
-          "faceIDPermission": "OpenShop uses Face ID to protect the key that signs your escrow transactions."
+          "faceIDPermission": "BuyChat uses Face ID to protect the key that signs your escrow transactions."
         }
       ]
     ]
