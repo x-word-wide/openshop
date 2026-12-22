@@ -37,10 +37,13 @@ export async function createPasskey(name = "OpenShop"): Promise<PasskeyCredentia
   const credential = await createCredential({ name });
   // `webauthn-p256` types `response` as the base AuthenticatorResponse; the concrete
   // creation response is AuthenticatorAttestationResponse, which carries getPublicKey().
-  const rawPublicKey = new Uint8Array(
-    (credential.raw.response as AuthenticatorAttestationResponse).getPublicKey() as ArrayBuffer,
-  );
-  const { x, y } = await parseCredentialPublicKey(rawPublicKey);
+  // TS lib.dom now types getPublicKey() as Uint8Array<ArrayBuffer>; webauthn-p256 wants
+  // ArrayBuffer (same bytes) — go through unknown to dodge the narrowed-never intersection.
+  const pubKey = (credential.raw.response as AuthenticatorAttestationResponse).getPublicKey() as unknown;
+  const buf = pubKey instanceof Uint8Array
+    ? pubKey.slice().buffer
+    : (pubKey as ArrayBuffer);
+  const { x, y } = await parseCredentialPublicKey(buf);
   return { id: credential.id, x, y };
 }
 
