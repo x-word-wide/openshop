@@ -26,6 +26,7 @@
     "nativewind": "^4.2.7",
     "phosphor-react-native": "^3.0.6",
     "react": "19.3.0",
+    "react-dom": "19.3.0",
     "react-native": "0.88.2",
     "react-native-gesture-handler": "~3.3.0",
     "react-native-get-random-values": "^2.1.0",

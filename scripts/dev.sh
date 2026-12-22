@@ -111,5 +111,5 @@ echo "web        → http://localhost:3000   LAN: http://${LAN_IP}:3000 (EXPO_PU
 echo "" 
 
 # Services stay up after this shell exits; stop with: kill $(cat $LOGS/*.pid) and `pkill -f anvil`. 
-cd web && npx next dev -H 0.0.0.0 -p 3000 # -H 0.0.0.0 (not the LAN IP) so it answers on BOTH localhost and LAN — mobile/.env.local points devices at the LAN IP. 
+cd web && npx next dev --webpack -H 0.0.0.0 -p 3000 # -H 0.0.0.0 (not the LAN IP) so it answers on BOTH localhost and LAN — mobile/.env.local points devices at the LAN IP. 
 

@@ -2,32 +2,49 @@
   "name": "openshop-web",
   "version": "0.1.0",
   "private": true,
+  "// security-notes": [
+    "next/react/react-dom pinned exact (repo style); next must stay >=16.5.3 for the Dec-2026 CVE wave (Oct RCEs + Dec release).",
+    "--webpack flags kept: next.config.mjs uses webpack hooks (x402/logger stubs, DefinePlugin) that Turbopack ignores; revisit when migrating config to turbopack.resolveAlias.",
+    "next lint removed in 16 -> eslint flat config (eslint.config.mjs) via eslint-config-next@16.",
+    "viem/wagmi/rainbowkit bumped past the Oct-2026 npm supply-chain wave fixes (ws/zod/elliptic/query-string etc.).",
+    "@types/react stays on 18 until we deliberately move to React 19."
+  ],
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "lint": "next lint",
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit"
   },
+  "// deps-note": [
+    "@types/react stays on 18 until we deliberately move to React 19.",
+    "postcss/tailwind pins stay: tailwind 3 requires postcss 8.4.x; next bundled postcss is internal."
+  ],
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
-    "@rainbow-me/rainbowkit": "^2.1.7",
+    "@rainbow-me/rainbowkit": "^2.2.0",
     "@tanstack/react-query": "^5.108.4",
     "encoding": "0.1.14",
     "geist": "^1.9.2",
-    "next": "14.2.15",
+    "next": "16.5.3",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "viem": "^2.21.19",
-    "wagmi": "^2.12.25",
+    "viem": "^2.58.15",
+    "wagmi": "^2.19.0",
     "webauthn-p256": "0.0.10"
   },
+  "// devdeps-note": [
+    "@types/react stays on 18 until we deliberately move to React 19.",
+    "postcss/tailwind pins stay: tailwind 3 requires postcss 8.4.x; next bundled postcss is internal."
+  ],
   "devDependencies": {
-    "@types/node": "20.14.15",
-    "@types/react": "18.3.5",
-    "@types/react-dom": "18.3.0",
-    "autoprefixer": "10.4.20",
-    "postcss": "8.4.47",
-    "tailwindcss": "3.4.13",
-    "typescript": "5.5.4"
+    "@types/node": "^22.10.0",
+    "@types/react": "^18.3.5",
+    "@types/react-dom": "^18.3.0",
+    "autoprefixer": "^10.4.20",
+    "eslint": "^9.17.0",
+    "eslint-config-next": "^16.5.3",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.5.4"
   }
 }

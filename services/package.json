@@ -51,7 +51,7 @@
     "notify:http": "node notify/run.mjs"
   },
   "dependencies": {
-    "viem": "2.21.19",
+    "viem": "^2.58.15",
     "socks-proxy-agent": "8.0.5"
   }
 }
