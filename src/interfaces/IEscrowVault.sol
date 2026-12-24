@@ -36,6 +36,7 @@ interface IEscrowVault {
         uint256 releasedAmount; // cumulative released milestone amount
         uint256 autoReleaseAt; // public release timer (decoupled from dueDateHash)
         uint256 disputeWindowSeconds;
+        uint256 createdAt; // creation timestamp — starts the unfunded-TTL clock (gap fix #1)
         bytes32 termsHash; // IPFS contenthash of terms
         uint8 version; // optimistic lock
         Status status;
@@ -71,6 +72,14 @@ interface IEscrowVault {
 
     /// @notice authority: UMA OOv3 assertion callback ONLY. Single winner (I6).
     function resolveDispute(bytes32 agreementId, bool buyerWins) external;
+
+    // ---- anti-stuck paths (gap fixes; see EscrowVault.sol §anti-stuck) ----
+
+    /// @notice Sweep a created-but-never-funded agreement past `unfundedTtl`. Either party. Zero-value transition.
+    function cancelUnfunded(bytes32 agreementId) external;
+
+    /// @notice Buyer pulls the refund owed after a buyer-wins dispute (pull-based; claim-gated).
+    function claimRefund(bytes32 agreementId) external;
 
     /// @notice the funded amount (kobo) an agreement must be credited with.
     function fundedAmountOf(bytes32 agreementId) external view returns (uint256);

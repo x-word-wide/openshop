@@ -247,6 +247,14 @@ function applyEscrow(agreements, e) {
     case 'Resolved':
       a.status = e.args.buyerWins ? 'resolved-buyer' : 'resolved-seller';
       break;
+    case 'RefundDue': // gap fix #3: buyer-wins dispute → kobo claimable via claimRefund (pull-based) 
+      a.status = 'refund-due';
+      a.refundable = s(e.args.amount);
+      break;
+    case 'RefundClaimed': // pull executed — the mirror leg can now settle off-chain against this event 
+      a.refunded = s(e.args.amount); // direction already carried by Resolved (buyerWins) above; amount is exact kobo 
+      delete a.refundable;
+      break;
     default:
       break;
   }

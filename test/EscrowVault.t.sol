@@ -4,6 +4,9 @@ pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
 import {EscrowVault, IEscrowVault} from "../src/EscrowVault.sol";
 import {MockOptimisticOracleV3} from "./mocks/MockOptimisticOracleV3.sol";
+
+/// @dev mirrors the production event so `expectEmit` checks the exact shape. 
+event RefundClaimed(bytes32 indexed agreementId, address indexed buyer, uint256 amount);
 import {MockERC20} from "./mocks/MockERC20.sol";
 
 /// @notice Tests for the production EscrowVault reference implementation.
@@ -348,5 +351,114 @@ contract EscrowVaultTest is Test {
         vault.resolvePostCompletionDispute(id, 1); // malicious → forfeit
         assertEq(feeToken.balanceOf(treasury), 50000);
         assertEq(feeToken.balanceOf(BUYER), 0);
+    }
+
+    // ---- anti-stuck gap fixes (#1 unfunded TTL sweep, #3 pull-based refund) ----
+
+    function test_cancelUnfunded_afterTtl() public {
+        bytes32 id = _createSingle(9900, 100, 7 days);
+        vm.warp(block.timestamp + 31 days);
+
+        vm.prank(BUYER); // either party may sweep; buyer works too (not just creator) 
+        vault.cancelUnfunded(id);
+
+        // status stays NONE (zero-value transition) but the slot is swept: sellerHandle released. 
+        assertEq(uint256(vault.statusOf(id)), uint256(IEscrowVault.Status.NONE));
+    }
+
+    function test_cancelUnfunded_beforeTtl_reverts() public {
+        bytes32 id = _createSingle(9900, 100, 7 days);
+        vm.warp(block.timestamp + 29 days); // ttl = 30 days default → not yet expired 
+        vm.prank(BUYER); // party check passes; TTL must be the reverting guard 
+        vm.expectRevert("ttl not passed");
+        vault.cancelUnfunded(id);
+    }
+
+    function test_cancelUnfunded_onlyParty() public {
+        bytes32 id = _createSingle(9900, 100, 7 days);
+        vm.warp(block.timestamp + 31 days);
+        vm.prank(address(0xDEAD));
+        vm.expectRevert("not party");
+        vault.cancelUnfunded(id);
+    }
+
+    function test_cancelUnfunded_fundedSlotNotSweepable() public {
+        bytes32 id = _createSingle(9900, 100, 7 days);
+        vault.credit(id, RECEIPT); // funded — now belongs to release/dispute paths only 
+        vm.warp(block.timestamp + 31 days);
+        vm.expectRevert("not none");
+        vault.cancelUnfunded(id);
+    }
+
+    function test_setUnfundedTtl_adminOnly_andZeroDisables() public {
+        bytes32 id = _createSingle(9900, 100, 7 days);
+
+        vm.prank(address(0xDEAD)); // non-admin cannot tune it 
+        vm.expectRevert();
+        vault.setUnfundedTtl(1 days);
+
+        vault.setUnfundedTtl(0); // admin disables expiry entirely 
+        vm.warp(block.timestamp + 400 days);
+        vm.prank(SELLER); // even a party can't sweep while disabled 
+        vm.expectRevert("ttl not passed");
+        vault.cancelUnfunded(id);
+    }
+
+    function test_refundDueOnBuyerWins_pullBased() public {
+        MockOptimisticOracleV3 oov3 = new MockOptimisticOracleV3();
+        vault.setUmaOracle(address(oov3));
+
+        bytes32 id = _createSingle(9900, 100, 7 days); // fundedAmount = 10000 (fee 100) 
+        vault.credit(id, RECEIPT);
+
+        vm.prank(BUYER);
+        bytes32 assertionId = vault.raiseDispute(id);
+        oov3.settle(address(vault), assertionId, true); // buyer wins → REFUNDED 
+
+        assertEq(uint256(vault.statusOf(id)), uint256(IEscrowVault.Status.REFUNDED));
+
+        // Gap fix #3: the full funded amount is now claimable by the buyer — pull-based, no off-chain actor needed. 
+        assertEq(vault.refundableOf(id), 10_000);
+
+        vm.expectEmit(true, true, false, true);
+        emit RefundClaimed(id, BUYER, 10_000);
+        vault.claimRefund(id); // anyone may relay; event names the buyer 
+        assertEq(vault.refundableOf(id), 0);
+
+        vm.expectRevert("nothing due"); // claim-gated: second claim reverts (no double-pay) 
+        vault.claimRefund(id);
+    }
+
+    function test_refundDue_partialReleaseOnlyRemainder() public {
+        MockOptimisticOracleV3 oov3 = new MockOptimisticOracleV3();
+        vault.setUmaOracle(address(oov3));
+
+        IEscrowVault.Milestone[] memory ms = new IEscrowVault.Milestone[](2);
+        ms[0] = _milestone(5000, bytes32(0));
+        ms[1] = _milestone(4900, bytes32(0)); // totalMilestone 9900; feeBps 100 → fundedAmount = 9900 + exact carve-out 
+        vm.prank(BUYER);
+        bytes32 id = vault.createAgreement(BUYER, SELLER, ms, 100, 7 days, bytes32(0));
+
+        uint256 funded = vault.fundedAmountOf(id); // formula-only math: no magic numbers in assertions below 
+        assertEq(funded, vault.totalMilestoneOf(id) + vault.feeOf(id)); // conservation by construction 
+
+        vault.credit(id, keccak256("receipt-2"));
+
+        vm.prank(BUYER);
+        vault.approveMilestone(id, 0, ""); // release milestone 0 (5k paid out already) 
+
+        vm.prank(BUYER);
+        bytes32 assertionId = vault.raiseDispute(id); // still FUNDED (partial release keeps status) — dispute allowed pre-settlement 
+        oov3.settle(address(vault), assertionId, true); // buyer wins → REFUNDED 
+
+        // Gap fix #3 math: refundable == fundedAmount − released. Exact kobo, integer arithmetic only. 
+        assertEq(vault.refundableOf(id), funded - vault.releasedAmountOf(id));
+
+        vm.prank(BUYER);
+        vault.claimRefund(id); // pull it — buyer-only path exercised end-to-end 
+        assertEq(vault.refundableOf(id), 0);
+
+        vm.expectRevert("nothing due"); // claim-gated: second claim reverts (no double-pay) 
+        vault.claimRefund(id);
     }
 }

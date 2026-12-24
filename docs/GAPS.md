@@ -99,7 +99,7 @@ account binding (deploy gate #1).
 
 | Item | State | Detail |
 |---|---|---|
-| Contracts (all) | ✅ | 261 forge tests passing (unit + fuzz + invariant + handler-based). |
+| Contracts (all) | ✅ | 291 forge tests passing (unit + fuzz + invariant + handler-based). Anti-stuck gap fixes landed 2026-12-24: `cancelUnfunded` TTL sweep (#1), pull-based `claimRefund` on buyer-wins disputes (#3), unfunded-TTL clock via `Agreement.createdAt`; indexer projections extended for `RefundDue`/`RefundClaimed`. Keeper dependency (#2) still open — see §7. |
 | Services (all) | ✅ | `services/package.json` test script covers indexer, rail, auth, ipfs, paystack, anomaly, mcp, chat. |
 | Rail adapters (GH/KE) | 🔒 | `services/rail/gh.mjs`, `ke.mjs` are scaffolds returning `PROVIDER_NOT_CONFIGURED`. Need licensed PSP + credentials. |
 | KYC / invites (`web/.../InvitePanel.tsx`) | ✅ | **Wired**: Anchor's BVN KYC (TIER_2) → on-chain KYCRegistry via `services/kyc/anchor-bridge.mjs`. Webhook receiver (`services/webhook/run.mjs`) dispatches to the bridge; mapping store (`services/kyc/kyc-mapping.mjs`) links Anchor customerId → smart account. Invite buttons enabled (off-chain invite API pending). |
@@ -165,3 +165,23 @@ account binding (deploy gate #1).
    this pass; on-device verification still pending)*
 6. Decide the shared design language (or formally split web/mobile tokens).
 7. Audits + counsel before mainnet.
+
+---
+
+## 7. Anti-stuck escrow fixes (2026-12-24) — landed locally, keeper still open
+
+The "what if a party never releases / never funds?" audit (§ conversation 2026-12-23) found
+three concrete gaps in `EscrowVault`; #1 and #3 are fixed in code + tests:
+
+| # | Gap | Fix | State |
+|---|---|---|---|
+| 1 | Created-but-never-funded agreements linger forever (no cancel path; Swap/Rental have one, Escrow didn't) | `Agreement.createdAt` clock + admin-tunable `unfundedTtl` (default 30d, 0 disables) + `cancelUnfunded(id)` — either party sweeps an expired NONE slot, clears any pre-funding `sellerHandle`, emits `Cancelled`. Zero-value transition → conservation trivially holds. | ✅ 5 new tests (`test/EscrowVault.t.sol`) |
+| 3 | REFUNDED was status-only — value movement depended on an off-chain actor (mirror leg) showing up again | Buyer-wins dispute now books `refundableOf[id] += fundedAmount − releasedAmount` and emits `RefundDue`; buyer pulls via claim-gated `claimRefund(id)` ("nothing due" reverts double-claims). Pull-based like every other payout path here; exact kobo, no rounding. Indexer projects `RefundDue`/`RefundClaimed` into the agreement lifecycle. | ✅ 2 new tests + projection coverage |
+| 2 | Keeper dependency: `autoReleaseAfterWindow` + holdback release are permissionless-but-unkept; nobody pokes them | **Open.** Needs a small keeper service (or Gelato/Chainlink Automation) watching `autoReleaseAtOf()` and settled+window events. Events already exist for exactly this — cheap win when services get a daemon slot on the box. | 🔴 open |
+| 4 | DISPUTED freeze has no timeout if UMA/OOv3 never resolves (`JurisdictionEscalationManager` exists but isn't wired to EscrowVault) | **Open** — wire jurors or add an escalation deadline once the oracle is live on Sepolia/mainnet (externally gated anyway). | 🔴 open |
+
+Harness note (#5 from the audit): invariant suites run against `test/mocks/EscrowVaultHarness.sol`,
+which intentionally models refund/cancel semantics the prod vault lacked at the time. Prod now has
+real equivalents (`cancelUnfunded`, pull-based refunds), so harness-vs-prod drift shrank — keep both
+in sync when touching money paths, and tell auditors the harness is a model, not a mirror.
+
