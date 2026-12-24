@@ -26,8 +26,9 @@ L2 holds no funds; money threats concentrate in L3 (EscrowVault) and the fiat br
 | 9 | On-time leak to Stake | `dueDateHash`/`proofHash` only pre-settlement, never plaintext dates | (blindness, §4.4) |
 
 **Anti-stuck addendum (2026-12-24):** unfunded agreements expire via `unfundedTtl` +
-`cancelUnfunded` (gap #1); buyer-wins refunds are pull-based through `refundableOf` /
-`claimRefund` instead of depending on an off-chain actor re-showing up (gap #3). Remaining:
+`cancelUnfunded` (gap #1; terminal `CANCELLED`, late credit reverts); buyer-wins refunds are
+pull-based through `refundableOf` / `claimRefund` (gap #3; permissionless relay, event pins
+the buyer, emitted after `Resolved` so projections see `refund-due` → `refunded`). Remaining:
 keeper for auto-release/holdback (#2) and a DISPUTED-resolution deadline (#4) — see GAPS.md §7.
 
 **Residual risks:** UMA DVM capture → mitigated later by KYC one-person-one-vote jurors;

@@ -15,7 +15,8 @@ interface IEscrowVault {
         FUNDED,
         DISPUTED,
         SETTLED,
-        REFUNDED
+        REFUNDED,
+        CANCELLED // unfunded agreement swept after `unfundedTtl` (terminal)
     }
 
     struct Milestone {
@@ -75,10 +76,12 @@ interface IEscrowVault {
 
     // ---- anti-stuck paths (gap fixes; see EscrowVault.sol §anti-stuck) ----
 
-    /// @notice Sweep a created-but-never-funded agreement past `unfundedTtl`. Either party. Zero-value transition.
+    /// @notice Sweep a created-but-never-funded agreement past `unfundedTtl`. Either party.
+    /// Terminal: status becomes CANCELLED, so a late credit cannot revive the slot. No funds move.
     function cancelUnfunded(bytes32 agreementId) external;
 
-    /// @notice Buyer pulls the refund owed after a buyer-wins dispute (pull-based; claim-gated).
+    /// @notice Permissionless relay: emits the refund owed to the buyer after a buyer-wins
+    /// dispute; the event pins the buyer as recipient. Second call reverts ("nothing due").
     function claimRefund(bytes32 agreementId) external;
 
     /// @notice the funded amount (kobo) an agreement must be credited with.

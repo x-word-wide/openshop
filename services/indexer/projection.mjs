@@ -29,6 +29,9 @@ const LABELS = {
     MilestoneReleased: { label: 'Milestone released', amount: (a) => a.amount },
     Disputed: { label: 'Dispute raised', amount: () => null },
     Resolved: { label: 'Dispute resolved', amount: () => null },
+    RefundDue: { label: 'Refund due to buyer', amount: (a) => a.amount },
+    RefundClaimed: { label: 'Refund claimed', amount: (a) => a.amount },
+    Cancelled: { label: 'Unfunded agreement cancelled', amount: () => null },
     HoldbackReleased: { label: 'Holdback released', amount: (a) => a.amount },
     PostDisputeRaised: { label: 'Post-completion dispute raised', amount: () => null },
     PostDisputeResolved: { label: 'Post-completion dispute resolved', amount: () => null },
@@ -245,15 +248,21 @@ function applyEscrow(agreements, e) {
       a.status = 'disputed';
       break;
     case 'Resolved':
-      a.status = e.args.buyerWins ? 'resolved-buyer' : 'resolved-seller';
+      // A buyer-wins resolution emits Resolved before RefundDue; preserve 'refund-due'
+      // if a RefundDue for this agreement was somehow applied first.
+      if (a.status !== 'refund-due') a.status = e.args.buyerWins ? 'resolved-buyer' : 'resolved-seller';
       break;
-    case 'RefundDue': // gap fix #3: buyer-wins dispute → kobo claimable via claimRefund (pull-based) 
+    case 'RefundDue': // gap fix #3: buyer-wins dispute → kobo claimable via claimRefund (pull-based)
       a.status = 'refund-due';
       a.refundable = s(e.args.amount);
       break;
-    case 'RefundClaimed': // pull executed — the mirror leg can now settle off-chain against this event 
-      a.refunded = s(e.args.amount); // direction already carried by Resolved (buyerWins) above; amount is exact kobo 
+    case 'RefundClaimed': // pull executed — the mirror leg can settle off-chain against this event
+      a.status = 'refunded';
+      a.refunded = s(e.args.amount);
       delete a.refundable;
+      break;
+    case 'Cancelled': // unfunded TTL sweep (terminal; no money ever moved)
+      a.status = 'cancelled';
       break;
     default:
       break;

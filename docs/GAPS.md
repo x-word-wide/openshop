@@ -99,7 +99,7 @@ account binding (deploy gate #1).
 
 | Item | State | Detail |
 |---|---|---|
-| Contracts (all) | ✅ | 291 forge tests passing (unit + fuzz + invariant + handler-based). Anti-stuck gap fixes landed 2026-12-24: `cancelUnfunded` TTL sweep (#1), pull-based `claimRefund` on buyer-wins disputes (#3), unfunded-TTL clock via `Agreement.createdAt`; indexer projections extended for `RefundDue`/`RefundClaimed`. Keeper dependency (#2) still open — see §7. |
+| Contracts (all) | ✅ | 291 forge tests passing (unit + fuzz + invariant + handler-based). Anti-stuck gap fixes landed 2026-12-24: `cancelUnfunded` TTL sweep (#1), pull-based `claimRefund` on buyer-wins disputes (#3), unfunded-TTL clock via `Agreement.createdAt`; indexer projections extended for `RefundDue`/`RefundClaimed`/`Cancelled` and web/mobile render `CANCELLED`. Keeper dependency (#2) still open — see §7. |
 | Services (all) | ✅ | `services/package.json` test script covers indexer, rail, auth, ipfs, paystack, anomaly, mcp, chat. |
 | Rail adapters (GH/KE) | 🔒 | `services/rail/gh.mjs`, `ke.mjs` are scaffolds returning `PROVIDER_NOT_CONFIGURED`. Need licensed PSP + credentials. |
 | KYC / invites (`web/.../InvitePanel.tsx`) | ✅ | **Wired**: Anchor's BVN KYC (TIER_2) → on-chain KYCRegistry via `services/kyc/anchor-bridge.mjs`. Webhook receiver (`services/webhook/run.mjs`) dispatches to the bridge; mapping store (`services/kyc/kyc-mapping.mjs`) links Anchor customerId → smart account. Invite buttons enabled (off-chain invite API pending). |
@@ -175,10 +175,21 @@ three concrete gaps in `EscrowVault`; #1 and #3 are fixed in code + tests:
 
 | # | Gap | Fix | State |
 |---|---|---|---|
-| 1 | Created-but-never-funded agreements linger forever (no cancel path; Swap/Rental have one, Escrow didn't) | `Agreement.createdAt` clock + admin-tunable `unfundedTtl` (default 30d, 0 disables) + `cancelUnfunded(id)` — either party sweeps an expired NONE slot, clears any pre-funding `sellerHandle`, emits `Cancelled`. Zero-value transition → conservation trivially holds. | ✅ 5 new tests (`test/EscrowVault.t.sol`) |
-| 3 | REFUNDED was status-only — value movement depended on an off-chain actor (mirror leg) showing up again | Buyer-wins dispute now books `refundableOf[id] += fundedAmount − releasedAmount` and emits `RefundDue`; buyer pulls via claim-gated `claimRefund(id)` ("nothing due" reverts double-claims). Pull-based like every other payout path here; exact kobo, no rounding. Indexer projects `RefundDue`/`RefundClaimed` into the agreement lifecycle. | ✅ 2 new tests + projection coverage |
+| 1 | Created-but-never-funded agreements linger forever (no cancel path; Swap/Rental have one, Escrow didn't) | `Agreement.createdAt` clock + admin-tunable `unfundedTtl` (default 30d, 0 disables) + `cancelUnfunded(id)` — either party sweeps an expired NONE slot, clears any pre-funding `sellerHandle`, emits `Cancelled`. Terminal: moves NONE → `CANCELLED` (no funds ever credited, so nothing moves), so a late `credit` reverts and the sweep can't be replayed. | ✅ 5 new tests (`test/EscrowVault.t.sol`) |
+| 3 | REFUNDED was status-only — value movement depended on an off-chain actor (mirror leg) showing up again | Buyer-wins dispute books `refundableOf[id] += fundedAmount − releasedAmount`, emits `Resolved` then `RefundDue`, and `claimRefund(id)` is a permissionless relay whose `RefundClaimed` event pins the buyer as recipient ("nothing due" reverts double-claims). Pull-based; exact kobo, no rounding. Indexer projects `RefundDue`/`RefundClaimed`/`Cancelled` into the agreement lifecycle (`refund-due` → `refunded`, `cancelled`). | ✅ 2 new tests + projection coverage (incl. event order) |
 | 2 | Keeper dependency: `autoReleaseAfterWindow` + holdback release are permissionless-but-unkept; nobody pokes them | **Open.** Needs a small keeper service (or Gelato/Chainlink Automation) watching `autoReleaseAtOf()` and settled+window events. Events already exist for exactly this — cheap win when services get a daemon slot on the box. | 🔴 open |
 | 4 | DISPUTED freeze has no timeout if UMA/OOv3 never resolves (`JurisdictionEscalationManager` exists but isn't wired to EscrowVault) | **Open** — wire jurors or add an escalation deadline once the oracle is live on Sepolia/mainnet (externally gated anyway). | 🔴 open |
+| 5 | Uphold on a post-completion dispute (`resolvePostCompletionDispute` ruling 0) sets `holdbackForfeited`/`holdbackReleased` but books no pull credit for the raiser — settlement still relies on the off-chain leg reading `PostDisputeResolved` + `holdbackOf` | **Open** — needs a general payee credit (raiser may be buyer or seller) or a dedicated claim path, same pull pattern as `claimRefund`. | 🔴 open |
+| 6 | Client action buttons for `cancelUnfunded` / `claimRefund` aren't wired in web/mobile yet (states + projections render; relay/keeper or `cast` can call them) | **Open** — small UI follow-up once action panels are extended. | 🔴 open |
+
+Review notes (2026-12-24): first pass of #1/#3 had `cancelUnfunded` leave status NONE (so a late
+`credit` could revive a "cancelled" slot), emitted `RefundDue` before `Resolved` (projection overwrote
+`refund-due` with `resolved-buyer`), mixed up buyer-only vs relay semantics in `claimRefund`, and
+lacked projection tests. All fixed in the follow-up commit: terminal `CANCELLED` enum value,
+`Resolved`→`RefundDue` ordering (projection also tolerates out-of-order), explicit permissionless
+relay with buyer pinned in `RefundClaimed`, projection tests incl. order + cancellation, and
+web/mobile `CANCELLED` handling. Note `CANCELLED = 5` is appended to `IEscrowVault.Status` so prior
+numeric values are unchanged; clients must map 5 → Cancelled.
 
 Harness note (#5 from the audit): invariant suites run against `test/mocks/EscrowVaultHarness.sol`,
 which intentionally models refund/cancel semantics the prod vault lacked at the time. Prod now has

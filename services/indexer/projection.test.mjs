@@ -117,4 +117,31 @@ const buyerVendor = vendorSummary(vp, BUYER);
 assert.strictEqual(buyerVendor.orders, 1); // 0xV3 only
 assert.strictEqual(buyerVendor.revenueKobo, '0'); // nothing released on 0xV3
 
-console.log('projection: OK (FoodBarn balance + refund reset + escrow attribution + locked balance + vendor summary)');
+// 13. Anti-stuck escrow projections: buyer-wins refund path, order sensitivity, cancellation.
+const refundBase = [
+  { surface: 'escrow', event: 'Created', args: { agreementId: '0xAgR', fundedAmount: '10000', fee: '100', buyer: BUYER, seller: SELLER }, block: '30', tx: '0x30' },
+  { surface: 'escrow', event: 'Funded', args: { agreementId: '0xAgR', receiptNonce: '0x9', amount: '10000' }, block: '30', tx: '0x31' },
+  { surface: 'escrow', event: 'Disputed', args: { agreementId: '0xAgR', assertionId: '0xa1' }, block: '31', tx: '0x32' },
+  { surface: 'escrow', event: 'Resolved', args: { agreementId: '0xAgR', buyerWins: true }, block: '32', tx: '0x33' },
+  { surface: 'escrow', event: 'RefundDue', args: { agreementId: '0xAgR', amount: '10000' }, block: '32', tx: '0x33' },
+];
+const rp = project(refundBase);
+assert.strictEqual(rp.agreements['0xAgR'].status, 'refund-due');
+assert.strictEqual(rp.agreements['0xAgR'].refundable, '10000');
+
+const claimed = project([...refundBase, { surface: 'escrow', event: 'RefundClaimed', args: { agreementId: '0xAgR', buyer: BUYER, amount: '10000' }, block: '33', tx: '0x34' }]);
+assert.strictEqual(claimed.agreements['0xAgR'].status, 'refunded');
+assert.strictEqual(claimed.agreements['0xAgR'].refunded, '10000');
+assert.strictEqual('refundable' in claimed.agreements['0xAgR'], false);
+
+// Out-of-order safety: a Resolved log must not clobber an already-applied RefundDue.
+const reordered = project([refundBase[0], refundBase[1], refundBase[2], refundBase[4], refundBase[3]]);
+assert.strictEqual(reordered.agreements['0xAgR'].status, 'refund-due');
+
+const cancelled = project([
+  { surface: 'escrow', event: 'Created', args: { agreementId: '0xAgC', fundedAmount: '1000', fee: '10', buyer: BUYER, seller: SELLER }, block: '40', tx: '0x40' },
+  { surface: 'escrow', event: 'Cancelled', args: { agreementId: '0xAgC', by: BUYER }, block: '41', tx: '0x41' },
+]);
+assert.strictEqual(cancelled.agreements['0xAgC'].status, 'cancelled');
+
+console.log('projection: OK (FoodBarn balance + refund reset + escrow attribution + locked balance + vendor summary + anti-stuck refund/cancel)');

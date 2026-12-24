@@ -90,11 +90,14 @@ export default function VendorPage() {
                 )
               }
             />
-            <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
+            <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <StatusStat label="Funded" count={summary.byStatus.funded ?? 0} tone="positive" />
               <StatusStat label="Disputed" count={summary.byStatus.disputed ?? 0} tone="negative" />
               <StatusStat label="Resolved (you)" count={summary.byStatus["resolved-seller"] ?? 0} tone="positive" />
               <StatusStat label="Resolved (buyer)" count={summary.byStatus["resolved-buyer"] ?? 0} tone="warning" />
+              <StatusStat label="Refund due" count={summary.byStatus["refund-due"] ?? 0} tone="warning" />
+              <StatusStat label="Refunded" count={summary.byStatus.refunded ?? 0} tone="warning" />
+              <StatusStat label="Cancelled" count={summary.byStatus.cancelled ?? 0} tone="neutral" />
               <StatusStat label="Pending" count={summary.byStatus.none ?? 0} tone="neutral" />
             </dl>
           </Card>
@@ -138,6 +141,9 @@ const STATUS_META: Record<
   disputed: { label: "Disputed", icon: "warning", tone: "negative" },
   "resolved-seller": { label: "Resolved — you", icon: "verified", tone: "positive" },
   "resolved-buyer": { label: "Resolved — buyer", icon: "warning", tone: "warning" },
+  "refund-due": { label: "Refund due to buyer", icon: "warning", tone: "warning" },
+  refunded: { label: "Refunded to buyer", icon: "warning", tone: "warning" },
+  cancelled: { label: "Cancelled (unfunded)", icon: "clock", tone: "neutral" },
 };
 
 function StatusStat({

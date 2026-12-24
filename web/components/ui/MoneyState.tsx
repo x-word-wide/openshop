@@ -7,7 +7,8 @@ export type MoneyPhase =
   | "partial"
   | "disputed"
   | "settled"
-  | "refunded";
+  | "refunded"
+  | "cancelled";
 
 /// Trust-first money state (UI §5.2): shows the exact amount, where the money sits, and
 /// what happens next — never "paid" before the chain says so. Driven purely by on-chain
@@ -63,6 +64,12 @@ export function MoneyState({
       copy: `Refunded to the buyer. The escrow is closed and ${formatNaira(fundedAmount)} was returned.`,
       tone: "border-line bg-surface-2 text-ink-2",
     },
+    cancelled: {
+      icon: <Clock size={20} />,
+      headline: "Cancelled — never funded",
+      copy: "No money moved. The unfunded agreement expired; both parties are released from it.",
+      tone: "border-line bg-surface-2 text-ink-2",
+    },
   };
 
   const c = config[phase];
@@ -89,6 +96,8 @@ export function phaseOfStatus(status: number, releasedAmount: bigint): MoneyPhas
       return "settled";
     case 4:
       return "refunded";
+    case 5:
+      return "cancelled";
     default:
       return "awaiting-funding";
   }

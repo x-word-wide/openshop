@@ -11,9 +11,9 @@
 // Never label anything "paid" before the chain says so: a step is `done` only when
 // the on-chain state proves it happened.
 
-export type DealStatus = 0 | 1 | 2 | 3 | 4; // NONE, FUNDED, DISPUTED, SETTLED, REFUNDED
+export type DealStatus = 0 | 1 | 2 | 3 | 4 | 5; // NONE, FUNDED, DISPUTED, SETTLED, REFUNDED, CANCELLED
 
-export const STATUS_NAMES = ["NONE", "FUNDED", "DISPUTED", "SETTLED", "REFUNDED"] as const;
+export const STATUS_NAMES = ["NONE", "FUNDED", "DISPUTED", "SETTLED", "REFUNDED", "CANCELLED"] as const;
 
 export interface MilestoneState {
   amountKobo: string; // integer kobo, decimal string
@@ -49,7 +49,8 @@ export interface TimelineStep {
 /// Derive the timeline. Pure: same snapshot in, same steps out.
 export function buildTimeline(snap: DealSnapshot, nowSec: number): TimelineStep[] {
   const steps: TimelineStep[] = [];
-  const funded = snap.status !== 0;
+  const cancelled = snap.status === 5;
+  const funded = snap.status !== 0 && !cancelled;
   const settled = snap.status === 3;
   const refunded = snap.status === 4;
   const disputed = snap.status === 2;
@@ -61,6 +62,17 @@ export function buildTimeline(snap: DealSnapshot, nowSec: number): TimelineStep[
     detail: "Terms locked on-chain. Nothing has moved yet.",
     state: "done",
   });
+
+  // 1b. Cancelled — swept after the unfunded TTL; never funded, so no money moved.
+  if (cancelled) {
+    steps.push({
+      id: "cancelled",
+      label: "Cancelled",
+      detail: "Never funded before expiry. No money moved; both parties are released.",
+      state: "done",
+    });
+    return steps;
+  }
 
   // 2. Funded — escrow holds the buyer's money.
   if (funded) {

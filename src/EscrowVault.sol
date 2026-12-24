@@ -330,15 +330,19 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
         Agreement storage a = _agreements[agreementId];
         require(a.status == Status.DISPUTED, "not disputed");
 
+        // Gap fix #3: buyer-wins refunds are pull-based. The unreleased funded amount
+        // (milestones + fee carve-out) is booked as refundable and claimed via
+        // `claimRefund`, so no off-chain actor has to show up to move it back.
+        // Conservation: refunded + released == fundedAmount.
+        uint256 due;
         if (buyerWins) {
-            // Gap fix #3: REFUNDED becomes pull-based bookkeeping — the unreleased remainder is owed to the buyer and claimable via `claimRefund`, instead of relying on an off-chain actor to move it back. Conservation holds: refundableOf tracks exactly what left the seller side; released milestones already paid out. 
-            uint256 due = a.fundedAmount - a.releasedAmount;
-            refundableOf[agreementId] += due;
-            emit RefundDue(agreementId, due);
+            due = a.fundedAmount - a.releasedAmount;
+            if (due > 0) refundableOf[agreementId] += due;
         }
 
         a.status = buyerWins ? Status.REFUNDED : Status.SETTLED;
         a.version += 1;
+
         // Reputation slashing on a lost dispute (§4.6): `buyerWins` means the seller lost,
         // so slash their vouch pool to compensate the buyer. Best-effort — it must never
         // block the dispute resolution itself.
@@ -346,7 +350,10 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
             _slashReputation(agreementId, a.buyer);
         }
 
+        // Order matters for projections: Resolved lands first, then RefundDue marks the
+        // agreement as awaiting a pull (otherwise RefundDue's status would be overwritten).
         emit Resolved(agreementId, buyerWins);
+        if (due > 0) emit RefundDue(agreementId, due);
     }
 
     /// @dev Slash up to `reputationSlashAmount` from the seller's vouch pool to the buyer.
@@ -371,20 +378,16 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
 
     // ---------------------------------------------------------------- anti-stuck paths (gap fixes)
 
-    /// @notice Unfunded agreements expire if nobody funds them within `unfundedTtl` of creation —
-    /// otherwise a created-but-never-funded deal litters storage forever (gap fix #1). Admin-tunable;
-    /// 0 disables expiry. Either party may sweep an expired NONE-state slot. No money moved: the fee
-    /// carve-out only exists once credited (`fundedAmount == 0` while unfunded), so conservation holds.
+    /// @notice How long an unfunded (NONE) agreement may linger before either party can
+    /// sweep it. Admin-tunable; 0 disables expiry.
     uint256 public unfundedTtl = 30 days;
 
-    /// @notice Refund bookkeeping (§4.32): when a funded agreement ends REFUNDED — buyer wins a live
-    /// dispute or an oracle-forced cancel — the full funded amount becomes claimable by the buyer here.
-    /// Pull-based like everything else in this vault: no off-chain actor has to show up to move it.
+    /// @notice Kobo owed to the buyer after a buyer-wins dispute, claimable via `claimRefund`.
     mapping(bytes32 => uint256) public refundableOf; // agreementId -> kobo claimable by buyer
 
-    event Cancelled(bytes32 indexed agreementId, address indexed by); // unfunded sweep (no funds at stake)
-    event RefundDue(bytes32 indexed agreementId, uint256 amount); // buyer-wins dispute: kobo now claimable via claimRefund (§ gap fix #3)
-    event RefundClaimed(bytes32 indexed agreementId, address indexed buyer, uint256 amount); // pull-based refund leg (§ gap fix #3)
+    event Cancelled(bytes32 indexed agreementId, address indexed by);
+    event RefundDue(bytes32 indexed agreementId, uint256 amount);
+    event RefundClaimed(bytes32 indexed agreementId, address indexed buyer, uint256 amount);
 
     /// @notice Set how long an unfunded (NONE-state) agreement may linger before either party can sweep it (admin). 0 disables.
     function setUnfundedTtl(uint256 ttl) external onlyRole(DEFAULT_ADMIN_ROLE) {
@@ -392,26 +395,30 @@ contract EscrowVault is IEscrowVault, AccessControl, ReentrancyGuard {
     }
 
     /// @notice Sweep a created-but-never-funded agreement that outlived `unfundedTtl`. Either party.
-    /// Emits `Cancelled`. Zero-value transition: nothing was ever credited, so conservation holds.
-    /// Also releases any pre-funding sellerHandle reservation bound to the slot.
+    /// Terminal: moves NONE → CANCELLED (no funds were ever credited, so nothing moves), releases
+    /// any pre-funding `sellerHandle`, emits `Cancelled`. A late `credit` reverts ("not none").
     function cancelUnfunded(bytes32 agreementId) external nonReentrant {
         Agreement storage a = _agreements[agreementId];
-        require(a.status == Status.NONE, "not none"); // funded / settled / refunded — not ours to sweep
+        require(a.status == Status.NONE, "not none");
         require(msg.sender == a.buyer || msg.sender == a.seller, "not party");
         require(unfundedTtl > 0 && block.timestamp >= a.createdAt + unfundedTtl, "ttl not passed");
-        delete sellerHandle[agreementId]; // release the pre-funding handle reservation (§ setSellerHandle)
+        a.status = Status.CANCELLED;
+        a.version += 1;
+        delete sellerHandle[agreementId];
         emit Cancelled(agreementId, msg.sender);
     }
 
-    /// @notice Pull-based refund claim for agreements that ended REFUNDED with money still owed.
-    /// Buyer-only (the credit came from their receipt-backed balance). Claim-gated like every other
-    /// payout path here: second claim reverts ("nothing due"), so no double-pay even if the
-    /// off-chain mirror leg never shows up again. Exact kobo — no rounding loss.
+    /// @notice Pull-based refund claim for a buyer-wins dispute. Permissionless relay: anyone
+    /// may trigger it (a keeper can unstick a buyer), but `RefundClaimed` pins the buyer as
+    /// recipient, so a third party cannot redirect the payout. Claim-gated: the balance is
+    /// zeroed first, second call reverts "nothing due". Exact kobo, no rounding.
     function claimRefund(bytes32 agreementId) external nonReentrant {
+        Agreement storage a = _agreements[agreementId];
         uint256 amount = refundableOf[agreementId];
-        require(amount > 0, "nothing due"); // also guards double-claim: zeroed before any external call shape matters (book-entry only) 
+        require(amount > 0, "nothing due");
+        require(a.status == Status.REFUNDED, "not refunded");
         refundableOf[agreementId] = 0;
-        emit RefundClaimed(agreementId, _agreements[agreementId].buyer, amount);
+        emit RefundClaimed(agreementId, a.buyer, amount);
     }
 
     /// @dev keeper/anyone releases the holdback to the seller after the post-completion

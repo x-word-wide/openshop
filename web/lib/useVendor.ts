@@ -15,7 +15,15 @@ import { useAccount } from "wagmi";
 
 export type VendorDeal = {
   agreementId: string;
-  status: "none" | "funded" | "disputed" | "resolved-buyer" | "resolved-seller";
+  status:
+    | "none"
+    | "funded"
+    | "disputed"
+    | "resolved-buyer"
+    | "resolved-seller"
+    | "refund-due"
+    | "refunded"
+    | "cancelled";
   fundedAmountKobo: string;
   releasedKobo: string;
   buyer: string | null;

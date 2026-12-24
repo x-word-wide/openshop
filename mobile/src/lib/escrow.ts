@@ -16,6 +16,7 @@ export const STATUS_NAMES = [
   "DISPUTED",
   "SETTLED",
   "REFUNDED",
+  "CANCELLED",
 ] as const;
 
 export type EscrowStatus = (typeof STATUS_NAMES)[number];

@@ -240,6 +240,8 @@ export default function DealDetailScreen() {
                         ? "Settled"
                         : status === "REFUNDED"
                         ? "Refunded"
+                        : status === "CANCELLED"
+                        ? "Cancelled — never funded"
                         : status === "FUNDED"
                         ? "Held in escrow"
                         : "Awaiting funding"
@@ -542,6 +544,11 @@ function milestonesFor(status: string) {
       return [
         { label: "Funded", meta: "Money committed", state: "done" as const },
         { label: "Refunded", meta: "Returned to the buyer", state: "done" as const },
+      ];
+    case "CANCELLED":
+      return [
+        { label: "Cancelled", meta: "Never funded before expiry", state: "done" as const },
+        { label: "No money moved", meta: "Both parties are released", state: "done" as const },
       ];
     default:
       return [

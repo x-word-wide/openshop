@@ -27,6 +27,7 @@ function statusMeta(status: number): { label: string; icon: StatusIcon; tone: "p
     case 2: return { label: "Disputed", icon: "warning", tone: "negative" };
     case 3: return { label: "Settled", icon: "verified", tone: "positive" };
     case 4: return { label: "Refunded", icon: "clock", tone: "neutral" };
+    case 5: return { label: "Cancelled", icon: "clock", tone: "neutral" };
     default: return { label: "Awaiting funding", icon: "clock", tone: "warning" };
   }
 }
@@ -284,7 +285,7 @@ export default function DealPage() {
           <DisputePanel state={disputeState} role={role} />
         )}
 
-        {snap.status !== 0 && snap.status !== 4 && (
+        {snap.status !== 0 && snap.status !== 4 && snap.status !== 5 && (
           <Card className="p-5">
             <CardHeader title="Handover" />
             <div className="mt-4">
