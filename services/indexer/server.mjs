@@ -12,6 +12,14 @@ import { computeTrust, trustGates } from '../trust/trust.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const LEDGER = join(__dirname, 'ledger.json');
+const CATALOG = join(__dirname, '..', 'data', 'buychat-catalog.json');
+
+/// Load the migrated BuyChat catalog (shops + products). Returns null when no
+/// import has been run yet; the API then degrades to "no catalog".
+export function loadCatalog() {
+  if (!existsSync(CATALOG)) return null;
+  return JSON.parse(readFileSync(CATALOG, 'utf8'));
+}
 
 /// Load + project the ledger. Returns { projection, scannedTo, eventCount }.
 export function loadProjection() {
@@ -96,6 +104,40 @@ export function handle(req, res) {
   if (req.method === 'GET' && vendor) {
     const { projection } = loadProjection();
     return send(res, 200, vendorSummary(projection, vendor[1]));
+  }
+
+  // Migrated BuyChat catalog (shops + products from the pg_dump backup).
+  // Read-only; re-read on each request, same as the ledger.
+  if (req.method === 'GET' && path === '/api/v1/shops') {
+    const catalog = loadCatalog();
+    return send(res, 200, { shops: catalog?.shops ?? [], count: catalog?.shops.length ?? 0, source: catalog?.source ?? null, importedAt: catalog?.importedAt ?? null });
+  }
+  if (req.method === 'GET' && path === '/api/v1/products') {
+    const catalog = loadCatalog();
+    const products = (catalog?.products ?? []).filter((p) => {
+      if (url.searchParams.get('shop') && p.shopId !== url.searchParams.get('shop')) return false;
+      if (url.searchParams.get('category') && p.categorySlug !== url.searchParams.get('category')) return false;
+      if (url.searchParams.get("state") && p.state !== url.searchParams.get("state")) return false;
+      const q = url.searchParams.get('q')?.toLowerCase();
+      if (q && !(p.title ?? '').toLowerCase().includes(q) && !(p.description ?? '').toLowerCase().includes(q)) return false;
+      return true;
+    });
+    return send(res, 200, { products, count: products.length, source: catalog?.source ?? null, importedAt: catalog?.importedAt ?? null });
+  }
+  const shopOne = path.match(/^\/api\/v1\/shops\/([^/]+)$/);
+  if (req.method === 'GET' && shopOne) {
+    const catalog = loadCatalog();
+    const shop = (catalog?.shops ?? []).find((s) => s.id === shopOne[1]);
+    if (!shop) return send(res, 404, { error: 'shop not found' });
+    return send(res, 200, { shop, products: (catalog?.products ?? []).filter((p) => p.shopId === shop.id) });
+  }
+  const productOne = path.match(/^\/api\/v1\/products\/([^/]+)$/);
+  if (req.method === 'GET' && productOne) {
+    const catalog = loadCatalog();
+    const product = (catalog?.products ?? []).find((p) => p.id === productOne[1]);
+    if (!product) return send(res, 404, { error: 'product not found' });
+    const shop = product.shopId ? (catalog?.shops ?? []).find((s) => s.id === product.shopId) : null;
+    return send(res, 200, { product, shop: shop ?? null });
   }
 
   return send(res, 404, { error: 'not found' });
