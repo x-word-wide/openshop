@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useAccount } from "wagmi";
+import { useCallback, useEffect, useState } from "react";
 
 /// Client hooks for the OpenShop notification service. These poll the notification
 /// HTTP API and degrade gracefully when it isn't running — the UI falls back to
@@ -29,115 +28,144 @@ export type Prefs = {
 
 const NOTIFY_URL = process.env.NEXT_PUBLIC_NOTIFY_URL ?? "";
 
-/// Fetch notifications for an address.
+async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, init);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json() as Promise<T>;
+}
+
+/// Fetch notifications for an address. Returns a `refresh` callback so actions
+/// (mark-all-read, retry) can re-pull the list from the service.
 export function useNotifications(address: string | undefined) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [nonce, setNonce] = useState(0);
+  const [configured] = useState(() => Boolean(NOTIFY_URL));
+
+  const refresh = useCallback(() => setNonce((n) => n + 1), []);
 
   useEffect(() => {
     if (!address || !NOTIFY_URL) {
       setNotifications([]);
+      setError(null);
+      setLoading(false);
       return;
     }
 
+    let cancelled = false;
     setLoading(true);
     setError(null);
 
-    fetch(`${NOTIFY_URL}/api/v1/notifications/${address}?limit=50`)
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json();
-      })
+    fetchJson<{ notifications?: Notification[] }>(
+      `${NOTIFY_URL}/api/v1/notifications/${address}?limit=50`,
+    )
       .then((data) => {
+        if (cancelled) return;
         setNotifications(data.notifications ?? []);
       })
-      .catch((err) => {
-        setError(err.message);
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "Could not load notifications");
         setNotifications([]);
       })
-      .finally(() => setLoading(false));
-  }, [address]);
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
 
-  return { notifications, loading, error };
+    return () => {
+      cancelled = true;
+    };
+  }, [address, nonce]);
+
+  return { notifications, loading, error, refresh, configured };
 }
 
 /// Fetch unread count for an address.
-export function useUnreadCount(address: string | undefined) {
+export function useUnreadCount(address: string | undefined, key: number = 0) {
   const [count, setCount] = useState(0);
-  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!address || !NOTIFY_URL) {
       setCount(0);
       return;
     }
-
-    setLoading(true);
-    fetch(`${NOTIFY_URL}/api/v1/notifications/${address}/unread-count`)
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json();
-      })
+    let cancelled = false;
+    fetchJson<{ count?: number }>(`${NOTIFY_URL}/api/v1/notifications/${address}/unread-count`)
       .then((data) => {
-        setCount(data.count ?? 0);
+        if (!cancelled) setCount(data.count ?? 0);
       })
       .catch(() => {
-        setCount(0);
-      })
-      .finally(() => setLoading(false));
-  }, [address]);
+        if (!cancelled) setCount(0);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [address, key]);
 
-  return { count, loading };
+  return { count };
 }
 
-/// Mark all notifications as read for an address.
+/// Mark all notifications as read for an address. Throws on a non-OK response so
+/// callers can surface the failure instead of pretending it worked.
 export async function markAllRead(address: string): Promise<void> {
   if (!NOTIFY_URL) return;
-  await fetch(`${NOTIFY_URL}/api/v1/notifications/${address}/read-all`, {
+  const res = await fetch(`${NOTIFY_URL}/api/v1/notifications/${address}/read-all`, {
     method: "POST",
   });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
 }
 
-/// Fetch user preferences.
+/// Fetch user preferences, with a `refresh` callback for retries.
 export function usePrefs(address: string | undefined) {
   const [prefs, setPrefs] = useState<Prefs | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [nonce, setNonce] = useState(0);
+
+  const refresh = useCallback(() => setNonce((n) => n + 1), []);
 
   useEffect(() => {
     if (!address || !NOTIFY_URL) {
       setPrefs(null);
+      setError(null);
+      setLoading(false);
       return;
     }
 
+    let cancelled = false;
     setLoading(true);
     setError(null);
 
-    fetch(`${NOTIFY_URL}/api/v1/prefs/${address}`)
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json();
-      })
+    fetchJson<{ prefs?: Prefs }>(`${NOTIFY_URL}/api/v1/prefs/${address}`)
       .then((data) => {
+        if (cancelled) return;
         setPrefs(data.prefs ?? null);
       })
-      .catch((err) => {
-        setError(err.message);
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "Could not load preferences");
         setPrefs(null);
       })
-      .finally(() => setLoading(false));
-  }, [address]);
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
 
-  return { prefs, loading, error };
+    return () => {
+      cancelled = true;
+    };
+  }, [address, nonce]);
+
+  return { prefs, loading, error, refresh };
 }
 
-/// Update user preferences.
+/// Update user preferences. Throws on a non-OK response so the toggle can roll back.
 export async function updatePrefs(address: string, prefs: Prefs): Promise<void> {
-  if (!NOTIFY_URL) return;
-  await fetch(`${NOTIFY_URL}/api/v1/prefs/${address}`, {
+  if (!NOTIFY_URL) throw new Error("Notification service is not configured (NEXT_PUBLIC_NOTIFY_URL).");
+  const res = await fetch(`${NOTIFY_URL}/api/v1/prefs/${address}`, {
     method: "PUT",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ prefs }),
   });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
 }

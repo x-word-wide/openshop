@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, Robot } from "@phosphor-icons/react";
+import { toast } from "sonner";
+import { Check, Copy, Robot, ArrowSquareOut } from "@phosphor-icons/react";
+import Link from "next/link";
 import { Card, CardHeader } from "@/components/ui/Card";
 
 /// In-app "bring your own AI" card. OpenShop ships no model: the user connects Claude,
@@ -33,9 +35,10 @@ export default function AgentConnect() {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(which);
-      setTimeout(() => setCopied(null), 1500);
+      toast.success(which === "local" ? "Desktop MCP config copied" : "Remote MCP config copied");
+      setTimeout(() => setCopied(null), 1600);
     } catch {
-      /* clipboard blocked — user can select manually */
+      toast.error("Clipboard blocked — select and copy the config manually.");
     }
   }
 
@@ -44,58 +47,63 @@ export default function AgentConnect() {
       <CardHeader
         title="Connect your own AI"
         action={
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-line px-2 py-1 text-xs text-ink-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-2/60 px-2.5 py-1 text-[11px] font-medium text-ink-2">
             <Robot size={14} />
             No model included
           </span>
         }
       />
-      <p className="mt-2 text-sm text-ink-2">
+      <p className="mt-2 text-sm leading-relaxed text-ink-2">
         Bring Claude, ChatGPT or a local model. It connects over MCP and can draft, validate
         and prepare agreements in kobo. Confirming returns a verified sign link — the buyer or
         seller wallet signs. It never holds keys or moves money.
       </p>
 
       <div className="mt-4 space-y-3">
-        <div>
+        <div className="rounded-xl border border-line bg-surface-2/40 p-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-ink-2">Desktop (Claude Desktop / local)</span>
+            <span className="text-xs font-semibold text-ink">Desktop (Claude Desktop / local)</span>
             <button
+              type="button"
               onClick={() => copy("local", config)}
-              className="inline-flex items-center gap-1 text-xs text-ink-2 hover:text-ink"
+              className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2 py-1 text-[11px] font-medium text-ink-2 transition-colors hover:text-ink"
             >
               {copied === "local" ? <Check size={13} /> : <Copy size={13} />}
               {copied === "local" ? "Copied" : "Copy"}
             </button>
           </div>
-          <pre className="mt-1 overflow-x-auto rounded-lg border border-line bg-surface-2 p-3 text-[11px] leading-relaxed text-ink">
+          <pre className="mt-2 overflow-x-auto rounded-lg border border-line bg-surface p-3 text-[11px] leading-relaxed text-ink">
             {config}
           </pre>
-          <p className="mt-1 text-[11px] text-ink-2">
+          <p className="mt-1.5 text-[11px] text-ink-2">
             Once published: <span className="font-mono">npx -y @openshop/mcp</span>
           </p>
         </div>
 
-        <div>
+        <div className="rounded-xl border border-line bg-surface-2/40 p-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-ink-2">Remote (Claude.ai / ChatGPT)</span>
+            <span className="text-xs font-semibold text-ink">Remote (Claude.ai / ChatGPT)</span>
             <button
+              type="button"
               onClick={() => copy("remote", remote)}
-              className="inline-flex items-center gap-1 text-xs text-ink-2 hover:text-ink"
+              className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2 py-1 text-[11px] font-medium text-ink-2 transition-colors hover:text-ink"
             >
               {copied === "remote" ? <Check size={13} /> : <Copy size={13} />}
               {copied === "remote" ? "Copied" : "Copy"}
             </button>
           </div>
-          <pre className="mt-1 overflow-x-auto rounded-lg border border-line bg-surface-2 p-3 text-[11px] leading-relaxed text-ink">
+          <pre className="mt-2 overflow-x-auto rounded-lg border border-line bg-surface p-3 text-[11px] leading-relaxed text-ink">
             {remote}
           </pre>
         </div>
       </div>
 
-      <p className="mt-3 text-xs text-ink-2">
-        Confirm returns a sign link to <span className="font-mono">/deal/new</span>; your wallet
-        signs. Full guide: <span className="font-mono">docs/AGENT.md</span>.
+      <p className="mt-3 text-xs leading-relaxed text-ink-2">
+        Confirm returns a sign link to{" "}
+        <Link href="/deal/new" className="inline-flex items-center gap-0.5 font-mono text-accent hover:underline">
+          /deal/new <ArrowSquareOut size={11} />
+        </Link>
+        ; your wallet signs. Full guide: <span className="font-mono">docs/AGENT.md</span>.
       </p>
     </Card>
   );

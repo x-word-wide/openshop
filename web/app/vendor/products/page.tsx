@@ -1,23 +1,38 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useAccount } from "wagmi";
-import { Storefront, PencilSimple, Check, X, CloudArrowUp, Warning } from "@phosphor-icons/react";
+import { toast } from "sonner";
+import {
+  Storefront,
+  PencilSimple,
+  Check,
+  X,
+  CloudArrowUp,
+  Warning,
+  ArrowLeft,
+  ArrowClockwise,
+  Copy,
+  Trash,
+} from "@phosphor-icons/react";
 import { SAMPLE_CATALOG, CATEGORY_LABELS, type Product } from "@/lib/catalog";
 import { toStorefrontEntry, publishStorefront, type PublishResult } from "@/lib/storefront";
-import { nairaToKobo, formatNaira } from "@/lib/money-format";
+import { formatNaira } from "@/lib/money-format";
+import { parseNairaKobo, errorText } from "@/lib/validate";
 import { useChain } from "@/lib/useChain";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { Field, Input } from "@/components/ui/Input";
+import { Field, Input, Textarea } from "@/components/ui/Input";
+import { ConnectPrompt } from "@/components/ui/ConnectPrompt";
+import { StatusPill } from "@/components/ui/StatusPill";
 
 /// Vendor product management (BuyChat 3.0 plan P2 §6).
 ///
 /// Products are off-chain storefront content: edits are local drafts (localStorage), and
 /// "publish" computes the storefront contenthash and writes it to the Resolver when one is
 /// deployed and a wallet is connected. Money stays integer kobo — the price field is NGN
-/// and is converted to kobo only at the storefront boundary.
+/// and is converted to kobo only at the storefront boundary with string arithmetic.
 ///
 /// The catalog below is the in-repo sample seed (clearly labelled); production listings
 /// come from published storefronts, not this array.
@@ -28,7 +43,8 @@ const DRAFT_KEY = "openshop-vendor-drafts";
 function loadDrafts(): Record<string, Draft> {
   if (typeof window === "undefined") return {};
   try {
-    return JSON.parse(window.localStorage.getItem(DRAFT_KEY) ?? "{}");
+    const parsed = JSON.parse(window.localStorage.getItem(DRAFT_KEY) ?? "{}") as unknown;
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, Draft>) : {};
   } catch {
     return {};
   }
@@ -55,11 +71,7 @@ export default function VendorProductsPage() {
     setDrafts(loadDrafts());
   }, []);
 
-  // Merge a product with any local draft overrides.
-  const view = (p: Product): { product: Product; draft: Draft | null } => {
-    const d = drafts[p.id];
-    return { product: p, draft: d ?? null };
-  };
+  const draftCount = Object.keys(drafts).length;
 
   function startEdit(p: Product) {
     setDrafts((prev) => ({
@@ -77,9 +89,26 @@ export default function VendorProductsPage() {
     setDrafts((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
   }
 
+  function draftError(d: Draft | undefined): string | null {
+    if (!d) return null;
+    if (!d.name.trim()) return "Name is required.";
+    if (!parseNairaKobo(d.priceNaira)) return "Enter a price in NGN (e.g. 12000 or 2500.50).";
+    if (!d.description.trim()) return "Description is required.";
+    return null;
+  }
+
   function saveDraft(id: string) {
+    const d = drafts[id];
+    const problem = draftError(d);
+    if (problem) {
+      toast.error("Draft not saved", { description: problem });
+      return;
+    }
     saveDrafts(drafts);
     setEditing(null);
+    toast.success("Draft saved locally", {
+      description: "Stored in this browser — publish to write the storefront contenthash on-chain.",
+    });
   }
 
   function cancelEdit(id: string) {
@@ -92,16 +121,44 @@ export default function VendorProductsPage() {
     setEditing(null);
   }
 
+  function resetDrafts() {
+    setDrafts({});
+    saveDrafts({});
+    setEditing(null);
+    setPublishResult(null);
+    toast.success("Local drafts cleared — back to the sample catalog.");
+  }
+
   async function publish() {
-    if (!account) return;
-    setPublishing(true);
     setError(null);
+    setPublishResult(null);
+    if (!isConnected || !account) {
+      const msg = "Connect a wallet to publish.";
+      setError(msg);
+      toast.error(msg);
+      return;
+    }
+    for (const [id, d] of Object.entries(drafts)) {
+      const problem = draftError(d);
+      if (problem) {
+        const p = SAMPLE_CATALOG.find((x) => x.id === id);
+        const msg = `${p?.name ?? id}: ${problem}`;
+        setError(msg);
+        toast.error("Fix drafts before publishing", { description: msg });
+        return;
+      }
+    }
+    setPublishing(true);
     try {
-      // Publish the effective catalog: sample products with draft overrides applied.
       const entries = SAMPLE_CATALOG.map((p) => {
         const d = drafts[p.id];
         const effective: Product = d
-          ? { ...p, name: d.name, priceKobo: nairaToKobo(d.priceNaira), description: d.description }
+          ? {
+              ...p,
+              name: d.name.trim(),
+              priceKobo: parseNairaKobo(d.priceNaira) ?? p.priceKobo,
+              description: d.description.trim(),
+            }
           : p;
         return toStorefrontEntry(effective);
       });
@@ -112,89 +169,144 @@ export default function VendorProductsPage() {
         walletClient,
       });
       setPublishResult(result);
+      if (result.skipped) {
+        toast("Storefront contenthash computed", {
+          description: "Resolver not deployed — contenthash computed locally, nothing written on-chain.",
+        });
+      } else {
+        toast.success("Storefront published on-chain", {
+          description: `contenthash ${result.contenthash.slice(0, 14)}…`,
+        });
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "publish failed");
+      const msg = errorText(e, "publish failed");
+      setError(msg);
+      toast.error("Publish failed", { description: msg });
     } finally {
       setPublishing(false);
     }
   }
 
+  const validDrafts = useMemo(
+    () => SAMPLE_CATALOG.filter((p) => drafts[p.id]).length,
+    [drafts],
+  );
+
   return (
     <main className="mx-auto min-h-[100dvh] w-full max-w-3xl px-4 py-8 sm:py-12">
-      <div className="mb-6">
-        <Link href="/vendor" className="mb-2 inline-block text-sm text-ink-2 hover:text-ink">
-          ← Back to vendor dashboard
-        </Link>
-        <h1 className="text-xl font-semibold tracking-tight">Products</h1>
-        <p className="mt-1 text-sm text-ink-2">
-          Off-chain storefront content. Edits are local drafts; publishing writes the contenthash
-          to the Resolver.
-        </p>
+      <Link
+        href="/vendor"
+        className="mb-5 inline-flex items-center gap-1.5 text-sm text-ink-2 transition-colors hover:text-ink"
+      >
+        <ArrowLeft size={14} /> Back to vendor dashboard
+      </Link>
+
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="eyebrow">Storefront</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em]">Products</h1>
+          <p className="mt-1 text-sm text-ink-2">
+            Off-chain storefront content. Edits are local drafts; publishing writes the
+            contenthash to the Resolver.
+          </p>
+        </div>
+        {draftCount > 0 && (
+          <div className="flex items-center gap-2">
+            <StatusPill icon="lock" tone="warning">
+              {validDrafts} local draft{validDrafts === 1 ? "" : "s"}
+            </StatusPill>
+            <Button variant="ghost" size="sm" onClick={resetDrafts}>
+              <Trash size={14} /> Reset drafts
+            </Button>
+          </div>
+        )}
       </div>
 
       {error && (
-        <p className="mb-4 flex items-center gap-1.5 rounded-lg border border-negative/30 bg-negative/5 px-3 py-2 text-sm text-negative">
-          <Warning size={15} /> {error}
+        <p
+          role="alert"
+          className="mb-4 flex items-start gap-1.5 rounded-xl border border-negative/25 bg-negative/5 px-3.5 py-2.5 text-sm text-negative"
+        >
+          <Warning size={15} className="mt-0.5 shrink-0" /> {error}
         </p>
       )}
 
       <div className="space-y-4">
         {SAMPLE_CATALOG.map((p) => {
-          const { draft } = view(p);
+          const draft = drafts[p.id];
           const isEditing = editing === p.id;
+          const draftKobo = draft ? parseNairaKobo(draft.priceNaira) : null;
+          const problem = draft ? draftError(draft) : null;
           return (
             <Card key={p.id} className="p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">
-                    {isEditing ? draft!.name : p.name}
+                  <p className="truncate text-sm font-semibold text-ink">
+                    {isEditing ? draft?.name || "Untitled" : draft?.name || p.name}
                   </p>
                   <p className="mt-0.5 text-xs text-ink-2">
                     {CATEGORY_LABELS[p.category]} · @{p.handle}
+                    {draft && !isEditing && (
+                      <span className="ml-1.5 text-accent">· draft</span>
+                    )}
                   </p>
                 </div>
                 {!isEditing && (
-                  <Button variant="ghost" size="sm" onClick={() => startEdit(p)}>
+                  <Button variant="secondary" size="sm" onClick={() => startEdit(p)}>
                     <PencilSimple size={14} /> Edit
                   </Button>
                 )}
               </div>
 
-              {isEditing ? (
+              {isEditing && draft ? (
                 <div className="mt-4 space-y-3">
                   <Field label="Name">
                     <Input
-                      value={draft!.name}
+                      value={draft.name}
                       onChange={(e) => updateDraft(p.id, { name: e.target.value })}
+                      autoComplete="off"
                     />
                   </Field>
-                  <Field label="Price (NGN)">
+                  <Field
+                    label="Price (NGN)"
+                    hint="integer kobo on-chain"
+                    error={
+                      draft.priceNaira.trim() && !parseNairaKobo(draft.priceNaira)
+                        ? "Enter a valid NGN amount, e.g. 12000 or 2500.50."
+                        : null
+                    }
+                  >
                     <Input
-                      inputMode="numeric"
-                      value={draft!.priceNaira}
+                      inputMode="decimal"
+                      value={draft.priceNaira}
                       onChange={(e) => updateDraft(p.id, { priceNaira: e.target.value })}
+                      placeholder="12000"
                     />
                   </Field>
                   <Field label="Description">
-                    <Input
-                      value={draft!.description}
+                    <Textarea
+                      value={draft.description}
                       onChange={(e) => updateDraft(p.id, { description: e.target.value })}
+                      rows={2}
                     />
                   </Field>
-                  <div className="flex gap-2">
-                    <Button variant="brand" size="sm" onClick={() => saveDraft(p.id)}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button variant="brand" size="sm" onClick={() => saveDraft(p.id)} disabled={Boolean(problem)}>
                       <Check size={14} /> Save draft
                     </Button>
                     <Button variant="secondary" size="sm" onClick={() => cancelEdit(p.id)}>
                       <X size={14} /> Cancel
                     </Button>
+                    {problem && <span className="text-xs text-negative">{problem}</span>}
                   </div>
                 </div>
               ) : (
-                <div className="mt-3 flex items-center justify-between gap-3">
-                  <p className="text-sm text-ink-2">{p.description}</p>
-                  <span className="shrink-0 font-mono text-sm tabular-nums">
-                    {formatNaira(p.priceKobo)}
+                <div className="mt-3 flex items-start justify-between gap-3">
+                  <p className="text-sm leading-relaxed text-ink-2">
+                    {draft?.description || p.description}
+                  </p>
+                  <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-ink">
+                    {formatNaira(draft ? (draftKobo ?? 0n) : p.priceKobo)}
                   </span>
                 </div>
               )}
@@ -205,30 +317,77 @@ export default function VendorProductsPage() {
 
       {/* Publish */}
       <Card className="mt-6 p-5">
-        <CardHeader title="Publish storefront" />
-        <div className="mt-3 space-y-3">
-          <p className="text-sm text-ink-2">
-            Computes the storefront contenthash from your catalog and writes it to the Resolver.
-            {publishResult?.skipped && (
-              <span className="mt-1 block text-xs text-warning">
-                Resolver not deployed or no wallet — contenthash computed but not written.
-              </span>
-            )}
-            {publishResult && !publishResult.skipped && (
-              <span className="mt-1 block font-mono text-xs text-positive">
-                Published: {publishResult.txHash?.slice(0, 18)}…
-              </span>
-            )}
-          </p>
-          <Button
-            variant="brand"
-            onClick={publish}
-            disabled={publishing || !isConnected}
-          >
-            <CloudArrowUp size={16} /> {publishing ? "Publishing…" : "Publish storefront"}
-          </Button>
+        <CardHeader
+          title="Publish storefront"
+          subtitle="Computes the storefront contenthash from your catalog and writes it to the Resolver."
+        />
+        <div className="mt-4 space-y-3">
           {!isConnected && (
-            <p className="text-xs text-ink-2">Connect a wallet to publish.</p>
+            <p className="rounded-xl border border-line bg-surface-2/60 px-3 py-2 text-xs text-ink-2">
+              Connect a wallet to publish — drafts stay local until you do.
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="brand"
+              onClick={() => void publish()}
+              disabled={publishing || !isConnected}
+            >
+              <CloudArrowUp size={16} /> {publishing ? "Publishing…" : "Publish storefront"}
+            </Button>
+            {publishResult && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setPublishResult(null);
+                  setError(null);
+                  toast("Publish result cleared");
+                }}
+              >
+                <ArrowClockwise size={14} /> Clear result
+              </Button>
+            )}
+          </div>
+
+          {publishResult && (
+            <div
+              className={`rounded-xl border p-3 text-xs ${
+                publishResult.skipped
+                  ? "border-warning/30 bg-warning/5"
+                  : "border-positive/25 bg-positive/5"
+              }`}
+            >
+              <p className={publishResult.skipped ? "text-warning" : "text-positive"}>
+                {publishResult.skipped
+                  ? "Resolver not deployed — contenthash computed but not written on-chain."
+                  : "Storefront published on-chain."}
+              </p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                <code className="break-all font-mono text-[11px] text-ink-2">
+                  {publishResult.contenthash}
+                </code>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(publishResult.contenthash);
+                      toast.success("Contenthash copied");
+                    } catch {
+                      toast.error("Clipboard blocked");
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-1.5 py-0.5 font-medium text-ink-2 hover:text-ink"
+                >
+                  <Copy size={11} /> Copy
+                </button>
+              </div>
+              {publishResult.txHash && (
+                <p className="mt-1 break-all font-mono text-[11px] text-ink-2">
+                  tx {publishResult.txHash}
+                </p>
+              )}
+            </div>
           )}
         </div>
       </Card>

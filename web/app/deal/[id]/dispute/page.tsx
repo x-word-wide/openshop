@@ -5,12 +5,14 @@ import { useParams } from "next/navigation";
 import type { Hex } from "viem";
 import { Warning, ArrowLeft, Gavel } from "@phosphor-icons/react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { escrowAbi, CONTRACTS } from "@/lib/contracts";
 import { useChain } from "@/lib/useChain";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { DisputePanel, type DisputeState } from "@/components/deal/DisputePanel";
 import { readPostDisputeRuling } from "@/lib/post-dispute";
+import { errorText } from "@/lib/validate";
 
 const POLL_MS = 10_000;
 
@@ -108,24 +110,38 @@ export default function DisputePage() {
   }, [account, buyer, seller]);
 
   async function raiseDispute() {
-    if (!ready) {
-      setError("Connect a wallet first.");
+    if (!ready || !account || !walletClient || !publicClient) {
+      const msg = "Connect a wallet first.";
+      setError(msg);
+      toast.error(msg);
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      const hash = await walletClient!.writeContract({
+      const isPost = status === 3;
+      const hash = await walletClient.writeContract({
         address: CONTRACTS.escrow,
         abi: escrowAbi,
-        functionName: status === 3 ? "raisePostCompletionDispute" : "raiseDispute",
-        account: account!,
+        functionName: isPost ? "raisePostCompletionDispute" : "raiseDispute",
+        account,
         args: [id as Hex],
       });
-      await publicClient!.waitForTransactionReceipt({ hash });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
       await load();
+      if (receipt.status === "success") {
+        toast.success(isPost ? "Post-completion dispute raised" : "Dispute raised on-chain", {
+          description: "Funds are frozen until the oracle rules.",
+        });
+      } else {
+        const msg = "Transaction reverted on-chain.";
+        setError(msg);
+        toast.error("Dispute failed", { description: msg });
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "transaction failed");
+      const msg = errorText(e, "transaction failed");
+      setError(msg);
+      toast.error("Dispute failed", { description: msg });
     } finally {
       setBusy(false);
     }
@@ -150,13 +166,14 @@ export default function DisputePage() {
     <main className="mx-auto min-h-[100dvh] w-full max-w-2xl px-4 py-8 sm:py-12">
       <Link
         href={`/deal/${id}`}
-        className="mb-4 inline-flex items-center gap-1.5 text-sm text-ink-2 hover:text-ink"
+        className="mb-5 inline-flex items-center gap-1.5 text-sm text-ink-2 transition-colors hover:text-ink"
       >
         <ArrowLeft size={14} /> Back to deal
       </Link>
 
       <div className="mb-6">
-        <h1 className="text-xl font-semibold tracking-tight">Dispute</h1>
+        <p className="eyebrow">Dispute</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em]">Dispute room</h1>
         <p className="mt-1 break-all font-mono text-xs text-ink-2">{id}</p>
       </div>
 
@@ -191,10 +208,15 @@ export default function DisputePage() {
               </p>
               <Button
                 variant="danger"
-                onClick={raiseDispute}
+                onClick={() => void raiseDispute()}
                 disabled={busy || !isConnected}
               >
-                <Gavel size={16} /> {status === 1 ? "Raise dispute" : "Raise post-completion dispute"}
+                <Gavel size={16} />{" "}
+                {busy
+                  ? "Signing…"
+                  : status === 1
+                    ? "Raise dispute"
+                    : "Raise post-completion dispute"}
               </Button>
               {!isConnected && (
                 <p className="text-xs text-ink-2">Connect a wallet to file a dispute.</p>

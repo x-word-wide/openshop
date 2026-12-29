@@ -32,54 +32,56 @@ export function MoneyState({
       icon: <Clock size={20} />,
       headline: "Awaiting funding",
       copy: `Nothing is paid yet. Transfer ${formatNaira(fundedAmount)} to the Anchor account — the chain credits the escrow only after attestation.`,
-      tone: "border-warning/30 bg-warning/10 text-warning",
+      tone: "border-warning/25 bg-warning/10 text-warning",
     },
     "escrow-held": {
       icon: <Lock size={20} />,
       headline: "Escrow held",
       copy: `${formatNaira(fundedAmount)} held. The seller ships after milestone 1; funds move only on your approval.`,
-      tone: "border-positive/30 bg-positive/10 text-positive",
+      tone: "border-positive/25 bg-positive/10 text-positive",
     },
     partial: {
       icon: <CheckCircle size={20} />,
       headline: "Partially released",
       copy: `${formatNaira(releasedAmount)} released. ${formatNaira(held)} still held until you confirm delivery.`,
-      tone: "border-positive/30 bg-positive/10 text-positive",
+      tone: "border-positive/25 bg-positive/10 text-positive",
     },
     disputed: {
       icon: <Warning size={20} />,
       headline: "Disputed",
       copy: "Funds are frozen while the dispute is resolved. The UMA assertion decides the single winner — no admin discretion.",
-      tone: "border-negative/30 bg-negative/10 text-negative",
+      tone: "border-negative/25 bg-negative/10 text-negative",
     },
     settled: {
       icon: <CheckCircle size={20} />,
       headline: "Settled",
       copy: `Deal settled. ${formatNaira(releasedAmount)} paid to the seller; the holdback releases after the post-completion window.`,
-      tone: "border-positive/30 bg-positive/10 text-positive",
+      tone: "border-positive/25 bg-positive/10 text-positive",
     },
     refunded: {
       icon: <Clock size={20} />,
       headline: "Refunded",
       copy: `Refunded to the buyer. The escrow is closed and ${formatNaira(fundedAmount)} was returned.`,
-      tone: "border-line bg-surface-2 text-ink-2",
+      tone: "border-line bg-surface-2/70 text-ink-2",
     },
     cancelled: {
       icon: <Clock size={20} />,
       headline: "Cancelled — never funded",
       copy: "No money moved. The unfunded agreement expired; both parties are released from it.",
-      tone: "border-line bg-surface-2 text-ink-2",
+      tone: "border-line bg-surface-2/70 text-ink-2",
     },
   };
 
   const c = config[phase];
 
   return (
-    <div className={`flex items-start gap-3 rounded-lg border p-3 ${c.tone}`}>
-      <span className="mt-0.5">{c.icon}</span>
+    <div className={`flex items-start gap-3 rounded-2xl border p-4 ${c.tone}`}>
+      <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-current/10">
+        {c.icon}
+      </span>
       <div>
-        <p className="text-sm font-medium">{c.headline}</p>
-        <p className="mt-0.5 text-sm leading-snug opacity-90">{c.copy}</p>
+        <p className="text-sm font-semibold">{c.headline}</p>
+        <p className="mt-1 text-sm leading-relaxed opacity-90">{c.copy}</p>
       </div>
     </div>
   );

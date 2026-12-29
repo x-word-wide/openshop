@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { formatNaira, type Kobo } from "@/lib/money-format";
@@ -27,6 +27,11 @@ export function ReleaseWarningModal({
 }) {
   const [dontShow, setDontShow] = useState(false);
 
+  // Never carry a previous "don't show again" tick into a fresh release.
+  useEffect(() => {
+    if (open) setDontShow(false);
+  }, [open]);
+
   function confirm() {
     if (dontShow) {
       try {
@@ -43,12 +48,16 @@ export function ReleaseWarningModal({
       open={open}
       onClose={onClose}
       title="Release escrow?"
+      eyebrow="First release check"
+      size="md"
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="brand" onClick={confirm}>Release {formatNaira(releaseAmount)}</Button>
+          <Button variant="brand" onClick={confirm}>
+            Release {formatNaira(releaseAmount)}
+          </Button>
         </>
       }
     >
@@ -64,16 +73,16 @@ export function ReleaseWarningModal({
           </span>{" "}
           stays held for {holdDays} days.
         </p>
-        <p className="text-ink-2">
+        <p className="leading-relaxed text-ink-2">
           If the goods are wrong, you can open a dispute for ₦500 within {holdDays} days.
           Guardian: counterparty verified, no risk flags.
         </p>
-        <label className="flex items-center gap-2 text-sm text-ink-2">
+        <label className="flex items-center gap-2 rounded-xl border border-line bg-surface-2/50 px-3 py-2.5 text-sm text-ink-2">
           <input
             type="checkbox"
             checked={dontShow}
             onChange={(e) => setDontShow(e.target.checked)}
-            className="h-4 w-4 rounded border-line text-accent"
+            className="h-4 w-4 rounded border-line accent-[rgb(var(--accent))]"
           />
           Don&apos;t show this again
         </label>

@@ -10,8 +10,12 @@ import {
   DeviceMobile,
   Wallet,
   BoundingBox,
+  CheckCircle,
+  ShieldCheck,
 } from "@phosphor-icons/react";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
+import { useAccount, useSignMessage } from "wagmi";
+import { toast } from "sonner";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Input, Field } from "@/components/ui/Input";
@@ -22,8 +26,16 @@ import {
   requestOtp,
   verifyOtp,
   storeSession,
+  getSession,
   type AuthProviders,
 } from "@/lib/auth";
+import {
+  restoreMe,
+  restoreChallenge,
+  claimRestore,
+  persistRestoredProfile,
+  type RestoredProfile,
+} from "@/lib/restore";
 
 /// Telegram Login Widget bot username (public, e.g. "OpenShopBot"). When unset the
 /// Telegram button is marked "soon — not configured".
@@ -32,13 +44,6 @@ const TELEGRAM_BOT = process.env.NEXT_PUBLIC_TELEGRAM_BOT ?? "";
 /// Sign-in / onboarding (UI §3.2): arrive with anything. Six familiar methods, no
 /// password field, no seed phrase. Each method opens the same Smart Account — the login
 /// is a key to the account, not the account itself.
-///
-/// Wiring: wallet → RainbowKit (always available). Google / Telegram / email / phone →
-/// the auth server (`services/auth/http.mjs`, NEXT_PUBLIC_AUTH_URL). Methods whose
-/// provider is not configured on the server are shown but marked "soon" instead of being
-/// dead buttons; if the auth server is unreachable everything non-wallet shows an
-/// offline notice. Passkey smart-account sign-in awaits the factory + bundler deployment
-/// (deploy gate #1 — see docs/GAPS.md).
 export default function SignInModal({
   open,
   onClose,
@@ -47,6 +52,8 @@ export default function SignInModal({
   onClose: () => void;
 }) {
   const { openConnectModal } = useConnectModal();
+  const { address, isConnected } = useAccount();
+  const { signMessageAsync } = useSignMessage();
   const [providers, setProviders] = useState<AuthProviders | null>(null);
   const [probing, setProbing] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -57,6 +64,57 @@ export default function SignInModal({
   const [destination, setDestination] = useState("");
   const [challengeId, setChallengeId] = useState<string | null>(null);
   const [code, setCode] = useState("");
+
+  // BuyChat recovery card: shown after phone OTP when the number has a legacy
+  // profile (available to link / already bound / suspended / bound elsewhere).
+  const [restoreCard, setRestoreCard] = useState<{
+    kind: "available" | "bound" | "suspended" | "claimedElsewhere";
+    profile: RestoredProfile;
+  } | null>(null);
+
+  const applyRestoreMe = useCallback(
+    (me: Awaited<ReturnType<typeof restoreMe>>) => {
+      if (!me.found || !me.profile) {
+        setRestoreCard(null);
+        return false;
+      }
+      if (me.suspended) {
+        setRestoreCard({ kind: "suspended", profile: me.profile });
+        return true;
+      }
+      if (me.bound && me.boundToYou === true) {
+        persistRestoredProfile(me.profile);
+        setRestoreCard({ kind: "bound", profile: me.profile });
+        return true;
+      }
+      if (me.bound) {
+        setRestoreCard({ kind: "claimedElsewhere", profile: me.profile });
+        return true;
+      }
+      setRestoreCard({ kind: "available", profile: me.profile });
+      return true;
+    },
+    [],
+  );
+
+  // On open (and when the connected wallet changes), resume recovery state
+  // from the stored phone session — e.g. after connecting a wallet mid-flow.
+  useEffect(() => {
+    if (!open) return;
+    const s = getSession();
+    if (!s) return;
+    let cancelled = false;
+    restoreMe(s.token, address ?? undefined)
+      .then((me) => {
+        if (!cancelled) applyRestoreMe(me);
+      })
+      .catch(() => {
+        /* restore offline — sign-in still works */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, address, applyRestoreMe]);
 
   // Probe the auth server whenever the modal opens.
   useEffect(() => {
@@ -80,7 +138,13 @@ export default function SignInModal({
     setChallengeId(null);
     setCode("");
     setError(null);
+    setRestoreCard(null);
   }, []);
+
+  // Clear the OTP flow whenever the dialog closes so reopening starts clean.
+  useEffect(() => {
+    if (!open) resetOtp();
+  }, [open, resetOtp]);
 
   const run = useCallback(
     async (id: string, fn: () => Promise<void>) => {
@@ -89,7 +153,9 @@ export default function SignInModal({
       try {
         await fn();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "sign-in failed");
+        const message = e instanceof Error ? e.message : "sign-in failed";
+        setError(message);
+        toast.error(message);
       } finally {
         setBusy(null);
       }
@@ -111,9 +177,12 @@ export default function SignInModal({
       try {
         const session = await verifyTelegram(user);
         storeSession(session);
+        toast.success("Signed in with Telegram");
         onClose();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "telegram sign-in failed");
+        const message = e instanceof Error ? e.message : "telegram sign-in failed";
+        setError(message);
+        toast.error(message);
       }
     };
     return () => {
@@ -133,23 +202,65 @@ export default function SignInModal({
     script.setAttribute("data-size", "large");
     script.setAttribute("data-usercallback", "onOpenShopTelegramAuth");
     el.appendChild(script);
-  }, [open, providers, TELEGRAM_BOT]);
+  }, [open, providers]);
 
   const onOtpRequest = (channel: "email" | "phone") =>
     run(`otp-${channel}`, async () => {
       const dest = destination.trim();
       if (!dest) throw new Error("enter your email or phone number");
+      if (channel === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(dest)) {
+        throw new Error("enter a valid email address");
+      }
+      if (channel === "phone" && !/^\+?\d{7,15}$/.test(dest.replace(/[\s-]/g, ""))) {
+        throw new Error("enter a valid phone number");
+      }
       const res = await requestOtp(channel, dest);
       setOtpChannel(channel);
       setChallengeId(res.challengeId);
+      toast.success(`Code sent to ${dest}`);
     });
 
   const onOtpVerify = () =>
     run("otp-verify", async () => {
       if (!challengeId) throw new Error("request a code first");
+      if (code.length !== 6) throw new Error("enter the 6-digit code");
       const session = await verifyOtp(challengeId, code.trim());
       storeSession(session);
+      // Returning BuyChat user? Keep the modal open for the restore step
+      // instead of closing — the profile card offers the wallet link.
+      if (otpChannel === "phone") {
+        const me = await restoreMe(session.token, address ?? undefined).catch(() => null);
+        if (me && applyRestoreMe(me)) {
+          toast.success(
+            me.bound && me.boundToYou
+              ? "Welcome back — your BuyChat profile is linked to this wallet"
+              : "We found your BuyChat profile",
+          );
+          return;
+        }
+      }
+      toast.success("Signed in");
       onClose();
+    });
+
+  const onClaimRestore = () =>
+    run("restore-claim", async () => {
+      const s = getSession();
+      if (!s) throw new Error("verify your phone number first");
+      if (!address) throw new Error("connect a wallet first");
+      const ch = await restoreChallenge(s.token, address);
+      if ("alreadyBound" in ch) {
+        persistRestoredProfile(ch.profile);
+        setRestoreCard({ kind: "bound", profile: ch.profile });
+        return;
+      }
+      const signature = await signMessageAsync({ message: ch.message });
+      const res = await claimRestore(s.token, ch.nonce, signature);
+      persistRestoredProfile(res.profile);
+      setRestoreCard({ kind: "bound", profile: res.profile });
+      toast.success(
+        `Welcome back${res.profile.displayName ? `, ${res.profile.displayName.split(" ")[0]}` : ""} — BuyChat profile restored`,
+      );
     });
 
   const methods: {
@@ -220,23 +331,28 @@ export default function SignInModal({
   const serverOffline = !probing && providers === null;
 
   return (
-    <Modal open={open} onClose={onClose} title="">
-      <div className="flex flex-col items-center text-center">
-        <span className="grid h-11 w-11 place-items-center rounded-xl bg-accent text-accent-ink">
+    <Modal open={open} onClose={onClose} title="Sign in to BuyChat" eyebrow="Welcome" size="md">
+      <div className="flex items-center gap-3 rounded-2xl border border-line bg-gradient-to-br from-accent/10 via-surface to-gold/10 p-3.5">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-accent to-gold text-accent-ink shadow-[var(--glow-accent)]">
           <BoundingBox size={24} weight="bold" />
         </span>
-        <h2 className="mt-3 text-lg font-semibold tracking-tight">BuyChat</h2>
-        <p className="mt-1 text-sm text-ink-2">Continue with</p>
+        <div>
+          <p className="text-sm font-semibold tracking-tight text-ink">One account, many keys</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-ink-2">
+            No seed phrase. No password. No custody by BuyChat.
+          </p>
+        </div>
       </div>
 
       {serverOffline && (
-        <p className="mt-3 rounded-lg border border-line bg-surface-2 px-3 py-2 text-center text-xs text-ink-2">
+        <p className="mt-3 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs leading-relaxed text-warning">
           Auth server offline — wallet sign-in still works. Start it with{" "}
-          <span className="font-mono">npm run auth:http</span> (services/).
+          <span className="font-mono">npm run auth:http</span> in{" "}
+          <span className="font-mono">services/</span>.
         </p>
       )}
 
-      <div className="mt-4 grid grid-cols-1 gap-2">
+      <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
         {methods.map((m) => {
           const Icon = m.icon;
           // Telegram: when configured, render the official Login Widget (it renders its
@@ -246,22 +362,41 @@ export default function SignInModal({
               <div
                 key={m.id}
                 ref={telegramWidgetRef}
-                className="flex h-11 items-center justify-center rounded-lg border border-line bg-surface px-4"
+                className="flex min-h-11 items-center justify-center rounded-xl border border-line bg-surface px-4"
               />
             );
           }
           const disabled = !m.wired || busy !== null;
+          const active = otpChannel === m.id;
           return (
             <button
               key={m.id}
+              type="button"
               disabled={disabled}
               onClick={m.onClick}
-              className="flex h-11 items-center gap-3 rounded-lg border border-line bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
+              aria-pressed={active || undefined}
+              className={`flex min-h-11 items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-sm font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-55 ${
+                active
+                  ? "border-accent/45 bg-accent/10 text-ink"
+                  : "border-line bg-surface text-ink hover:border-accent/25 hover:bg-surface-2/60"
+              }`}
             >
-              <Icon size={18} weight="duotone" />
-              {m.label}
-              {m.note && (
-                <span className="ml-auto text-xs font-normal text-ink-2">{m.note}</span>
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-surface-2/80 text-ink-2">
+                <Icon size={17} weight="duotone" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block leading-tight">{m.label}</span>
+                {m.note && m.note !== "ready" && (
+                  <span className="mt-0.5 block truncate text-[10px] font-normal leading-tight text-ink-2">
+                    {m.note}
+                  </span>
+                )}
+              </span>
+              {m.wired && <CheckCircle size={15} weight="fill" className="shrink-0 text-positive" />}
+              {!m.wired && (
+                <span className="shrink-0 rounded-full border border-line px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-ink-2">
+                  Soon
+                </span>
               )}
             </button>
           );
@@ -270,7 +405,15 @@ export default function SignInModal({
 
       {/* OTP flow (email / phone) */}
       {otpChannel && (
-        <div className="mt-4 rounded-lg border border-line bg-surface-2 p-3">
+        <div className="mt-4 rounded-2xl border border-line bg-surface-2/55 p-3.5">
+          <div className="mb-2 flex items-center justify-between">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-2">
+              {otpChannel === "email" ? "Email code" : "Phone code"}
+            </p>
+            <span className="inline-flex items-center gap-1 text-[11px] text-ink-2">
+              <ShieldCheck size={12} /> single-use code
+            </span>
+          </div>
           {!challengeId ? (
             <Field
               label={otpChannel === "email" ? "Email address" : "Phone number"}
@@ -283,10 +426,16 @@ export default function SignInModal({
                   otpChannel === "email" ? "you@example.com" : "+234…"
                 }
                 autoComplete="off"
+                autoFocus
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && destination.trim() && busy === null) {
+                    onOtpRequest(otpChannel);
+                  }
+                }}
               />
             </Field>
           ) : (
-            <Field label={`Code sent — enter the 6-digit code`}>
+            <Field label="Code sent — enter the 6-digit code">
               <Input
                 inputMode="numeric"
                 maxLength={6}
@@ -294,13 +443,20 @@ export default function SignInModal({
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
                 placeholder="000000"
                 autoComplete="one-time-code"
+                autoFocus
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && code.length === 6 && busy === null) {
+                    onOtpVerify();
+                  }
+                }}
               />
             </Field>
           )}
-          <div className="mt-2 flex gap-2">
+          <div className="mt-3 flex gap-2">
             {!challengeId ? (
               <Button
                 size="sm"
+                className="flex-1"
                 disabled={busy !== null || !destination.trim()}
                 onClick={() => onOtpRequest(otpChannel)}
               >
@@ -309,6 +465,7 @@ export default function SignInModal({
             ) : (
               <Button
                 size="sm"
+                className="flex-1"
                 disabled={busy !== null || code.length !== 6}
                 onClick={onOtpVerify}
               >
@@ -322,39 +479,141 @@ export default function SignInModal({
         </div>
       )}
 
-      {error && (
-        <p className="mt-3 text-center text-xs text-negative">{error}</p>
+      {restoreCard && (
+        <div className="mt-4 rounded-2xl border border-accent/35 bg-gradient-to-br from-accent/10 via-surface to-gold/10 p-4">
+          <div className="flex items-center gap-3">
+            {restoreCard.profile.photoUrl?.startsWith("http") ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={restoreCard.profile.photoUrl}
+                alt=""
+                className="h-11 w-11 shrink-0 rounded-full border border-line object-cover"
+              />
+            ) : (
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-accent to-gold text-base font-bold text-accent-ink">
+                {(restoreCard.profile.displayName ?? restoreCard.profile.username ?? "B").charAt(0).toUpperCase()}
+              </span>
+            )}
+            <div className="min-w-0">
+              <p className="text-sm font-semibold tracking-tight text-ink">
+                {restoreCard.kind === "bound"
+                  ? "Profile restored"
+                  : restoreCard.kind === "suspended"
+                    ? "Account needs a review"
+                    : restoreCard.kind === "claimedElsewhere"
+                      ? "Profile already linked"
+                      : "We found your BuyChat profile"}
+              </p>
+              <p className="truncate text-xs text-ink-2">
+                {restoreCard.profile.displayName ?? restoreCard.profile.username ?? "BuyChat member"}
+                {restoreCard.profile.username && restoreCard.profile.displayName
+                  ? ` · @${restoreCard.profile.username}`
+                  : ""}
+              </p>
+              <p className="mt-0.5 truncate text-[11px] text-ink-2">
+                {[
+                  restoreCard.profile.business?.name ?? restoreCard.profile.vendor?.businessName,
+                  restoreCard.profile.city,
+                  restoreCard.profile.kycVerified ? "KYC verified" : null,
+                  restoreCard.profile.memberSince
+                    ? `member since ${restoreCard.profile.memberSince.slice(0, 4)}`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            </div>
+          </div>
+          {restoreCard.kind === "available" && (
+            <>
+              <p className="mt-3 text-xs leading-relaxed text-ink-2">
+                Link your {restoreCard.profile.phoneMask ?? "BuyChat"} phone number to
+                {isConnected && address ? " this wallet" : " your wallet"} to restore your
+                profile. You&rsquo;ll sign one message to prove the wallet — no payment,
+                nothing moves on-chain.
+              </p>
+              {isConnected ? (
+                <Button
+                  size="sm"
+                  className="mt-3 w-full"
+                  disabled={busy !== null}
+                  onClick={onClaimRestore}
+                >
+                  {busy === "restore-claim" ? "Waiting for signature…" : "Link my wallet & restore"}
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  className="mt-3 w-full"
+                  onClick={() => {
+                    onClose();
+                    openConnectModal?.();
+                  }}
+                >
+                  Connect wallet to restore
+                </Button>
+              )}
+            </>
+          )}
+          {restoreCard.kind === "bound" && (
+            <Button size="sm" className="mt-3 w-full" onClick={onClose}>
+              Done — continue
+            </Button>
+          )}
+          {restoreCard.kind === "claimedElsewhere" && (
+            <p className="mt-3 text-xs leading-relaxed text-ink-2">
+              This profile is already linked to a wallet. Connect that wallet and it will
+              restore here automatically.
+            </p>
+          )}
+          {restoreCard.kind === "suspended" && (
+            <p className="mt-3 text-xs leading-relaxed text-ink-2">
+              This BuyChat account is suspended and needs a human review before it can be
+              restored. Contact support with your phone number and we&rsquo;ll help.
+            </p>
+          )}
+        </div>
       )}
 
-      <p className="mt-3 text-center text-xs text-ink-2">
-        No seed phrase. No custody by us. Your login is a key to your account, not the
-        account itself.
-      </p>
+      {error && (
+        <p role="alert" className="mt-3 rounded-xl border border-negative/25 bg-negative/10 px-3 py-2 text-center text-xs text-negative">
+          {error}
+        </p>
+      )}
 
-      <div className="mt-4 border-t border-line pt-3">
-        <div className="flex items-center justify-center gap-2 text-xs text-ink-2">
-          <Step n={1} label="Sign in" />
-          <span className="text-line">→</span>
-          <Step n={2} label="KYC" />
-          <span className="text-line">→</span>
-          <Step n={3} label="Anchor wallet" />
-        </div>
+      <div className="mt-4 flex items-center justify-center gap-1.5 rounded-xl border border-line/80 bg-surface-2/40 px-3 py-2.5 text-[11px] text-ink-2">
+        <Step n={1} label="Sign in" active />
+        <span className="text-ink-2/50">→</span>
+        <Step n={2} label="KYC" />
+        <span className="text-ink-2/50">→</span>
+        <Step n={3} label="Anchor wallet" />
       </div>
 
-      <button
-        onClick={onClose}
-        className="mt-3 w-full text-center text-sm font-medium text-ink-2 hover:text-ink"
-      >
-        Guest browse
-      </button>
+      <p className="mt-3 text-center text-xs leading-relaxed text-ink-2">
+        Your login is a key to your account, not the account itself.
+      </p>
+
+      <div className="mt-3 text-center">
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-lg px-3 py-1.5 text-sm font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
+        >
+          Guest browse
+        </button>
+      </div>
     </Modal>
   );
 }
 
-function Step({ n, label }: { n: number; label: string }) {
+function Step({ n, label, active = false }: { n: number; label: string; active?: boolean }) {
   return (
-    <span className="flex items-center gap-1.5">
-      <span className="grid h-5 w-5 place-items-center rounded-full bg-surface-2 text-[11px] font-medium">
+    <span className={`flex items-center gap-1 ${active ? "font-semibold text-ink" : ""}`}>
+      <span
+        className={`grid h-4 w-4 place-items-center rounded-full text-[9px] font-semibold ${
+          active ? "bg-accent text-accent-ink" : "bg-surface-3 text-ink-2"
+        }`}
+      >
         {n}
       </span>
       {label}

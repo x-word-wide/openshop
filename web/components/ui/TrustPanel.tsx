@@ -42,54 +42,58 @@ export function TrustPanel({
   const tickerUp = ticker.changeBps >= 0;
 
   return (
-    <div className={`space-y-2 ${className}`}>
-      <div className="flex items-center gap-2">
+    <div className={`space-y-2.5 ${className}`}>
+      <div className="flex flex-wrap items-center gap-2">
         <span
-          className={`inline-flex items-center gap-1 text-xs font-medium ${
-            verified ? "text-positive" : "text-ink-2"
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] font-semibold ${
+            verified
+              ? "border-positive/25 bg-positive/10 text-positive"
+              : "border-line bg-surface-2 text-ink-2"
           }`}
         >
-          <ShieldCheck size={14} weight={verified ? "fill" : "regular"} />
+          <ShieldCheck size={13} weight={verified ? "fill" : "regular"} />
           {KYC_LABEL[kycTier]}
         </span>
-        <span className="inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[11px] font-medium text-ink-2">
+        <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface/70 px-2 py-1 text-[11px] font-medium text-ink-2">
           <GlobeHemisphereWest size={12} />
           {countryCode}
         </span>
       </div>
 
-      <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-        <div className="flex justify-between gap-2">
-          <dt className="text-ink-2">Settled</dt>
-          <dd className="font-mono tabular-nums text-ink">{settledEscrows}</dd>
+      <dl className="grid grid-cols-3 gap-2 text-xs">
+        <div className="rounded-xl border border-line/70 bg-surface-2/55 px-2.5 py-2">
+          <dt className="text-[10px] uppercase tracking-wide text-ink-2">Settled</dt>
+          <dd className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-ink">
+            {settledEscrows}
+          </dd>
         </div>
-        <div className="flex justify-between gap-2">
-          <dt className="text-ink-2">Upheld disputes</dt>
+        <div className="rounded-xl border border-line/70 bg-surface-2/55 px-2.5 py-2">
+          <dt className="text-[10px] uppercase tracking-wide text-ink-2">Upheld</dt>
           <dd
-            className={`font-mono tabular-nums ${
+            className={`mt-0.5 font-mono text-sm font-semibold tabular-nums ${
               upheldDisputes > 0 ? "text-negative" : "text-ink"
             }`}
           >
             {upheldDisputes}
           </dd>
         </div>
-        <div className="flex justify-between gap-2">
-          <dt className="inline-flex items-center gap-1 text-ink-2">
-            <Lock size={12} /> Bonds
+        <div className="rounded-xl border border-line/70 bg-surface-2/55 px-2.5 py-2">
+          <dt className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wide text-ink-2">
+            <Lock size={10} /> Bond
           </dt>
-          <dd className="font-mono tabular-nums text-ink">{formatNaira(bondKobo)}</dd>
+          <dd className="mt-0.5 truncate font-mono text-xs font-semibold tabular-nums text-ink">
+            {formatNaira(bondKobo)}
+          </dd>
         </div>
       </dl>
 
-      <div className="flex items-center justify-between gap-2 rounded-lg bg-surface-2 px-2.5 py-1.5 text-xs">
-        <span className="inline-flex items-center gap-1 text-ink-2">
+      <div className="flex items-center justify-between gap-2 rounded-xl border border-line/70 bg-surface-2/55 px-3 py-2 text-xs">
+        <span className="inline-flex items-center gap-1.5 text-ink-2">
           <ChartLineUp size={13} /> Ticker @{handle}
         </span>
-        <span className="font-mono tabular-nums text-ink">
+        <span className="font-mono font-semibold tabular-nums text-ink">
           {formatNaira(ticker.priceKobo)}
-          <span
-            className={`ml-1 ${tickerUp ? "text-positive" : "text-negative"}`}
-          >
+          <span className={`ml-1.5 ${tickerUp ? "text-positive" : "text-negative"}`}>
             {pct(ticker.changeBps)}
           </span>
         </span>

@@ -1,25 +1,33 @@
 "use client";
 
-import { useState } from "react";
-import { decodeEventLog, parseUnits, formatUnits, type Address, type Hex } from "viem";
-import { Lock, ChartLineUp } from "@phosphor-icons/react";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import { decodeEventLog, formatUnits, type Address, type Hex } from "viem";
+import { Lock, ChartLineUp, MagnifyingGlass, Warning, Timer } from "@phosphor-icons/react";
 import {
   stakeFactoryAbi,
   reputationStakeAbi,
   kycAbi,
   CONTRACTS,
-  ZERO_ADDRESS,
   isDeployed,
 } from "@/lib/contracts";
 import { useChain } from "@/lib/useChain";
 import { hashText, commitmentHash, randomBytes32 } from "@/lib/hash";
+import { parseAddress, parseBytes32, parseDecimalUnits, parseWholeNumber, errorText } from "@/lib/validate";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Field, Input } from "@/components/ui/Input";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { StatusPill, type StatusIcon } from "@/components/ui/StatusPill";
+import { StatusPill } from "@/components/ui/StatusPill";
 
 const COLLATERAL_DECIMALS = 6; // USDC
+
+const METRICS = [
+  { value: "0", label: "0 — Repayment rate" },
+  { value: "1", label: "1 — Dispute rate" },
+  { value: "2", label: "2 — Volume" },
+  { value: "3", label: "3 — Custom" },
+];
 
 type MarketView = {
   subject: Address; subjectHandle: Hex; metric: number; threshold: bigint;
@@ -29,7 +37,7 @@ type MarketView = {
 };
 
 function usdc(v: bigint): string {
-  return formatUnits(v, COLLATERAL_DECIMALS);
+  return `${formatUnits(v, COLLATERAL_DECIMALS)} USDC`;
 }
 
 /// Stake (UI §6): reputation markets. Blind commit → reveal (the direction stays hidden
@@ -41,7 +49,7 @@ export default function StakeSurface() {
   const [busy, setBusy] = useState(false);
 
   // create market
-  const [subject, setSubject] = useState<Address>(ZERO_ADDRESS);
+  const [subject, setSubject] = useState("");
   const [handle, setHandle] = useState("kemi");
   const [metric, setMetric] = useState("1");
   const [threshold, setThreshold] = useState("95");
@@ -52,6 +60,7 @@ export default function StakeSurface() {
   const [marketIdInput, setMarketIdInput] = useState("");
   const [marketId, setMarketId] = useState<Hex | null>(null);
   const [market, setMarket] = useState<MarketView | null>(null);
+  const [loadingMarket, setLoadingMarket] = useState(false);
 
   // take position
   const [posDirection, setPosDirection] = useState<"yes" | "no">("yes");
@@ -66,166 +75,436 @@ export default function StakeSurface() {
   const [stakeHandle, setStakeHandle] = useState("kemi");
   const [stakeAmount, setStakeAmount] = useState("100");
 
-  function fail(msg: string) { setError(msg); }
-  function need() { if (!ready) { fail("Connect a wallet first."); return false; } return true; }
+  const deploy = useMemo(
+    () => ({
+      factory: isDeployed(CONTRACTS.stakeFactory),
+      reputation: isDeployed(CONTRACTS.reputationStake),
+    }),
+    [],
+  );
+
+  const parsed = useMemo(() => {
+    const subjectAddr = parseAddress(subject);
+    const handleClean = handle.trim().replace(/^@/, "").toLowerCase();
+    const metricN = parseWholeNumber(metric, { min: 0, max: 255 });
+    const thresholdN = parseWholeNumber(threshold, { min: 0, max: 1_000_000_000 });
+    const periodN = parseWholeNumber(periodDays, { min: 1, max: 365 });
+    const resolveN = parseWholeNumber(resolveDays, { min: 1, max: 730 });
+    return { subjectAddr, handleClean, metricN, thresholdN, periodN, resolveN };
+  }, [subject, handle, metric, threshold, periodDays, resolveDays]);
+
+  const createError = !isConnected
+    ? "Connect a wallet to create a market."
+    : !deploy.factory
+      ? "StakeMarketFactory is not deployed on this network."
+      : !parsed.subjectAddr
+        ? "Enter a valid subject address."
+        : account && parsed.subjectAddr.toLowerCase() === account.toLowerCase()
+          ? "Subject cannot be your own connected address."
+          : !/^[a-z0-9_]{2,32}$/.test(parsed.handleClean)
+            ? "Handle must be 2–32 chars: a–z, 0–9, underscore."
+            : parsed.metricN === null
+              ? "Metric must be an integer 0–255."
+              : parsed.thresholdN === null
+                ? "Threshold must be a non-negative whole number."
+                : parsed.periodN === null
+                  ? "Period must be 1–365 days."
+                  : parsed.resolveN === null
+                    ? "Resolve-after must be 1–730 days."
+                    : parsed.resolveN < parsed.periodN
+                      ? "Resolve-after must be at or after the period end."
+                      : null;
+
+  const posKobo = useMemo(() => parseDecimalUnits(posAmount, COLLATERAL_DECIMALS), [posAmount]);
+  const blindKobo = useMemo(() => parseDecimalUnits(blindAmount, COLLATERAL_DECIMALS), [blindAmount]);
+  const stakeKobo = useMemo(() => parseDecimalUnits(stakeAmount, COLLATERAL_DECIMALS), [stakeAmount]);
+  const parsedMarketId = useMemo(() => parseBytes32(marketIdInput), [marketIdInput]);
+
+  function fail(msg: string) {
+    setError(msg);
+    toast.error(msg);
+  }
+
+  function requireWallet(what: string): boolean {
+    if (!ready || !account || !walletClient || !publicClient) {
+      fail(`Connect a wallet to ${what}.`);
+      return false;
+    }
+    return true;
+  }
 
   async function createMarket() {
-    if (!need()) return;
-    setBusy(true); setError(null);
+    if (createError || !parsed.subjectAddr || parsed.metricN === null || parsed.thresholdN === null || parsed.periodN === null || parsed.resolveN === null) {
+      fail(createError ?? "Check the market terms.");
+      return;
+    }
+    if (!requireWallet("create a market")) return;
+    setBusy(true);
+    setError(null);
     try {
       const now = BigInt(Math.floor(Date.now() / 1000));
-      const periodEnd = now + BigInt(Number(periodDays) * 86400);
-      const resolveAfter = now + BigInt(Number(resolveDays) * 86400);
+      const periodEnd = now + parsed.periodN * 86400n;
+      const resolveAfter = now + parsed.resolveN * 86400n;
       const hash = await walletClient!.writeContract({
         address: CONTRACTS.stakeFactory,
         abi: stakeFactoryAbi,
         functionName: "createMarket",
         account: account!,
-        args: [subject, hashText(handle), Number(metric), BigInt(threshold), periodEnd, resolveAfter, 0n],
+        args: [
+          parsed.subjectAddr,
+          hashText(parsed.handleClean),
+          Number(parsed.metricN),
+          parsed.thresholdN,
+          periodEnd,
+          resolveAfter,
+          0n,
+        ],
       });
       const receipt = await publicClient!.waitForTransactionReceipt({ hash });
+      let created: Hex | null = null;
       for (const log of receipt.logs) {
         try {
           const d = decodeEventLog({ abi: stakeFactoryAbi, data: log.data, topics: log.topics });
           if (d.eventName === "MarketCreated") {
-            const id = (d.args as unknown as { marketId: Hex }).marketId;
-            setMarketId(id);
-            setMarketIdInput(id);
-            await loadMarket(id);
+            created = (d.args as unknown as { marketId: Hex }).marketId;
             break;
           }
-        } catch { /* not this log */ }
+        } catch {
+          /* not this log */
+        }
       }
-    } catch (e: any) { fail(e?.message ?? "createMarket failed"); } finally { setBusy(false); }
+      if (receipt.status !== "success") {
+        fail("Transaction reverted on-chain.");
+        return;
+      }
+      if (created) {
+        setMarketId(created);
+        setMarketIdInput(created);
+        await loadMarket(created);
+        toast.success("Market created on-chain", { description: `id ${created.slice(0, 12)}…` });
+      } else {
+        toast.success("Market creation confirmed on-chain");
+      }
+    } catch (e) {
+      fail(errorText(e, "createMarket failed"));
+    } finally {
+      setBusy(false);
+    }
   }
 
-  async function loadMarket(id: Hex) {
-    if (!publicClient) return;
+  async function loadMarket(id: Hex): Promise<MarketView | null> {
+    if (!publicClient) {
+      fail("No RPC connection.");
+      return null;
+    }
+    setLoadingMarket(true);
     try {
-      const m = await publicClient.readContract({ address: CONTRACTS.stakeFactory, abi: stakeFactoryAbi, functionName: "getMarket", args: [id] }) as unknown as MarketView;
+      const m = (await publicClient.readContract({
+        address: CONTRACTS.stakeFactory,
+        abi: stakeFactoryAbi,
+        functionName: "getMarket",
+        args: [id],
+      })) as unknown as MarketView;
       setMarket(m);
-    } catch (e: any) { fail(e?.message ?? "read failed"); }
+      setMarketId(id);
+      setError(null);
+      return m;
+    } catch (e) {
+      setMarket(null);
+      fail(errorText(e, "market not found"));
+      return null;
+    } finally {
+      setLoadingMarket(false);
+    }
+  }
+
+  function loadFromInput() {
+    if (!parsedMarketId) {
+      fail("Enter a bytes32 market id (0x + 64 hex chars).");
+      return;
+    }
+    void loadMarket(parsedMarketId);
   }
 
   async function takePosition() {
-    if (!need() || !marketId) return;
-    setBusy(true); setError(null);
+    if (!marketId) {
+      fail("Load a market first.");
+      return;
+    }
+    if (!posKobo) {
+      fail("Enter a USDC amount greater than zero (up to 6 decimals).");
+      return;
+    }
+    if (!requireWallet("take a position")) return;
+    setBusy(true);
+    setError(null);
     try {
-      await walletClient!.writeContract({
+      const hash = await walletClient!.writeContract({
         address: CONTRACTS.stakeFactory,
         abi: stakeFactoryAbi,
         functionName: "takePosition",
         account: account!,
-        args: [marketId, posDirection === "yes", parseUnits(posAmount, COLLATERAL_DECIMALS)],
+        args: [marketId, posDirection === "yes", posKobo],
       });
+      const receipt = await publicClient!.waitForTransactionReceipt({ hash });
       await loadMarket(marketId);
-    } catch (e: any) { fail(e?.message ?? "takePosition failed"); } finally { setBusy(false); }
+      if (receipt.status === "success") {
+        toast.success(`Position taken on ${posDirection.toUpperCase()}`, {
+          description: `${usdc(posKobo)} · confirmed on-chain`,
+        });
+      } else {
+        fail("Transaction reverted on-chain.");
+      }
+    } catch (e) {
+      fail(errorText(e, "takePosition failed"));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function blindCommit() {
-    if (!need() || !marketId || !publicClient) return;
-    setBusy(true); setError(null);
+    if (!marketId) {
+      fail("Load a market first.");
+      return;
+    }
+    if (!blindKobo) {
+      fail("Enter a USDC amount greater than zero (up to 6 decimals).");
+      return;
+    }
+    if (!requireWallet("commit a position")) return;
+    setBusy(true);
+    setError(null);
     try {
-      const amount = parseUnits(blindAmount, COLLATERAL_DECIMALS);
       const salt = randomBytes32();
-      const nullifier = (await publicClient.readContract({
-        address: CONTRACTS.kyc, abi: kycAbi, functionName: "accountNullifier", args: [account!],
+      const nullifier = (await publicClient!.readContract({
+        address: CONTRACTS.kyc,
+        abi: kycAbi,
+        functionName: "accountNullifier",
+        args: [account!],
       })) as Hex;
-      const hash = commitmentHash(marketId, blindDirection === "yes", amount, salt, nullifier);
-      await walletClient!.writeContract({
+      const hash = commitmentHash(marketId, blindDirection === "yes", blindKobo, salt, nullifier);
+      const txHash = await walletClient!.writeContract({
         address: CONTRACTS.stakeFactory,
         abi: stakeFactoryAbi,
         functionName: "commit",
         account: account!,
-        args: [marketId, amount, hash],
+        args: [marketId, blindKobo, hash],
       });
-      setCommitted({ direction: blindDirection === "yes", amount, salt });
-    } catch (e: any) { fail(e?.message ?? "commit failed"); } finally { setBusy(false); }
+      const receipt = await publicClient!.waitForTransactionReceipt({ hash: txHash });
+      if (receipt.status !== "success") {
+        fail("Commit transaction reverted on-chain.");
+        return;
+      }
+      setCommitted({ direction: blindDirection === "yes", amount: blindKobo, salt });
+      await loadMarket(marketId);
+      toast.success("Blind commitment confirmed on-chain", {
+        description: "Keep this tab open — the salt is only held here for reveal.",
+      });
+    } catch (e) {
+      fail(errorText(e, "commit failed"));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function reveal() {
-    if (!need() || !marketId || !committed) return;
-    setBusy(true); setError(null);
+    if (!marketId || !committed) {
+      fail("Commit a position first — the reveal salt is only held in this tab.");
+      return;
+    }
+    if (!requireWallet("reveal your commitment")) return;
+    setBusy(true);
+    setError(null);
     try {
-      await walletClient!.writeContract({
+      const hash = await walletClient!.writeContract({
         address: CONTRACTS.stakeFactory,
         abi: stakeFactoryAbi,
         functionName: "reveal",
         account: account!,
         args: [marketId, committed.direction, committed.salt],
       });
+      const receipt = await publicClient!.waitForTransactionReceipt({ hash });
       await loadMarket(marketId);
-      setCommitted(null);
-    } catch (e: any) { fail(e?.message ?? "reveal failed"); } finally { setBusy(false); }
+      if (receipt.status === "success") {
+        setCommitted(null);
+        toast.success("Position revealed on-chain");
+      } else {
+        fail("Reveal transaction reverted on-chain.");
+      }
+    } catch (e) {
+      fail(errorText(e, "reveal failed"));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function stakeVouch() {
-    if (!need()) return;
-    setBusy(true); setError(null);
+    if (!deploy.reputation) {
+      fail("ReputationStake is not deployed on this network.");
+      return;
+    }
+    const clean = stakeHandle.trim().replace(/^@/, "").toLowerCase();
+    if (!/^[a-z0-9_]{2,32}$/.test(clean)) {
+      fail("Enter a valid handle (2–32 chars: a–z, 0–9, underscore).");
+      return;
+    }
+    if (!stakeKobo) {
+      fail("Enter a USDC stake greater than zero (up to 6 decimals).");
+      return;
+    }
+    if (!requireWallet("stake a vouch")) return;
+    setBusy(true);
+    setError(null);
     try {
-      await walletClient!.writeContract({
+      const hash = await walletClient!.writeContract({
         address: CONTRACTS.reputationStake,
         abi: reputationStakeAbi,
         functionName: "stake",
         account: account!,
-        args: [hashText(stakeHandle), parseUnits(stakeAmount, COLLATERAL_DECIMALS)],
+        args: [hashText(clean), stakeKobo],
       });
-    } catch (e: any) { fail(e?.message ?? "stake failed"); } finally { setBusy(false); }
+      const receipt = await publicClient!.waitForTransactionReceipt({ hash });
+      if (receipt.status === "success") {
+        toast.success(`Vouch staked for @${clean}`, { description: `${usdc(stakeKobo)} confirmed on-chain` });
+      } else {
+        fail("Stake transaction reverted on-chain.");
+      }
+    } catch (e) {
+      fail(errorText(e, "stake failed"));
+    } finally {
+      setBusy(false);
+    }
   }
 
-  const deployed = isDeployed(CONTRACTS.stakeFactory);
-  const now = Math.floor(Date.now() / 1000);
-  const inRevealWindow = market && market.status === 0 && BigInt(now) >= market.periodEnd && BigInt(now) < market.resolveAfter;
+  const now = BigInt(Math.floor(Date.now() / 1000));
+  const inRevealWindow = Boolean(
+    market && market.status === 0 && now >= market.periodEnd && now < market.resolveAfter,
+  );
+  const phaseText = market
+    ? market.status !== 0
+      ? "Resolved"
+      : now < market.periodEnd
+        ? "Commit window open"
+        : inRevealWindow
+          ? "Reveal window open"
+          : "Awaiting resolution"
+    : null;
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-2 text-sm text-ink-2">
-        <ChartLineUp size={16} />
-        Reputation markets. Blind until settlement; subject-YES-only.
-      </div>
+      <Card className="p-5">
+        <CardHeader
+          title="Reputation markets"
+          subtitle="Blind commit → reveal · subject-YES-only · resolved by the oracle"
+          action={
+            <span className="inline-flex items-center gap-1.5 text-xs text-ink-2">
+              <ChartLineUp size={15} /> Stake
+            </span>
+          }
+        />
+      </Card>
 
-      {error && <p className="rounded-lg border border-negative/30 bg-negative/5 px-3 py-2 text-sm text-negative">{error}</p>}
+      {error && (
+        <p
+          role="alert"
+          className="flex items-start gap-1.5 rounded-xl border border-negative/25 bg-negative/5 px-3.5 py-2.5 text-sm text-negative"
+        >
+          <Warning size={15} className="mt-0.5 shrink-0" /> {error}
+        </p>
+      )}
 
-      {!deployed && (
-        <p className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning">
+      {!deploy.factory && (
+        <p className="rounded-xl border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-sm text-warning">
           StakeMarketFactory is not deployed — set NEXT_PUBLIC_STAKEFACTORY to enable this surface.
         </p>
       )}
 
       <Card className="p-5">
-        <CardHeader title="Create a market" />
+        <CardHeader title="Create a market" subtitle="Terms are fixed at creation and hashed on-chain" />
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Subject address">
-            <Input value={subject} onChange={(e) => setSubject(e.target.value as Address)} />
+          <Field
+            label="Subject address"
+            hint="0x…"
+            error={subject.trim() && !parseAddress(subject) ? "Enter a valid 0x address." : null}
+          >
+            <Input
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              placeholder="0x…"
+              spellCheck={false}
+              autoComplete="off"
+            />
           </Field>
-          <Field label="Subject handle">
-            <Input value={handle} onChange={(e) => setHandle(e.target.value)} />
+          <Field label="Subject handle" hint="hashed on-chain">
+            <Input value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="@kemi" />
           </Field>
           <Field label="Metric">
-            <Input value={metric} onChange={(e) => setMetric(e.target.value)} inputMode="numeric" />
+            <select
+              className="field-select font-sans"
+              value={metric}
+              onChange={(e) => setMetric(e.target.value)}
+              aria-label="Metric"
+            >
+              {METRICS.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
           </Field>
-          <Field label="Threshold">
+          <Field label="Threshold" hint="whole number">
             <Input value={threshold} onChange={(e) => setThreshold(e.target.value)} inputMode="numeric" />
           </Field>
           <Field label="Period (days)">
             <Input value={periodDays} onChange={(e) => setPeriodDays(e.target.value)} inputMode="numeric" />
           </Field>
-          <Field label="Resolve after (days)">
+          <Field label="Resolve after (days)" hint="≥ period">
             <Input value={resolveDays} onChange={(e) => setResolveDays(e.target.value)} inputMode="numeric" />
           </Field>
         </div>
-        <Button onClick={createMarket} disabled={busy || !isConnected || !deployed} className="mt-4">
+        {createError && (isConnected || subject || handle) && (
+          <p className="mt-3 text-xs text-ink-2">{createError}</p>
+        )}
+        <Button onClick={() => void createMarket()} disabled={busy || Boolean(createError)} className="mt-4">
           {busy ? "Signing…" : "Create market"}
         </Button>
       </Card>
 
       <Card className="p-5">
-        <CardHeader title="Market" action={market ? <StatusPill icon={market.status === 0 ? "clock" : "verified"} tone={market.status === 0 ? "warning" : "positive"}>{market.status === 0 ? "Open" : "Resolved"}</StatusPill> : undefined} />
+        <CardHeader
+          title="Market"
+          action={
+            market && phaseText ? (
+              <StatusPill
+                icon={market.status === 0 ? (inRevealWindow ? "lock" : "clock") : "verified"}
+                tone={market.status === 0 ? (inRevealWindow ? "positive" : "warning") : "positive"}
+              >
+                {phaseText}
+              </StatusPill>
+            ) : undefined
+          }
+        />
         <div className="mt-4 flex flex-wrap items-end gap-2">
-          <Field label="Market id" className="min-w-[280px] flex-1">
-            <Input value={marketIdInput} onChange={(e) => setMarketIdInput(e.target.value)} />
+          <Field
+            label="Market id"
+            className="min-w-[260px] flex-1"
+            error={marketIdInput.trim() && !parsedMarketId ? "Expected 0x + 64 hex chars." : null}
+          >
+            <Input
+              value={marketIdInput}
+              onChange={(e) => setMarketIdInput(e.target.value.trim())}
+              placeholder="0x…"
+              spellCheck={false}
+              autoComplete="off"
+            />
           </Field>
-          <Button variant="secondary" onClick={() => loadMarket(marketIdInput as Hex)}>Load</Button>
+          <Button
+            variant="secondary"
+            onClick={loadFromInput}
+            disabled={loadingMarket || busy || !parsedMarketId}
+          >
+            <MagnifyingGlass size={15} /> {loadingMarket ? "Loading…" : "Load market"}
+          </Button>
         </div>
 
         {market && (
@@ -239,37 +518,58 @@ export default function StakeSurface() {
 
             {market.status === 0 && (
               <div className="mt-4 space-y-4">
-                <div className="rounded-lg border border-line bg-surface-2 p-4">
-                  <p className="text-xs font-medium uppercase tracking-wide text-ink-2">Take position</p>
+                <div className="rounded-xl border border-line bg-surface-2/50 p-4">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-2">Take position</p>
                   <div className="mt-3 flex flex-wrap items-end gap-2">
                     <SegmentedControl
                       options={[{ id: "yes", label: "YES" }, { id: "no", label: "NO" }]}
                       value={posDirection}
                       onChange={setPosDirection}
                     />
-                    <Field label="Amount (USDC)"><Input value={posAmount} onChange={(e) => setPosAmount(e.target.value)} inputMode="decimal" /></Field>
-                    <Button size="sm" onClick={takePosition} disabled={busy}>Take</Button>
+                    <Field
+                      label="Amount (USDC)"
+                      error={posAmount.trim() && !posKobo ? "Enter a USDC amount > 0" : null}
+                    >
+                      <Input value={posAmount} onChange={(e) => setPosAmount(e.target.value)} inputMode="decimal" className="w-32" />
+                    </Field>
+                    <Button size="sm" onClick={() => void takePosition()} disabled={busy || !isConnected || !posKobo}>
+                      Take position
+                    </Button>
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-line bg-surface-2 p-4">
-                  <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-2">
+                <div className="rounded-xl border border-line bg-surface-2/50 p-4">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-2">
                     <Lock size={13} /> Blind commit
                   </p>
-                  <p className="mt-1 text-xs text-ink-2">Direction stays hidden until the reveal window — access-control based, not cryptographic secrecy.</p>
+                  <p className="mt-1 text-xs leading-relaxed text-ink-2">
+                    Direction stays hidden until the reveal window — access-control based, not
+                    cryptographic secrecy. The salt lives only in this tab.
+                  </p>
                   <div className="mt-3 flex flex-wrap items-end gap-2">
                     <SegmentedControl
                       options={[{ id: "yes", label: "YES" }, { id: "no", label: "NO" }]}
                       value={blindDirection}
                       onChange={setBlindDirection}
                     />
-                    <Field label="Amount (USDC)"><Input value={blindAmount} onChange={(e) => setBlindAmount(e.target.value)} inputMode="decimal" /></Field>
-                    <Button size="sm" onClick={blindCommit} disabled={busy}>Commit</Button>
+                    <Field
+                      label="Amount (USDC)"
+                      error={blindAmount.trim() && !blindKobo ? "Enter a USDC amount > 0" : null}
+                    >
+                      <Input value={blindAmount} onChange={(e) => setBlindAmount(e.target.value)} inputMode="decimal" className="w-32" />
+                    </Field>
+                    <Button size="sm" onClick={() => void blindCommit()} disabled={busy || !isConnected || !blindKobo}>
+                      Commit
+                    </Button>
                     {committed && inRevealWindow && (
-                      <Button size="sm" variant="positive" onClick={reveal} disabled={busy}>Reveal</Button>
+                      <Button size="sm" variant="positive" onClick={() => void reveal()} disabled={busy || !isConnected}>
+                        Reveal
+                      </Button>
                     )}
                     {committed && !inRevealWindow && (
-                      <span className="text-xs text-warning">Committed — reveal opens at the period end.</span>
+                      <span className="inline-flex items-center gap-1 self-center text-xs text-warning">
+                        <Timer size={13} /> Committed — reveal opens at the period end.
+                      </span>
                     )}
                   </div>
                 </div>
@@ -280,12 +580,29 @@ export default function StakeSurface() {
       </Card>
 
       <Card className="p-5">
-        <CardHeader title="Reputation vouch" />
-        <p className="mt-1 text-sm text-ink-2">Stake behind a handle&apos;s performance. Slashed on a lost dispute.</p>
+        <CardHeader
+          title="Reputation vouch"
+          subtitle="Stake behind a handle's performance. Slashed on a lost dispute."
+        />
+        {!deploy.reputation && (
+          <p className="mt-2 text-xs text-warning">ReputationStake is not deployed on this network.</p>
+        )}
         <div className="mt-4 flex flex-wrap items-end gap-2">
-          <Field label="Handle"><Input value={stakeHandle} onChange={(e) => setStakeHandle(e.target.value)} /></Field>
-          <Field label="Amount (USDC)"><Input value={stakeAmount} onChange={(e) => setStakeAmount(e.target.value)} inputMode="decimal" /></Field>
-          <Button onClick={stakeVouch} disabled={busy || !isConnected || !isDeployed(CONTRACTS.reputationStake)}>Stake</Button>
+          <Field label="Handle">
+            <Input value={stakeHandle} onChange={(e) => setStakeHandle(e.target.value)} placeholder="@kemi" />
+          </Field>
+          <Field
+            label="Amount (USDC)"
+            error={stakeAmount.trim() && !stakeKobo ? "Enter a USDC amount > 0" : null}
+          >
+            <Input value={stakeAmount} onChange={(e) => setStakeAmount(e.target.value)} inputMode="decimal" className="w-32" />
+          </Field>
+          <Button
+            onClick={() => void stakeVouch()}
+            disabled={busy || !isConnected || !deploy.reputation || !stakeKobo}
+          >
+            {busy ? "Signing…" : "Stake"}
+          </Button>
         </div>
       </Card>
     </div>

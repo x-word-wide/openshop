@@ -59,36 +59,40 @@ export const CHAIN_ID = Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? 31337);
 export const RPC_URL =
   process.env.NEXT_PUBLIC_RPC_URL ?? "http://localhost:8545";
 
-const env = (k: string, d: string) => (process.env[k] ?? d) as Address;
+// Next only inlines NEXT_PUBLIC_* env vars that are accessed as literal property
+// expressions (e.g. `process.env.NEXT_PUBLIC_ESCROW`). A dynamic `process.env[k]`
+// lookup is not replaced in the browser bundle, so pass each literal access into
+// this helper rather than looking env up by variable name.
+const envAddress = (v: string | undefined, d: string) => (v ?? d) as Address;
 
-// Deterministic Anvil addresses from `forge script script/Deploy.s.sol:Deploy --broadcast`
-// (deployer = anvil account 0). Override per-deployment with NEXT_PUBLIC_*.
+// Deterministic local Anvil addresses from `scripts/dev.sh` (EntryPoint first, then
+// Deploy.s.sol). Override per-deployment with NEXT_PUBLIC_* in web/.env.local.
 export const CONTRACTS: Record<string, Address> = {
-  escrow: env("NEXT_PUBLIC_ESCROW", "0x5FbDB2315678afecb367f032d93F642f64180aa3"),
-  kyc: env("NEXT_PUBLIC_KYC", "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512"),
-  resolver: env("NEXT_PUBLIC_RESOLVER", "0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0"),
-  config: env("NEXT_PUBLIC_CONFIG", "0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9"),
-  policy: env("NEXT_PUBLIC_POLICY", "0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9"),
-  foodbarn: env("NEXT_PUBLIC_FOODBARN", "0x5FC8d32690cc91D4c39d9d3abcBD16989F875707"),
-  mirror: env("NEXT_PUBLIC_MIRROR", "0x0165878A594ca255338adfa4d48449f69242Eb8F"),
-  slotTrade: env("NEXT_PUBLIC_SLOTTRADE", "0x0000000000000000000000000000000000000000"),
-  hubRedemption: env("NEXT_PUBLIC_HUBREDEMPTION", "0x0000000000000000000000000000000000000000"),
-  circle: env("NEXT_PUBLIC_CIRCLE", "0x0000000000000000000000000000000000000000"),
-  rental: env("NEXT_PUBLIC_RENTAL", "0x0000000000000000000000000000000000000000"),
-  swap: env("NEXT_PUBLIC_SWAP", "0x0000000000000000000000000000000000000000"),
-  task: env("NEXT_PUBLIC_TASK", "0x0000000000000000000000000000000000000000"),
-  subscription: env("NEXT_PUBLIC_SUBSCRIPTION", "0x0000000000000000000000000000000000000000"),
-  bidCircle: env("NEXT_PUBLIC_BIDCIRCLE", "0x0000000000000000000000000000000000000000"),
-  stakeFactory: env("NEXT_PUBLIC_STAKEFACTORY", "0x0000000000000000000000000000000000000000"),
-  stakeAmm: env("NEXT_PUBLIC_STAKEAMM", "0x0000000000000000000000000000000000000000"),
-  stakePolicy: env("NEXT_PUBLIC_STAKEPOLICY", "0x0000000000000000000000000000000000000000"),
-  dealTemplate: env("NEXT_PUBLIC_DEALTEMPLATE", "0x0000000000000000000000000000000000000000"),
-  countryBadge: env("NEXT_PUBLIC_COUNTRYBADGE", "0x0000000000000000000000000000000000000000"),
-  jurisdiction: env("NEXT_PUBLIC_JURISDICTION", "0x0000000000000000000000000000000000000000"),
-  accountFactory: env("NEXT_PUBLIC_ACCOUNTFACTORY", "0x0000000000000000000000000000000000000000"),
-  paymaster: env("NEXT_PUBLIC_PAYMASTER", "0x0000000000000000000000000000000000000000"),
-  reputationStake: env("NEXT_PUBLIC_REPUTATIONSTAKE", "0x0000000000000000000000000000000000000000"),
-  adminRegistry: env("NEXT_PUBLIC_ADMIN_REGISTRY", "0x0000000000000000000000000000000000000000"),
+  escrow: envAddress(process.env.NEXT_PUBLIC_ESCROW, "0xe7f1725e7734ce288f8367e1bb143e90bb3f0512"),
+  kyc: envAddress(process.env.NEXT_PUBLIC_KYC, "0x9fe46736679d2d9a65f0992f2272de9f3c7fa6e0"),
+  resolver: envAddress(process.env.NEXT_PUBLIC_RESOLVER, "0xcf7ed3acca5a467e9e704c703e8d87f634fb0fc9"),
+  config: envAddress(process.env.NEXT_PUBLIC_CONFIG, "0xdc64a140aa3e981100a9beca4e685f962f0cf6c9"),
+  policy: envAddress(process.env.NEXT_PUBLIC_POLICY, "0x5fc8d32690cc91d4c39d9d3abcbd16989f875707"),
+  foodbarn: envAddress(process.env.NEXT_PUBLIC_FOODBARN, "0x0165878a594ca255338adfa4d48449f69242eb8f"),
+  mirror: envAddress(process.env.NEXT_PUBLIC_MIRROR, "0x0b306bf915c4d645ff596e518faf3f9669b97016"),
+  slotTrade: envAddress(process.env.NEXT_PUBLIC_SLOTTRADE, "0xa513e6e4b8f2a923d98304ec87f64353c4d5c853"),
+  hubRedemption: envAddress(process.env.NEXT_PUBLIC_HUBREDEMPTION, "0x2279b7a0a67db372996a5fab50d91eaa73d2ebe6"),
+  circle: envAddress(process.env.NEXT_PUBLIC_CIRCLE, "0x8a791620dd6260079bf849dc5567adc3f2fdc318"),
+  rental: envAddress(process.env.NEXT_PUBLIC_RENTAL, "0x959922be3caee4b8cd9a407cc3ac1c251c2007b1"),
+  swap: envAddress(process.env.NEXT_PUBLIC_SWAP, "0x9a9f2ccfde556a7e9ff0848998aa4a0cfd8863ae"),
+  task: envAddress(process.env.NEXT_PUBLIC_TASK, "0x68b1d87f95878fe05b998f19b66f4baba5de1aed"),
+  subscription: envAddress(process.env.NEXT_PUBLIC_SUBSCRIPTION, "0x3aa5ebb10dc797cac828524e59a333d0a371443c"),
+  bidCircle: envAddress(process.env.NEXT_PUBLIC_BIDCIRCLE, "0xc6e7df5e7b4f2a278906862b61205850344d4e7d"),
+  stakeFactory: envAddress(process.env.NEXT_PUBLIC_STAKEFACTORY, "0x0dcd1bf9a1b36ce34237eeafef220932846bcd82"),
+  stakeAmm: envAddress(process.env.NEXT_PUBLIC_STAKEAMM, "0x9a676e781a523b5d0c0e43731313a708cb607508"),
+  stakePolicy: envAddress(process.env.NEXT_PUBLIC_STAKEPOLICY, "0x4ed7c70f96b99c776995fb64377f0d4ab3b0e1c1"),
+  dealTemplate: envAddress(process.env.NEXT_PUBLIC_DEALTEMPLATE, "0x59b670e9fa9d0a427751af201d676719a970857b"),
+  countryBadge: envAddress(process.env.NEXT_PUBLIC_COUNTRYBADGE, "0x0000000000000000000000000000000000000000"),
+  jurisdiction: envAddress(process.env.NEXT_PUBLIC_JURISDICTION, "0xa85233c63b9ee964add6f2cffe00fd84eb32338f"),
+  accountFactory: envAddress(process.env.NEXT_PUBLIC_ACCOUNTFACTORY, "0x610178da211fef7d417bc0e6fed39f05609ad788"),
+  paymaster: envAddress(process.env.NEXT_PUBLIC_PAYMASTER, "0xb7f8bc63bbcad18155201308c8f3540b07f84f5e"),
+  reputationStake: envAddress(process.env.NEXT_PUBLIC_REPUTATIONSTAKE, "0xa51c1fc2f0d1a1b8494ed1fe312d7c3a78ed91c0"),
+  adminRegistry: envAddress(process.env.NEXT_PUBLIC_ADMIN_REGISTRY, "0x4a679253410272dd5232b3ff7cf5dbb88f295319"),
 };
 
 export const EMPTY_BYTES32 = ("0x" + "0".repeat(64)) as `0x${string}`;

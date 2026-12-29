@@ -1,12 +1,15 @@
 "use client";
 
-import { CheckCircle } from "@phosphor-icons/react";
+import { useEffect, useState } from "react";
+import { CheckCircle, Warning } from "@phosphor-icons/react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
+import { errorText } from "@/lib/validate";
 
 /// ApprovalModal (UI §4.6) — the UX mirror of the on-chain PolicyAdapter, not the gate
 /// itself. Every agent action shows who asked, which policy allows it, the chain effect
-/// and the rail state. "Approve always" would write a scoped session-key permission.
+/// and the rail state. The approve button waits for the callback and surfaces errors
+/// without closing, so a failed or rejected wallet signature is never mistaken for done.
 export function ApprovalModal({
   open,
   onClose,
@@ -26,25 +29,47 @@ export function ApprovalModal({
   chain: string;
   anchor?: string;
   approveLabel?: string;
-  onApprove: () => void;
+  onApprove: () => void | Promise<void>;
 }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setError(null);
+      setBusy(false);
+    }
+  }, [open]);
+
+  async function approve() {
+    setBusy(true);
+    setError(null);
+    try {
+      await onApprove();
+      onClose();
+    } catch (e) {
+      setError(errorText(e, "Approval failed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
       title={title}
+      eyebrow="Agent approval"
+      size="md"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>
             Deny
           </Button>
-          <Button
-            onClick={() => {
-              onApprove();
-              onClose();
-            }}
-          >
-            {approveLabel}
+          <Button onClick={approve} disabled={busy}>
+            {busy ? "Waiting for wallet…" : approveLabel}
           </Button>
         </>
       }
@@ -62,6 +87,18 @@ export function ApprovalModal({
           </div>
         )}
       </dl>
+      {error && (
+        <p
+          role="alert"
+          className="mt-3 flex items-start gap-1.5 rounded-xl border border-negative/25 bg-negative/10 px-3 py-2 text-xs text-negative"
+        >
+          <Warning size={14} className="mt-0.5 shrink-0" /> {error}
+        </p>
+      )}
+      <p className="mt-3 text-xs leading-relaxed text-ink-2">
+        Approving signs the transaction from your wallet. The chain is the source of truth —
+        the UI updates only after confirmation.
+      </p>
     </Modal>
   );
 }

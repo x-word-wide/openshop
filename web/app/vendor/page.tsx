@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useAccount } from "wagmi";
-import { Storefront, Coins, ArrowUpRight } from "@phosphor-icons/react";
+import { Storefront, Coins, ArrowUpRight, ArrowLeft } from "@phosphor-icons/react";
 import { useVendor, useVendorAddress, type VendorDeal } from "@/lib/useVendor";
 import { formatNaira, truncateAddress, truncateHash } from "@/lib/money-format";
 import { Card, CardHeader } from "@/components/ui/Card";
+import { ConnectPrompt } from "@/components/ui/ConnectPrompt";
+import { Button } from "@/components/ui/Button";
 import { StatusPill, type StatusIcon } from "@/components/ui/StatusPill";
 
 /// Vendor dashboard (BuyChat 3.0 plan P2 §6): revenue, orders, and deal list.
@@ -21,26 +23,41 @@ export default function VendorPage() {
 
   return (
     <main className="mx-auto min-h-[100dvh] w-full max-w-3xl px-4 py-8 sm:py-12">
-      <div className="mb-6 flex items-start justify-between gap-3">
+      <Link
+        href="/"
+        className="mb-5 inline-flex items-center gap-1.5 text-sm text-ink-2 transition-colors hover:text-ink"
+      >
+        <ArrowLeft size={14} /> Back to shop
+      </Link>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Vendor</h1>
+          <p className="eyebrow">Vendor</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em]">Vendor dashboard</h1>
           <p className="mt-1 text-sm text-ink-2">
             Your sales, derived from on-chain escrow events. The chain is the source of truth.
           </p>
         </div>
-        <Link
-          href="/vendor/earnings"
-          className="inline-flex items-center gap-1 text-sm text-ink-2 hover:text-ink"
-        >
-          Earnings <ArrowUpRight size={14} />
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link href="/vendor/products">
+            <Button variant="secondary" size="sm">
+              <Storefront size={14} /> Products
+            </Button>
+          </Link>
+          <Link href="/vendor/earnings">
+            <Button variant="secondary" size="sm">
+              <Coins size={14} /> Earnings <ArrowUpRight size={13} />
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {!isConnected ? (
-        <Card className="p-6 text-center">
-          <Storefront size={32} className="mx-auto text-ink-2" />
-          <p className="mt-3 text-sm text-ink-2">Connect a wallet to view your vendor dashboard.</p>
-        </Card>
+        <ConnectPrompt
+          icon={<Storefront size={26} />}
+          title="No wallet connected"
+          description="Connect a wallet to view your vendor dashboard and on-chain sales."
+          backHref={null}
+        />
       ) : !summary ? (
         <Card className="p-6 text-center">
           <p className="text-sm text-ink-2">
@@ -112,18 +129,16 @@ export default function VendorPage() {
             </ul>
           </Card>
 
-          <div className="flex gap-3">
-            <Link
-              href="/vendor/products"
-              className="inline-flex items-center gap-1.5 text-sm text-ink-2 hover:text-ink"
-            >
-              <Storefront size={15} /> Manage products
+          <div className="flex flex-wrap gap-2">
+            <Link href="/vendor/products">
+              <Button variant="secondary" size="sm">
+                <Storefront size={14} /> Manage products
+              </Button>
             </Link>
-            <Link
-              href="/vendor/earnings"
-              className="inline-flex items-center gap-1.5 text-sm text-ink-2 hover:text-ink"
-            >
-              <Coins size={15} /> Earnings &amp; withdrawals
+            <Link href="/vendor/earnings">
+              <Button variant="secondary" size="sm">
+                <Coins size={14} /> Earnings &amp; withdrawals
+              </Button>
             </Link>
           </div>
         </div>

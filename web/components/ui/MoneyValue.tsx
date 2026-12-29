@@ -23,7 +23,7 @@ export function MoneyValue({
 }) {
   return (
     <span className="inline-flex flex-col leading-tight">
-      <span className="font-mono tabular-nums text-[15px] font-medium text-ink">
+      <span className="font-mono text-[15px] font-semibold tabular-nums text-ink">
         {formatNaira(kobo)}
       </span>
       {sub != null && (

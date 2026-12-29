@@ -30,8 +30,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <meta name="theme-color" content="#141110" media="(prefers-color-scheme: dark)" />
       </head>
       <body className="min-h-[100dvh] bg-canvas font-sans text-ink antialiased">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:border focus:border-line focus:bg-surface focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-ink focus:shadow-[var(--shadow-float)]"
+        >
+          Skip to content
+        </a>
         <AuroraBackground />
-        <Providers>{children}</Providers>
+        <div id="main-content" tabIndex={-1} className="relative z-10 outline-none">
+          <Providers>{children}</Providers>
+        </div>
       </body>
     </html>
   );

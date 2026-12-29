@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import type { Hex } from "viem";
-import { Warning, ArrowLeft } from "@phosphor-icons/react";
+import { Warning, ArrowLeft, NotePencil, ArrowDown, Gavel, ArrowClockwise } from "@phosphor-icons/react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { escrowAbi, CONTRACTS } from "@/lib/contracts";
 import { useChain } from "@/lib/useChain";
 import { formatNaira } from "@/lib/money-format";
@@ -18,6 +19,7 @@ import { HandoverCode } from "@/components/deal/HandoverCode";
 import { ConfirmRelease } from "@/components/deal/ConfirmRelease";
 import { DisputePanel, type DisputeState } from "@/components/deal/DisputePanel";
 import { readPostDisputeRuling } from "@/lib/post-dispute";
+import { errorText } from "@/lib/validate";
 
 const POLL_MS = 10_000;
 
@@ -48,6 +50,9 @@ export default function DealPage() {
   const [busy, setBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
+  const [refundable, setRefundable] = useState<bigint>(0n);
+  const [createdAt, setCreatedAt] = useState<bigint>(0n);
+  const [unfundedTtl, setUnfundedTtl] = useState<bigint>(30n * 86400n);
 
   // agreementId is a bytes32 hex string (0x + 64 hex chars).
   const validId = /^0x[0-9a-fA-F]{64}$/.test(id);
@@ -69,17 +74,23 @@ export default function DealPage() {
         fee: bigint;
         releasedAmount: bigint;
         autoReleaseAt: bigint;
+        createdAt: bigint;
         status: number;
       };
-      const [holdback, settledAt, holdbackReleased, postDisputed, postWindow] = await Promise.all([
+      const [holdback, settledAt, holdbackReleased, postDisputed, postWindow, refundableAmt, ttl] = await Promise.all([
         publicClient.readContract({ address: CONTRACTS.escrow, abi: escrowAbi, functionName: "holdbackOf", args: [id as Hex] }) as Promise<bigint>,
         publicClient.readContract({ address: CONTRACTS.escrow, abi: escrowAbi, functionName: "settledAtOf", args: [id as Hex] }) as Promise<bigint>,
         publicClient.readContract({ address: CONTRACTS.escrow, abi: escrowAbi, functionName: "holdbackReleased", args: [id as Hex] }) as Promise<boolean>,
         publicClient.readContract({ address: CONTRACTS.escrow, abi: escrowAbi, functionName: "postDisputed", args: [id as Hex] }) as Promise<boolean>,
         publicClient.readContract({ address: CONTRACTS.escrow, abi: escrowAbi, functionName: "postCompletionWindow" }) as Promise<bigint>,
+        publicClient.readContract({ address: CONTRACTS.escrow, abi: escrowAbi, functionName: "refundableOf", args: [id as Hex] }) as Promise<bigint>,
+        publicClient.readContract({ address: CONTRACTS.escrow, abi: escrowAbi, functionName: "unfundedTtl" }) as Promise<bigint>,
       ]);
       setBuyer(agreement.buyer);
       setSeller(agreement.seller);
+      setCreatedAt(agreement.createdAt ?? 0n);
+      setRefundable(refundableAmt);
+      setUnfundedTtl(ttl);
       setSnap({
         status: agreement.status as DealStatus,
         milestones: agreement.milestones.map((m) => ({ amountKobo: m.amount.toString(), released: m.released })),
@@ -165,25 +176,38 @@ export default function DealPage() {
     [snap, role, nowSec],
   );
 
-  async function write(functionName: string, args: unknown[]) {
-    if (!ready) {
-      setError("Connect a wallet first.");
+  async function write(functionName: string, args: unknown[], label: string) {
+    if (!ready || !account || !walletClient || !publicClient) {
+      const msg = "Connect a wallet first.";
+      setError(msg);
+      toast.error(msg);
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      const hash = await walletClient!.writeContract({
+      const hash = await walletClient.writeContract({
         address: CONTRACTS.escrow,
         abi: escrowAbi,
         functionName: functionName as never,
-        account: account!,
+        account: account,
         args: args as never,
       });
-      await publicClient!.waitForTransactionReceipt({ hash });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
       await load();
+      if (receipt.status === "success") {
+        toast.success(`${label} confirmed on-chain`, {
+          description: `tx ${hash.slice(0, 14)}…`,
+        });
+      } else {
+        const msg = "Transaction reverted on-chain.";
+        setError(msg);
+        toast.error(`${label} reverted`, { description: msg });
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "transaction failed");
+      const msg = errorText(e, "transaction failed");
+      setError(msg);
+      toast.error(`${label} failed`, { description: msg });
     } finally {
       setBusy(false);
     }
@@ -216,10 +240,21 @@ export default function DealPage() {
   }
 
   const meta = statusMeta(snap.status);
+  // Status 4 books the refundable credit on-chain; it isn't "refunded" until
+  // the buyer actually claims it — label it honestly while a claim is pending.
+  if (snap.status === 4 && refundable > 0n) meta.label = "Refund due";
   const seq = nextMilestoneSeq();
   const nextMilestone = snap.milestones[seq];
   const releaseAmount = nextMilestone ? BigInt(nextMilestone.amountKobo) : 0n;
   const heldAmount = BigInt(snap.fundedAmountKobo) - BigInt(snap.releasedAmountKobo);
+  const isParty = role === "buyer" || role === "seller";
+  const canCancelUnfunded =
+    snap.status === 0 &&
+    isParty &&
+    createdAt > 0n &&
+    unfundedTtl > 0n &&
+    BigInt(nowSec) >= createdAt + unfundedTtl;
+  const canClaimRefund = snap.status === 4 && role === "buyer" && refundable > 0n;
 
   return (
     <main className="mx-auto min-h-[100dvh] w-full max-w-2xl px-4 py-8 sm:py-12">
@@ -232,10 +267,22 @@ export default function DealPage() {
 
       <div className="mb-6 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight">Deal</h1>
+          <p className="eyebrow">Deal room</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em]">Deal</h1>
           <p className="mt-1 break-all font-mono text-xs text-ink-2">{id}</p>
         </div>
-        <StatusPill icon={meta.icon} tone={meta.tone}>{meta.label}</StatusPill>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void load()}
+            disabled={busy}
+            aria-label="Refresh deal from chain"
+          >
+            <ArrowClockwise size={14} /> Refresh
+          </Button>
+          <StatusPill icon={meta.icon} tone={meta.tone}>{meta.label}</StatusPill>
+        </div>
       </div>
 
       {error && (
@@ -294,9 +341,9 @@ export default function DealPage() {
           </Card>
         )}
 
-        {actions.length > 0 && (
+        {(actions.length > 0 || canCancelUnfunded || canClaimRefund || snap.status === 2) && (
           <Card className="p-5">
-            <CardHeader title="Actions" />
+            <CardHeader title="Actions" subtitle={busy ? "Waiting for wallet / chain confirmation…" : "Actions are sent on-chain and only update after confirmation"} />
             <div className="mt-4 flex flex-wrap gap-2">
               {actions.includes("approve-milestone") && nextMilestone && (
                 <Button variant="positive" size="sm" onClick={() => setConfirmOpen(true)} disabled={busy}>
@@ -308,44 +355,78 @@ export default function DealPage() {
                   variant="secondary"
                   size="sm"
                   disabled={busy}
-                  onClick={() => write("autoReleaseAfterWindow", [id as Hex, BigInt(seq)])}
+                  onClick={() => void write("autoReleaseAfterWindow", [id as Hex, BigInt(seq)], "Auto-release")}
                 >
                   Auto-release (window passed)
                 </Button>
               )}
               {actions.includes("raise-dispute") && (
-                <Button
-                  variant="danger"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => write("raiseDispute", [id as Hex])}
-                >
-                  Raise dispute
-                </Button>
+                <Link href={`/deal/${id}/dispute`}>
+                  <Button variant="danger" size="sm" disabled={busy}>
+                    <Gavel size={14} /> Raise dispute
+                  </Button>
+                </Link>
+              )}
+              {snap.status === 2 && (
+                <Link href={`/deal/${id}/dispute`}>
+                  <Button variant="secondary" size="sm">
+                    <Gavel size={14} /> View dispute
+                  </Button>
+                </Link>
               )}
               {actions.includes("release-holdback") && (
                 <Button
                   variant="positive"
                   size="sm"
                   disabled={busy}
-                  onClick={() => write("releaseHoldback", [id as Hex])}
+                  onClick={() => void write("releaseHoldback", [id as Hex], "Holdback release")}
                 >
                   Release holdback
                 </Button>
               )}
               {actions.includes("raise-post-dispute") && (
+                <Link href={`/deal/${id}/dispute`}>
+                  <Button variant="danger" size="sm" disabled={busy}>
+                    <Gavel size={14} /> Dispute holdback
+                  </Button>
+                </Link>
+              )}
+              {canClaimRefund && (
                 <Button
-                  variant="danger"
+                  variant="positive"
                   size="sm"
                   disabled={busy}
-                  onClick={() => write("raisePostCompletionDispute", [id as Hex])}
+                  onClick={() => void write("claimRefund", [id as Hex], "Refund claim")}
                 >
-                  Dispute holdback
+                  <ArrowDown size={14} /> Claim refund · {formatNaira(refundable)}
+                </Button>
+              )}
+              {canCancelUnfunded && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => void write("cancelUnfunded", [id as Hex], "Unfunded cancellation")}
+                >
+                  <NotePencil size={14} /> Cancel unfunded deal
                 </Button>
               )}
             </div>
+            {snap.status === 0 && isParty && !canCancelUnfunded && (
+              <p className="mt-3 text-xs text-ink-2">
+                No money has moved. Either party can cancel this unfunded agreement after the{" "}
+                {Number(unfundedTtl / 86400n)}-day expiry window.
+              </p>
+            )}
+            {canClaimRefund && (
+              <p className="mt-3 text-xs text-ink-2">
+                You won the dispute. Claim the refundable {formatNaira(refundable)} back to your wallet.
+              </p>
+            )}
             {!isConnected && (
-              <p className="mt-3 text-xs text-ink-2">Connect a wallet to act on this deal.</p>
+              <p className="mt-3 flex items-center gap-1.5 text-xs text-ink-2">
+                <Warning size={13} /> Connect a wallet to act on this deal.
+              </p>
             )}
           </Card>
         )}
@@ -360,7 +441,7 @@ export default function DealPage() {
         heldAmount={heldAmount}
         onConfirm={async () => {
           setConfirmOpen(false);
-          await write("approveMilestone", [id as Hex, BigInt(seq), "0x"]);
+          await write("approveMilestone", [id as Hex, BigInt(seq), "0x"], "Milestone release");
         }}
       />
     </main>

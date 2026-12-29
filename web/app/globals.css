@@ -9,6 +9,9 @@
  * Dark: ember-black canvas, sunset gradient accent, warm gold.
  * Values are RGB triplets so Tailwind opacity modifiers (`bg-accent/30`) work,
  * and `[data-theme="dark"]` swaps the whole palette by overriding the same channels.
+ *
+ * The colour channels below mirror `brand-tokens.json` exactly — run
+ * `node scripts/check-brand-sync.mjs` after any brand change.
  */
 :root {
   --canvas: 250 247 242; /* #FAF7F2 — warm cream */
@@ -29,6 +32,16 @@
   --warning: 176 120 24; /* #B07818 */
   --negative: 188 58 43; /* #BC3A2B */
   --info: 43 95 199; /* #2B5FC7 */
+
+  /* Elevation + atmosphere (new in the visual refresh; brand colour channels unchanged) */
+  --shadow-card: 0 1px 2px rgb(34 30 26 / 0.04), 0 14px 36px -20px rgb(34 30 26 / 0.2);
+  --shadow-lift: 0 2px 4px rgb(34 30 26 / 0.05), 0 24px 54px -24px rgb(34 30 26 / 0.28);
+  --shadow-float: 0 30px 80px -28px rgb(34 30 26 / 0.42);
+  --glow-accent: 0 10px 28px -10px rgb(176 74 47 / 0.55);
+  --glow-gold: 0 10px 28px -10px rgb(242 169 0 / 0.45);
+  --panel-highlight: inset 0 1px 0 rgb(255 255 255 / 0.72);
+  --canvas-glow-1: rgb(176 74 47 / 0.1);
+  --canvas-glow-2: rgb(242 169 0 / 0.1);
   color-scheme: light;
 }
 
@@ -51,55 +64,302 @@
   --warning: 227 179 65; /* #E3B341 */
   --negative: 255 138 115; /* #FF8A73 */
   --info: 122 162 247; /* #7AA2F7 */
+
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.035), 0 18px 44px -24px rgb(0 0 0 / 0.7);
+  --shadow-lift: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 28px 64px -26px rgb(0 0 0 / 0.8);
+  --shadow-float: 0 34px 90px -28px rgb(0 0 0 / 0.85);
+  --glow-accent: 0 12px 32px -12px rgb(212 120 92 / 0.55);
+  --glow-gold: 0 12px 32px -12px rgb(240 180 84 / 0.45);
+  --panel-highlight: inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --canvas-glow-1: rgb(212 120 92 / 0.16);
+  --canvas-glow-2: rgb(240 180 84 / 0.1);
   color-scheme: dark;
 }
 
 @layer base {
+  * {
+    border-color: rgb(var(--line));
+  }
+
   html {
     min-height: 100dvh;
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
   }
+
   body {
-    background: rgb(var(--canvas));
+    min-height: 100dvh;
+    background-color: rgb(var(--canvas));
+    background-image:
+      radial-gradient(1100px 620px at 8% -8%, var(--canvas-glow-1), transparent 60%),
+      radial-gradient(900px 560px at 100% 108%, var(--canvas-glow-2), transparent 62%);
+    color: rgb(var(--ink));
+    transition: background-color 260ms ease, color 260ms ease;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  ::selection {
+    background: rgb(var(--accent) / 0.22);
     color: rgb(var(--ink));
   }
-  /* No serif, no Inter; Geist via next/font (layout.tsx) with a system fallback. */
+
+  h1, h2, h3, h4 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  button, a, input, select, textarea {
+    outline-color: rgb(var(--accent) / 0.5);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px rgb(var(--canvas)), 0 0 0 4px rgb(var(--accent) / 0.36);
+  }
+
+  /* Scrollbars — subtle warm rails instead of default chrome. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--ink) / 0.18) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--ink) / 0.16);
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--ink) / 0.28);
+    background-clip: content-box;
+  }
+
+  /* Native select/option colours follow the active theme. */
+  select option {
+    background-color: rgb(var(--surface));
+    color: rgb(var(--ink));
+  }
 }
 
-/*
- * BuyChat brand ambient wash — three slow-drifting colour blobs behind content.
- * Purely decorative; pointer-events none; respects prefers-reduced-motion.
- */
+@layer components {
+  .surface-card {
+    border: 1px solid rgb(var(--line));
+    background-color: rgb(var(--surface) / 0.9);
+    box-shadow: var(--shadow-card), var(--panel-highlight);
+    backdrop-filter: blur(14px);
+  }
+
+  .glass-panel {
+    border: 1px solid rgb(var(--line));
+    background-color: rgb(var(--surface) / 0.68);
+    box-shadow: var(--shadow-float), var(--panel-highlight);
+    backdrop-filter: blur(24px) saturate(1.2);
+  }
+
+  .glass-bar {
+    background-color: rgb(var(--canvas) / 0.78);
+    backdrop-filter: blur(22px) saturate(1.25);
+  }
+
+  [data-theme="dark"] .glass-bar {
+    background-color: rgb(var(--canvas) / 0.72);
+  }
+
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgb(var(--ink-2));
+  }
+
+  .display-title {
+    font-weight: 600;
+    letter-spacing: -0.045em;
+    line-height: 0.98;
+  }
+
+  .text-gradient-brand {
+    background: linear-gradient(112deg, rgb(var(--ink)) 6%, rgb(var(--accent)) 58%, rgb(var(--gold)) 104%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  [data-theme="dark"] .text-gradient-brand {
+    background: linear-gradient(112deg, rgb(var(--ink)) 8%, rgb(var(--accent)) 54%, rgb(var(--gold)) 104%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .field-select {
+    height: 2.5rem;
+    width: 100%;
+    border-radius: 0.75rem;
+    border: 1px solid rgb(var(--line));
+    background-color: rgb(var(--surface));
+    padding: 0 2.25rem 0 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: rgb(var(--ink));
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 256 256' fill='none' stroke='%236B645C' stroke-width='20' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='208 96 128 176 48 96'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 14px;
+    transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+  }
+
+  .field-select:hover {
+    border-color: rgb(var(--ink) / 0.2);
+  }
+
+  .field-select:focus {
+    border-color: rgb(var(--accent));
+    box-shadow: 0 0 0 4px rgb(var(--accent) / 0.14);
+  }
+
+  .field-select:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ambient-grain {
+    position: absolute;
+    inset: 0;
+    opacity: 0.035;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.65'/%3E%3C/svg%3E");
+  }
+
+  [data-theme="dark"] .ambient-grain {
+    opacity: 0.06;
+    mix-blend-mode: screen;
+  }
+
+  .hero-grid-lines {
+    background-image:
+      linear-gradient(to right, rgb(var(--ink) / 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(var(--ink) / 0.045) 1px, transparent 1px);
+    background-size: 42px 42px;
+    mask-image: radial-gradient(ellipse 70% 80% at 70% 30%, black 8%, transparent 72%);
+    -webkit-mask-image: radial-gradient(ellipse 70% 80% at 70% 30%, black 8%, transparent 72%);
+  }
+
+  .live-dot {
+    position: relative;
+    display: inline-flex;
+    height: 7px;
+    width: 7px;
+  }
+  .live-dot::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: currentColor;
+    opacity: 0.45;
+    animation: live-ping 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+  .live-dot::after {
+    content: "";
+    position: relative;
+    display: inline-flex;
+    height: 7px;
+    width: 7px;
+    border-radius: 999px;
+    background: currentColor;
+  }
+
+  .stat-tile {
+    border: 1px solid rgb(var(--line));
+    border-radius: 1rem;
+    background: rgb(var(--surface) / 0.7);
+    padding: 1rem;
+  }
+
+  .wallet-connect {
+    display: inline-flex;
+  }
+  .wallet-connect button {
+    min-height: 2.5rem;
+    border-radius: 0.875rem !important;
+    font-weight: 600 !important;
+    font-family: inherit !important;
+    box-shadow: var(--shadow-card) !important;
+  }
+}
+
+@keyframes live-ping {
+  0% { transform: scale(1); opacity: 0.45; }
+  75%, 100% { transform: scale(2.4); opacity: 0; }
+}
+
+@keyframes float-soft {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50% { transform: translate3d(0, -10px, 0) rotate(1.5deg); }
+}
+
+.animate-float-soft {
+  animation: float-soft 7s ease-in-out infinite;
+}
+
+/* BuyChat brand ambient wash — slow-drifting colour blobs behind the 3D scene. */
 .aurora-blob {
-  position: fixed;
+  position: absolute;
   border-radius: 9999px;
-  filter: blur(80px);
+  filter: blur(90px);
   pointer-events: none;
   z-index: 0;
   will-change: transform;
+  opacity: 0.85;
 }
 .aurora-blob-1 {
   width: 60vmax;
   height: 60vmax;
-  top: -20vmax;
-  left: -15vmax;
-  background: radial-gradient(circle, rgb(var(--accent) / 0.14), transparent 70%);
-  animation: aurora-drift-1 18s ease-in-out infinite;
+  top: -24vmax;
+  left: -18vmax;
+  background: radial-gradient(circle, rgb(var(--accent) / 0.16), transparent 68%);
+  animation: aurora-drift-1 22s ease-in-out infinite;
 }
 .aurora-blob-2 {
-  width: 50vmax;
-  height: 50vmax;
-  bottom: -15vmax;
-  right: -10vmax;
-  background: radial-gradient(circle, rgb(var(--gold) / 0.12), transparent 70%);
-  animation: aurora-drift-2 22s ease-in-out infinite;
+  width: 52vmax;
+  height: 52vmax;
+  bottom: -20vmax;
+  right: -14vmax;
+  background: radial-gradient(circle, rgb(var(--gold) / 0.13), transparent 68%);
+  animation: aurora-drift-2 26s ease-in-out infinite;
 }
 .aurora-blob-3 {
-  width: 40vmax;
-  height: 40vmax;
-  top: 40%;
-  left: 50%;
-  background: radial-gradient(circle, rgb(var(--gradient-from) / 0.10), transparent 70%);
-  animation: aurora-drift-3 26s ease-in-out infinite;
+  width: 42vmax;
+  height: 42vmax;
+  top: 38%;
+  left: 46%;
+  background: radial-gradient(circle, rgb(var(--gradient-from) / 0.09), transparent 70%);
+  animation: aurora-drift-3 30s ease-in-out infinite;
 }
 @keyframes aurora-drift-1 {
   0%, 100% { transform: translate(0, 0) scale(1); }
@@ -131,7 +391,7 @@
   position: absolute;
   inset: 0;
   width: 60%;
-  background: linear-gradient(90deg, transparent, rgb(var(--gold) / 0.25), transparent);
+  background: linear-gradient(90deg, transparent, rgb(var(--gold) / 0.26), transparent);
   animation: skeleton-sweep 1.4s ease-in-out infinite;
 }
 [data-theme="dark"] .skeleton::after {
@@ -146,38 +406,93 @@
  * Brand gradient CTA — sunset gradient for primary actions.
  */
 .btn-brand {
+  position: relative;
+  overflow: hidden;
   background: linear-gradient(135deg, rgb(var(--gradient-from)), rgb(var(--gradient-to)));
   color: #FFFFFF;
   border: none;
-  transition: opacity 150ms, transform 150ms;
+  box-shadow: var(--glow-accent), inset 0 1px 0 rgb(255 255 255 / 0.24);
+  transition: box-shadow 200ms ease, transform 200ms ease, filter 200ms ease;
+}
+.btn-brand::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.22) 48%, transparent 62%);
+  transform: translateX(-120%);
+  transition: transform 650ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
 }
 .btn-brand:hover:not(:disabled) {
-  opacity: 0.9;
+  filter: saturate(1.06) brightness(1.03);
+  transform: translateY(-1px);
+  box-shadow: 0 16px 34px -12px rgb(var(--gradient-from) / 0.65), inset 0 1px 0 rgb(255 255 255 / 0.28);
+}
+.btn-brand:hover:not(:disabled)::after {
+  transform: translateX(120%);
 }
 .btn-brand:active:not(:disabled) {
-  transform: translateY(-1px);
+  transform: translateY(0) scale(0.985);
 }
 .btn-brand:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
+  box-shadow: none;
   pointer-events: none;
 }
 
-/* Gold accent — for rewards, stakes, FoodBarn highlights */
+/* Gold accent — for rewards, stakes, FoodBarn highlights. */
 .btn-gold {
+  position: relative;
+  overflow: hidden;
   background: linear-gradient(135deg, rgb(var(--gold)), rgb(var(--gradient-to)));
   color: #FFFFFF;
   border: none;
-  transition: opacity 150ms, transform 150ms;
+  box-shadow: var(--glow-gold), inset 0 1px 0 rgb(255 255 255 / 0.24);
+  transition: box-shadow 200ms ease, transform 200ms ease, filter 200ms ease;
 }
 .btn-gold:hover:not(:disabled) {
-  opacity: 0.9;
-}
-.btn-gold:active:not(:disabled) {
+  filter: saturate(1.08) brightness(1.03);
   transform: translateY(-1px);
 }
+.btn-gold:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
 .btn-gold:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
+  box-shadow: none;
   pointer-events: none;
+}
+
+/* Sonner toasts — match brand surfaces in both themes. */
+[data-sonner-toaster] {
+  --width: min(420px, calc(100vw - 24px));
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif !important;
+}
+[data-sonner-toast].openshop-toast {
+  border-radius: 1rem !important;
+  border: 1px solid rgb(var(--line)) !important;
+  background: rgb(var(--surface) / 0.94) !important;
+  color: rgb(var(--ink)) !important;
+  box-shadow: var(--shadow-float) !important;
+  backdrop-filter: blur(18px) !important;
+  font-family: inherit !important;
+}
+[data-sonner-toast].openshop-toast [data-description] {
+  color: rgb(var(--ink-2)) !important;
+}
+[data-sonner-toast].openshop-toast [data-close-button] {
+  background: rgb(var(--surface-2)) !important;
+  border-color: rgb(var(--line)) !important;
+  color: rgb(var(--ink-2)) !important;
+}
+[data-sonner-toast][data-type="success"] [data-icon] {
+  color: rgb(var(--positive)) !important;
+}
+[data-sonner-toast][data-type="error"] [data-icon] {
+  color: rgb(var(--negative)) !important;
+}
+[data-sonner-toast][data-type="warning"] [data-icon] {
+  color: rgb(var(--warning)) !important;
 }
 
 /* Accessibility (§10): reduced motion removes all non-essential animation. */
@@ -188,5 +503,10 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .btn-brand:hover:not(:disabled),
+  .btn-gold:hover:not(:disabled) {
+    transform: none;
   }
 }

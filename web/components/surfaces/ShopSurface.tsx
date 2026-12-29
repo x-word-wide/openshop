@@ -9,7 +9,7 @@ import SwapsSurface from "./shop/SwapsSurface";
 import TasksSurface from "./shop/TasksSurface";
 import SubscriptionsSurface from "./shop/SubscriptionsSurface";
 
-type ShopTab =
+export type ShopTab =
   | "browse"
   | "deals"
   | "rentals"
@@ -28,8 +28,16 @@ const TABS: { id: ShopTab; label: string }[] = [
 
 /// Shop surface (UI §5) — segmented into the storefront browser (Browse, default) and the
 /// deal kinds: escrow deals, rentals, swaps and tasks. Each sub-surface reads its own vault.
-export default function ShopSurface() {
-  const [tab, setTab] = useState<ShopTab>("browse");
+export default function ShopSurface({
+  tab: controlledTab,
+  onTab,
+}: {
+  tab?: ShopTab;
+  onTab?: (t: ShopTab) => void;
+} = {}) {
+  const [internalTab, setInternalTab] = useState<ShopTab>("browse");
+  const tab = controlledTab ?? internalTab;
+  const setTab = onTab ?? setInternalTab;
 
   return (
     <div className="space-y-5">

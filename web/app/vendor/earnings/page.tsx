@@ -7,6 +7,8 @@ import { useVendor, useVendorAddress } from "@/lib/useVendor";
 import { useWalletBalance } from "@/lib/useWallet";
 import { formatNaira, truncateHash } from "@/lib/money-format";
 import { Card, CardHeader } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
+import { ConnectPrompt } from "@/components/ui/ConnectPrompt";
 
 /// Vendor earnings (BuyChat 3.0 plan P2 §6): revenue released on-chain, the transaction
 /// feed behind it, and a path to withdraw.
@@ -28,21 +30,27 @@ export default function VendorEarningsPage() {
 
   return (
     <main className="mx-auto min-h-[100dvh] w-full max-w-2xl px-4 py-8 sm:py-12">
+      <Link
+        href="/vendor"
+        className="mb-5 inline-flex items-center gap-1.5 text-sm text-ink-2 transition-colors hover:text-ink"
+      >
+        ← Back to vendor dashboard
+      </Link>
       <div className="mb-6">
-        <Link href="/vendor" className="mb-2 inline-block text-sm text-ink-2 hover:text-ink">
-          ← Back to vendor dashboard
-        </Link>
-        <h1 className="text-xl font-semibold tracking-tight">Earnings</h1>
+        <p className="eyebrow">Vendor</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em]">Earnings</h1>
         <p className="mt-1 text-sm text-ink-2">
           Revenue released on-chain and the transactions behind it.
         </p>
       </div>
 
       {!isConnected ? (
-        <Card className="p-6 text-center">
-          <Coins size={32} className="mx-auto text-ink-2" />
-          <p className="mt-3 text-sm text-ink-2">Connect a wallet to view your earnings.</p>
-        </Card>
+        <ConnectPrompt
+          icon={<Coins size={26} />}
+          title="No wallet connected"
+          description="Connect a wallet to view the revenue the chain has released to you."
+          backHref={null}
+        />
       ) : (
         <div className="space-y-5">
           {/* Revenue */}
@@ -64,11 +72,10 @@ export default function VendorEarningsPage() {
               </p>
             )}
             <div className="mt-4">
-              <Link
-                href="/wallet"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:opacity-90"
-              >
-                <ArrowDown size={16} /> Withdraw on-chain
+              <Link href="/wallet">
+                <Button variant="brand" size="sm">
+                  <ArrowDown size={15} /> Withdraw on-chain
+                </Button>
               </Link>
             </div>
           </Card>

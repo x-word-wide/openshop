@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { decodeEventLog, type Hex } from "viem";
 import {
   ArrowLeft,
@@ -102,10 +103,10 @@ export default function NewDealFromAgent() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <a href="/" className="inline-flex items-center gap-1 text-sm text-ink-2 hover:text-ink">
+        <Link href="/" className="inline-flex items-center gap-1 text-sm text-ink-2 hover:text-ink">
           <ArrowLeft size={15} />
           BuyChat
-        </a>
+        </Link>
         <span className="inline-flex items-center gap-1.5 rounded-lg border border-line px-2 py-1 text-xs text-ink-2">
           <SealCheck size={14} />
           Agent-prepared
@@ -231,9 +232,12 @@ export default function NewDealFromAgent() {
                     It is not funded yet. Funding arrives through the receipt mirror when the
                     payment lands; the deal room shows the live status.
                   </p>
-                  <a href="/" className="mt-2 inline-block text-sm text-accent hover:opacity-90">
-                    Open the deal room
-                  </a>
+                  <Link
+                    href={`/deal/${agreementId}`}
+                    className="mt-2 inline-block text-sm font-semibold text-accent hover:underline"
+                  >
+                    Open the deal room →
+                  </Link>
                 </div>
               </div>
             ) : (

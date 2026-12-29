@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { keccak256, toHex, type Address, type Hex } from "viem";
-import { ShieldCheck } from "@phosphor-icons/react";
+import { ShieldCheck, ArrowsClockwise, Warning } from "@phosphor-icons/react";
 import {
   adminRegistryAbi,
   CONTRACTS,
@@ -10,9 +11,10 @@ import {
   isDeployed,
 } from "@/lib/contracts";
 import { useChain } from "@/lib/useChain";
+import { errorText, parseAddress } from "@/lib/validate";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
-import { Field, Input } from "@/components/ui/Input";
+import { Field, Input, Select } from "@/components/ui/Input";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StatusPill } from "@/components/ui/StatusPill";
 
@@ -48,12 +50,14 @@ type ManagedInfo = { registered: boolean; roleWhitelisted: boolean };
 
 /// Admin surface: manage roles on managed contracts via AdminRegistry.
 /// Shows registry introspection (managed contracts, whitelisted roles, role holders)
-/// and admin actions (grant/revoke via registry).
+/// and admin actions (grant/revoke via registry). The chain is the source of truth —
+/// the table only updates after the transaction receipt lands.
 export default function AdminSurface() {
   const { account, isConnected, walletClient, publicClient, ready } = useChain();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [activeTab, setActiveTab] = useState<"overview" | "grant" | "revoke">("overview");
+  const [loading, setLoading] = useState(false);
+  const [mode, setMode] = useState<"grant" | "revoke">("grant");
 
   // Registry state
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
@@ -63,23 +67,20 @@ export default function AdminSurface() {
   // Grant/revoke form
   const [selectedContract, setSelectedContract] = useState<string>("");
   const [selectedRole, setSelectedRole] = useState<string>("");
-  const [targetAccount, setTargetAccount] = useState<Address>(ZERO_ADDRESS);
+  const [targetAccount, setTargetAccount] = useState<string>("");
 
   const deployed = isDeployed(CONTRACTS.adminRegistry);
+  const parsedTarget = useMemo(() => parseAddress(targetAccount), [targetAccount]);
 
-  function fail(msg: string) { setError(msg); }
-  function need() { if (!ready) { fail("Connect a wallet first."); return false; } return true; }
+  const fail = useCallback((msg: string) => {
+    setError(msg);
+    toast.error(msg);
+  }, []);
 
-  // Load registry state
-  useEffect(() => {
-    if (!publicClient || !account || !deployed) return;
-    loadRegistryState();
-  }, [publicClient, account, deployed]);
-
-  async function loadRegistryState() {
+  const loadRegistryState = useCallback(async () => {
     if (!publicClient || !account) return;
+    setLoading(true);
     try {
-      // Check if user is super admin or admin
       const [superAdmin, admin] = await Promise.all([
         publicClient.readContract({
           address: CONTRACTS.adminRegistry,
@@ -97,138 +98,227 @@ export default function AdminSurface() {
       setIsSuperAdmin(superAdmin as boolean);
       setIsAdmin(admin as boolean);
 
-      // Load managed contracts
       const contracts = new Map<string, ManagedInfo>();
       for (const { key } of MANAGED_CONTRACTS) {
         const addr = CONTRACTS[key];
         if (!isDeployed(addr)) continue;
-        const info = await publicClient.readContract({
-          address: CONTRACTS.adminRegistry,
-          abi: adminRegistryAbi,
-          functionName: "managed",
-          args: [addr],
-        }) as unknown as ManagedInfo;
-        contracts.set(key, info);
+        try {
+          const info = (await publicClient.readContract({
+            address: CONTRACTS.adminRegistry,
+            abi: adminRegistryAbi,
+            functionName: "managed",
+            args: [addr],
+          })) as unknown as ManagedInfo;
+          contracts.set(key, info);
+        } catch {
+          /* skip contracts the registry cannot introspect */
+        }
       }
       setManagedContracts(contracts);
-    } catch (e: any) {
-      fail(e?.message ?? "Failed to load registry state");
+      setError(null);
+    } catch (e) {
+      const msg = errorText(e, "Failed to load registry state");
+      setError(msg);
+      toast.error("Could not load registry", { description: msg });
+    } finally {
+      setLoading(false);
+    }
+  }, [publicClient, account]);
+
+  useEffect(() => {
+    if (!publicClient || !account || !deployed) return;
+    void loadRegistryState();
+  }, [publicClient, account, deployed, loadRegistryState]);
+
+  const selectedMeta = MANAGED_CONTRACTS.find(({ key }) => key === selectedContract);
+  const selectedInfo = selectedContract ? managedContracts.get(selectedContract) : null;
+
+  const roleOptions = useMemo(() => {
+    const roles: string[] = [];
+    if (selectedMeta?.role) roles.push(selectedMeta.role);
+    if (isSuperAdmin) {
+      roles.push(
+        "DEFAULT_ADMIN_ROLE",
+        "MINTER_ROLE",
+        "RECEIPT_MIRROR_ROLE",
+      );
+    }
+    return roles;
+  }, [selectedMeta, isSuperAdmin]);
+
+  function validate(): string | null {
+    if (!isConnected || !account) return "Connect a wallet first.";
+    if (!selectedContract || !selectedMeta) return "Select a managed contract.";
+    if (!selectedInfo?.registered) return "That contract is not registered in AdminRegistry.";
+    if (!selectedRole) return "Select a role.";
+    if (!parsedTarget) return "Enter a valid 0x account address.";
+    if (parsedTarget === ZERO_ADDRESS) return "Cannot target the zero address.";
+    return null;
+  }
+
+  async function submitRole() {
+    const problem = validate();
+    if (problem) {
+      fail(problem);
+      return;
+    }
+    if (!ready || !walletClient || !publicClient || !account || !parsedTarget || !selectedMeta) return;
+
+    setBusy(true);
+    setError(null);
+    try {
+      const contractAddr = CONTRACTS[selectedMeta.key];
+      const roleHash = keccak256(toHex(selectedRole));
+      const functionName =
+        mode === "grant"
+          ? isSuperAdmin
+            ? "grantRoleOnAsSuper"
+            : "grantRoleOn"
+          : isSuperAdmin
+            ? "revokeRoleOnAsSuper"
+            : "revokeRoleOn";
+      const hash = await walletClient.writeContract({
+        address: CONTRACTS.adminRegistry,
+        abi: adminRegistryAbi,
+        functionName,
+        account: account as Address,
+        args: [contractAddr, roleHash, parsedTarget],
+      });
+      await publicClient.waitForTransactionReceipt({ hash });
+      await loadRegistryState();
+      toast.success(`${selectedRole} ${mode === "grant" ? "granted" : "revoked"} on ${selectedMeta.name}`, {
+        description: `${parsedTarget.slice(0, 6)}…${parsedTarget.slice(-4)} · confirmed on-chain`,
+      });
+      setTargetAccount("");
+    } catch (e) {
+      const msg = errorText(e, `${mode === "grant" ? "grantRole" : "revokeRole"} failed`);
+      setError(msg);
+      toast.error(mode === "grant" ? "Grant failed" : "Revoke failed", { description: msg });
+    } finally {
+      setBusy(false);
     }
   }
 
-  async function grantRole() {
-    if (!need() || !selectedContract || !selectedRole) return;
-    setBusy(true); setError(null);
-    try {
-      const contractAddr = CONTRACTS[selectedContract as keyof typeof CONTRACTS];
-      const roleHash = keccak256(toHex(selectedRole));
-      
-      // Use grantRoleOn if admin, grantRoleOnAsSuper if super admin
-      const functionName = isSuperAdmin ? "grantRoleOnAsSuper" : "grantRoleOn";
-      await walletClient!.writeContract({
-        address: CONTRACTS.adminRegistry,
-        abi: adminRegistryAbi,
-        functionName,
-        account: account!,
-        args: [contractAddr, roleHash, targetAccount],
-      });
-      await loadRegistryState();
-    } catch (e: any) { fail(e?.message ?? "grantRole failed"); } finally { setBusy(false); }
-  }
-
-  async function revokeRole() {
-    if (!need() || !selectedContract || !selectedRole) return;
-    setBusy(true); setError(null);
-    try {
-      const contractAddr = CONTRACTS[selectedContract as keyof typeof CONTRACTS];
-      const roleHash = keccak256(toHex(selectedRole));
-      
-      // Use revokeRoleOn if admin, revokeRoleOnAsSuper if super admin
-      const functionName = isSuperAdmin ? "revokeRoleOnAsSuper" : "revokeRoleOn";
-      await walletClient!.writeContract({
-        address: CONTRACTS.adminRegistry,
-        abi: adminRegistryAbi,
-        functionName,
-        account: account!,
-        args: [contractAddr, roleHash, targetAccount],
-      });
-      await loadRegistryState();
-    } catch (e: any) { fail(e?.message ?? "revokeRole failed"); } finally { setBusy(false); }
-  }
-
   const canManage = isSuperAdmin || isAdmin;
-  const selectedContractInfo = selectedContract ? managedContracts.get(selectedContract) : null;
-  const selectedContractDeployed = selectedContract ? isDeployed(CONTRACTS[selectedContract as keyof typeof CONTRACTS]) : false;
+  const managedRows = MANAGED_CONTRACTS.filter(({ key }) => isDeployed(CONTRACTS[key]));
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-2 text-sm text-ink-2">
-        <ShieldCheck size={16} />
-        Admin management. Grant/revoke roles on managed contracts via AdminRegistry.
-      </div>
+      <Card className="p-5">
+        <CardHeader
+          title="Admin registry"
+          subtitle="Grant and revoke roles on managed contracts. Every change is an on-chain transaction."
+          action={
+            <span className="inline-flex items-center gap-1.5 text-xs text-ink-2">
+              <ShieldCheck size={15} /> AdminRegistry
+            </span>
+          }
+        />
+      </Card>
 
-      {error && <p className="rounded-lg border border-negative/30 bg-negative/5 px-3 py-2 text-sm text-negative">{error}</p>}
+      {error && (
+        <p
+          role="alert"
+          className="flex items-start gap-1.5 rounded-xl border border-negative/25 bg-negative/5 px-3.5 py-2.5 text-sm text-negative"
+        >
+          <Warning size={15} className="mt-0.5 shrink-0" /> {error}
+        </p>
+      )}
 
       {!deployed && (
-        <p className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning">
+        <p className="rounded-xl border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-sm text-warning">
           AdminRegistry is not deployed — set NEXT_PUBLIC_ADMIN_REGISTRY to enable this surface.
         </p>
       )}
 
       {deployed && !isConnected && (
-        <p className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm text-ink-2">
-          Connect a wallet to manage roles.
-        </p>
+        <Card className="p-5">
+          <p className="text-sm text-ink-2">Connect a wallet to inspect your roles and manage access.</p>
+        </Card>
       )}
 
       {deployed && isConnected && (
         <>
           <Card className="p-5">
-            <CardHeader 
-              title="Your access" 
+            <CardHeader
+              title="Your access"
               action={
-                <div className="flex gap-2">
-                  {isSuperAdmin && <StatusPill icon="verified" tone="positive">Super Admin</StatusPill>}
-                  {isAdmin && !isSuperAdmin && <StatusPill icon="verified" tone="positive">Admin</StatusPill>}
-                  {!isSuperAdmin && !isAdmin && <StatusPill icon="warning" tone="warning">No admin role</StatusPill>}
+                <div className="flex flex-wrap items-center gap-2">
+                  {isSuperAdmin && (
+                    <StatusPill icon="verified" tone="positive">Super Admin</StatusPill>
+                  )}
+                  {isAdmin && !isSuperAdmin && (
+                    <StatusPill icon="verified" tone="positive">Admin</StatusPill>
+                  )}
+                  {!isSuperAdmin && !isAdmin && (
+                    <StatusPill icon="warning" tone="warning">No admin role</StatusPill>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void loadRegistryState()}
+                    disabled={loading || busy}
+                  >
+                    <ArrowsClockwise size={14} className={loading ? "animate-spin" : undefined} />
+                    {loading ? "Refreshing…" : "Refresh"}
+                  </Button>
                 </div>
               }
             />
-            <p className="mt-2 text-sm text-ink-2">
-              {isSuperAdmin 
+            <p className="mt-2 text-sm leading-relaxed text-ink-2">
+              {isSuperAdmin
                 ? "You have full control: can grant/revoke any role on any managed contract."
                 : isAdmin
-                ? "You can grant/revoke whitelisted roles on managed contracts."
-                : "You need SUPER_ADMIN_ROLE or ADMIN_ROLE to manage contracts."}
+                  ? "You can grant/revoke whitelisted roles on managed contracts."
+                  : "You need SUPER_ADMIN_ROLE or ADMIN_ROLE to manage contracts."}
             </p>
           </Card>
 
           <Card className="p-5">
-            <CardHeader title="Managed contracts" />
-            <div className="mt-4 overflow-x-auto">
+            <CardHeader
+              title="Managed contracts"
+              subtitle="Registered + role-whitelisted state as reported by AdminRegistry"
+            />
+            <div className="mt-4 overflow-x-auto rounded-xl border border-line">
               <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-line text-left text-xs text-ink-2">
-                    <th className="pb-2 pr-4 font-medium">Contract</th>
-                    <th className="pb-2 pr-4 font-medium">Address</th>
-                    <th className="pb-2 pr-4 font-medium">Registered</th>
-                    <th className="pb-2 font-medium">Whitelisted</th>
+                <thead className="bg-surface-2/60">
+                  <tr className="border-b border-line text-left text-[11px] uppercase tracking-[0.12em] text-ink-2">
+                    <th className="px-3 py-2.5 font-semibold">Contract</th>
+                    <th className="px-3 py-2.5 font-semibold">Address</th>
+                    <th className="px-3 py-2.5 font-semibold">Registered</th>
+                    <th className="px-3 py-2.5 font-semibold">Role whitelisted</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {MANAGED_CONTRACTS.map(({ name, key }) => {
+                  {managedRows.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="px-3 py-5 text-center text-xs text-ink-2">
+                        No managed contracts are deployed on this network.
+                      </td>
+                    </tr>
+                  )}
+                  {managedRows.map(({ name, key }) => {
                     const addr = CONTRACTS[key];
                     const info = managedContracts.get(key);
-                    const isDeployedContract = isDeployed(addr);
                     return (
-                      <tr key={key} className="border-b border-line/50 last:border-0">
-                        <td className="py-2 pr-4">{name}</td>
-                        <td className="py-2 pr-4 font-mono text-xs">{isDeployedContract ? `${addr.slice(0, 6)}…${addr.slice(-4)}` : "—"}</td>
-                        <td className="py-2 pr-4">
-                          {info?.registered ? <StatusPill icon="verified" tone="positive">Yes</StatusPill> : <StatusPill icon="pause" tone="neutral">No</StatusPill>}
+                      <tr key={key} className="border-b border-line/60 last:border-0">
+                        <td className="px-3 py-2.5 font-medium text-ink">{name}</td>
+                        <td className="px-3 py-2.5 font-mono text-xs text-ink-2">
+                          {addr.slice(0, 6)}…{addr.slice(-4)}
                         </td>
-                        <td className="py-2">
-                          {info?.roleWhitelisted ? <StatusPill icon="verified" tone="positive">Yes</StatusPill> : <StatusPill icon="pause" tone="neutral">No</StatusPill>}
+                        <td className="px-3 py-2.5">
+                          {info?.registered ? (
+                            <StatusPill icon="verified" tone="positive">Yes</StatusPill>
+                          ) : (
+                            <StatusPill icon="pause" tone="neutral">No</StatusPill>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          {info?.roleWhitelisted ? (
+                            <StatusPill icon="verified" tone="positive">Yes</StatusPill>
+                          ) : (
+                            <StatusPill icon="pause" tone="neutral">No</StatusPill>
+                          )}
                         </td>
                       </tr>
                     );
@@ -240,72 +330,95 @@ export default function AdminSurface() {
 
           {canManage && (
             <Card className="p-5">
-              <CardHeader title="Manage roles" />
+              <CardHeader title="Manage roles" subtitle="Grant or revoke a role on a registered contract" />
               <div className="mt-4 space-y-4">
                 <SegmentedControl
                   options={[
                     { id: "grant", label: "Grant" },
                     { id: "revoke", label: "Revoke" },
                   ]}
-                  value={activeTab === "overview" ? "grant" : activeTab}
-                  onChange={(t) => setActiveTab(t as "grant" | "revoke")}
+                  value={mode}
+                  onChange={(t) => {
+                    setMode(t as "grant" | "revoke");
+                    setError(null);
+                  }}
                 />
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Field label="Contract">
-                    <select
+                    <Select
                       value={selectedContract}
-                      onChange={(e) => setSelectedContract(e.target.value)}
-                      className="h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
+                      onChange={(e) => {
+                        setSelectedContract(e.target.value);
+                        setSelectedRole("");
+                        setError(null);
+                      }}
+                      aria-label="Contract"
                     >
                       <option value="">Select a contract…</option>
-                      {MANAGED_CONTRACTS.filter(({ key }) => {
-                        const info = managedContracts.get(key);
-                        return info?.registered;
-                      }).map(({ name, key }) => (
-                        <option key={key} value={key}>{name}</option>
-                      ))}
-                    </select>
+                      {managedRows
+                        .filter(({ key }) => managedContracts.get(key)?.registered)
+                        .map(({ name, key }) => (
+                          <option key={key} value={key}>
+                            {name}
+                          </option>
+                        ))}
+                    </Select>
                   </Field>
 
                   <Field label="Role">
-                    <select
+                    <Select
                       value={selectedRole}
-                      onChange={(e) => setSelectedRole(e.target.value)}
-                      className="h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
+                      onChange={(e) => {
+                        setSelectedRole(e.target.value);
+                        setError(null);
+                      }}
                       disabled={!selectedContract}
+                      aria-label="Role"
                     >
                       <option value="">Select a role…</option>
-                      {MANAGED_CONTRACTS.find(({ key }) => key === selectedContract)?.role && (
-                        <option value={MANAGED_CONTRACTS.find(({ key }) => key === selectedContract)!.role!}>
-                          {MANAGED_CONTRACTS.find(({ key }) => key === selectedContract)!.role}
+                      {roleOptions.map((role) => (
+                        <option key={role} value={role}>
+                          {role}
                         </option>
-                      )}
-                      {isSuperAdmin && (
-                        <>
-                          <option value="DEFAULT_ADMIN_ROLE">DEFAULT_ADMIN_ROLE</option>
-                          <option value="MINTER_ROLE">MINTER_ROLE</option>
-                          <option value="RECEIPT_MIRROR_ROLE">RECEIPT_MIRROR_ROLE</option>
-                        </>
-                      )}
-                    </select>
+                      ))}
+                    </Select>
                   </Field>
 
-                  <Field label="Account address" className="sm:col-span-2">
+                  <Field
+                    label="Account address"
+                    hint="0x…"
+                    className="sm:col-span-2"
+                    error={
+                      targetAccount.trim() && !parsedTarget ? "Enter a valid 0x account address." : null
+                    }
+                  >
                     <Input
                       value={targetAccount}
-                      onChange={(e) => setTargetAccount(e.target.value as Address)}
+                      onChange={(e) => {
+                        setTargetAccount(e.target.value.trim());
+                        setError(null);
+                      }}
                       placeholder="0x…"
+                      spellCheck={false}
+                      autoComplete="off"
+                      aria-label="Account address"
                     />
                   </Field>
                 </div>
 
+                {!selectedMeta?.role && selectedContract && selectedInfo?.registered && !isSuperAdmin && (
+                  <p className="text-xs text-warning">
+                    This contract has no whitelisted role for admins — only a super admin can assign roles here.
+                  </p>
+                )}
+
                 <Button
-                  onClick={activeTab === "grant" ? grantRole : revokeRole}
-                  disabled={busy || !selectedContract || !selectedRole || targetAccount === ZERO_ADDRESS}
-                  variant={activeTab === "grant" ? "primary" : "danger"}
+                  onClick={() => void submitRole()}
+                  disabled={busy || !selectedContract || !selectedRole || !parsedTarget}
+                  variant={mode === "grant" ? "brand" : "danger"}
                 >
-                  {busy ? "Signing…" : activeTab === "grant" ? "Grant role" : "Revoke role"}
+                  {busy ? "Signing…" : mode === "grant" ? "Grant role" : "Revoke role"}
                 </Button>
               </div>
             </Card>
