@@ -33,7 +33,7 @@ ENTRY_POINT=${ENTRY_POINT:-$(python3 - <<'EOF'
 import json,os 
 p='broadcast/DeployEntryPoint.s.sol/31337/run-latest.json' if os.path.exists('broadcast/DeployEntryPoint.s.sol/31337/run-latest.json') else None 
 print(json.load(open(p))['transactions'][0]['contractAddress'] if p else '') 
-EOF 
+EOF
 )} \
 PRIVATE_KEY=$DEPLOY_PK \
   forge script script/Deploy.s.sol:Deploy --rpc-url http://localhost:8545 --broadcast >/dev/null 
@@ -58,12 +58,12 @@ upsert('EXPO_PUBLIC_INDEXER_URL',f'http://{lan}:3007')
 upsert('EXPO_PUBLIC_MCP_URL',f'http://{lan}:3011/mcp') 
 upsert('EXPO_PUBLIC_WEB_URL',f'http://{lan}:3000') 
 open(p,'w').write(t) 
-EOF 
+EOF
 
 # Shared env for the off-chain services below: local anvil RPC + deployed admin registry / KYC. 
 read -r ESCROW ADMINREG KYCREG RESOLVER <<EOF 
 $(node -e "const d=require('./broadcast/Deploy.s.sol/31337/run-latest.json');const g=n=>(d.transactions.find(x=>x.contractName===n)||{}).contractAddress||'';console.log(g('EscrowVault'),g('AdminRegistry'),g('KYCRegistry'),g('Resolver'))") 
-EOF 
+EOF
 
 DEFAULT_ADMIN_ROLE=0x$(printf '0%.0s' {1..64}) # full bytes32 — chain.mjs encodes role strings as-is, so truncation would mis-hash probes. 
 
