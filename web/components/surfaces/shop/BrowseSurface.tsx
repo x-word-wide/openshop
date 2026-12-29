@@ -44,13 +44,14 @@ type ProductAction = { product: Product; mode: "agent" | "offer" } | null;
 export default function BrowseSurface() {
   const { account, isConnected, walletClient } = useChain();
   const catalog = useCatalog(account);
-  // Only the wallet's own migrated business (claimed by OTP) is shown — the
-  // front never displays migrated shops/products to anonymous visitors.
+  const shopById = useMemo(() => new Map(catalog.shops.map((s) => [s.id, s])), [catalog.shops]);
+  // Real users' products from the indexer; sample catalog only if the indexer
+  // is offline. When a wallet claims by OTP, only its own business shows.
   const liveProducts = useMemo(
-    () => (catalog.bound && catalog.shop ? catalog.products.map((p) => toProduct(p, catalog.shop)) : []),
-    [catalog.bound, catalog.shop, catalog.products],
+    () => catalog.products.map((p) => toProduct(p, p.shopId ? shopById.get(p.shopId) ?? null : null)),
+    [catalog.products, shopById],
   );
-  const source = liveProducts.length > 0 ? liveProducts : SAMPLE_CATALOG;
+  const source = catalog.live && liveProducts.length > 0 ? liveProducts : SAMPLE_CATALOG;
 
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<"all" | ProductCategory>(ALL);

@@ -89,27 +89,47 @@ export function toProduct(p: MigratedProduct, shop: CatalogShop | null): Product
 /// migrated; the front shows the sample catalog until verified.
 export function useCatalog(wallet?: string | null) {
   const [shop, setShop] = useState<CatalogShop | null>(null);
+  const [shops, setShops] = useState<CatalogShop[]>([]);
   const [products, setProducts] = useState<MigratedProduct[]>([]);
   const [bound, setBound] = useState(false);
+  const [live, setLive] = useState(false);
 
   useEffect(() => {
-    if (!INDEXER_URL || !wallet) { setShop(null); setProducts([]); setBound(false); return; }
+    if (!INDEXER_URL) return;
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`${INDEXER_URL}/api/v1/me?wallet=${encodeURIComponent(wallet)}`, { cache: "no-store" });
-        if (!res.ok) throw new Error(`indexer ${res.status}`);
-        const data = (await res.json()) as { bound: boolean; shop: CatalogShop | null; products: MigratedProduct[] };
+        if (wallet) {
+          const res = await fetch(`${INDEXER_URL}/api/v1/me?wallet=${encodeURIComponent(wallet)}`, { cache: "no-store" });
+          if (!res.ok) throw new Error(`indexer ${res.status}`);
+          const data = (await res.json()) as { bound: boolean; shop: CatalogShop | null; products: MigratedProduct[] };
+          if (cancelled) return;
+          setBound(Boolean(data.bound));
+          if (data.bound && data.shop) {
+            // Claimed: only this wallet's own business on the front.
+            setShop(data.shop); setShops([data.shop]); setProducts(data.products ?? []); setLive(true);
+            return;
+          }
+        }
+        // Not claimed yet: show real users' products (no "migrated" branding).
+        const [pr, sr] = await Promise.all([
+          fetch(`${INDEXER_URL}/api/v1/products`, { cache: "no-store" }),
+          fetch(`${INDEXER_URL}/api/v1/shops`, { cache: "no-store" }),
+        ]);
+        if (!pr.ok || !sr.ok) throw new Error(`indexer ${pr.status}/${sr.status}`);
+        const pdata = (await pr.json()) as { products: MigratedProduct[] };
+        const sdata = (await sr.json()) as { shops: CatalogShop[] };
         if (cancelled) return;
-        setBound(Boolean(data.bound));
-        setShop(data.shop ?? null);
-        setProducts(data.products ?? []);
+        setBound(false); setShop(null);
+        setShops(sdata.shops ?? []);
+        setProducts(pdata.products ?? []);
+        setLive(true);
       } catch {
-        if (!cancelled) { setBound(false); setShop(null); setProducts([]); }
+        if (!cancelled) { setLive(false); setBound(false); setShop(null); setShops([]); setProducts([]); }
       }
     })();
     return () => { cancelled = true; };
   }, [wallet]);
 
-  return { shop, products, bound };
+  return { shop, shops, products, bound, live };
 }
