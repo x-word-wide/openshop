@@ -10,11 +10,12 @@ import {
   DeviceMobile,
   Wallet,
   BoundingBox,
+  CaretDown,
   CheckCircle,
   ShieldCheck,
 } from "@phosphor-icons/react";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
-import { useAccount, useSignMessage } from "wagmi";
+import { useAccount, useConnect, useSignMessage } from "wagmi";
 import { toast } from "sonner";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -53,7 +54,18 @@ export default function SignInModal({
 }) {
   const { openConnectModal } = useConnectModal();
   const { address, isConnected } = useAccount();
+  const { connect, connectors } = useConnect();
   const { signMessageAsync } = useSignMessage();
+  const [showMoreWallets, setShowMoreWallets] = useState(false);
+
+  // MetaMask is featured directly; every other wallet connector hides behind More.
+  const metaMaskConnector = connectors.find((c) => c.id === "metaMask" || c.name === "MetaMask");
+  const otherWallets = connectors.filter((c) => c !== metaMaskConnector);
+
+  const onConnectWallet = (connector: (typeof connectors)[number]) =>
+    run(`wallet-${connector.id}`, async () => {
+      connect({ connector });
+    });
   const [providers, setProviders] = useState<AuthProviders | null>(null);
   const [probing, setProbing] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -339,17 +351,6 @@ export default function SignInModal({
         setOtpChannel("phone");
       },
     },
-    {
-      id: "wallet",
-      label: "Wallet",
-      icon: Wallet,
-      wired: true,
-      note: "ready",
-      onClick: () => {
-        onClose();
-        openConnectModal?.();
-      },
-    },
   ];
 
   const serverOffline = !probing && providers === null;
@@ -376,7 +377,59 @@ export default function SignInModal({
         </p>
       )}
 
-      <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+      {/* Featured: MetaMask directly — other wallets hide behind More. */}
+      <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-accent/45 bg-accent/10 px-3 py-2 text-left text-sm font-medium text-ink transition-all hover:bg-accent/15">
+        <button
+          type="button"
+          disabled={busy !== null || !metaMaskConnector}
+          onClick={() => metaMaskConnector && onConnectWallet(metaMaskConnector)}
+          className="flex min-h-11 flex-1 items-center gap-2.5 disabled:cursor-not-allowed disabled:opacity-55"
+        >
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-accent to-gold text-accent-ink">
+            <Wallet size={17} weight="bold" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block leading-tight">Sign in with MetaMask</span>
+            <span className="mt-0.5 block text-[10px] font-normal leading-tight text-ink-2">Recommended</span>
+          </span>
+          {metaMaskConnector && <CheckCircle size={15} weight="fill" className="shrink-0 text-positive" />}
+        </button>
+        {otherWallets.length > 0 && (
+          <button
+            type="button"
+            aria-expanded={showMoreWallets}
+            onClick={() => setShowMoreWallets((v) => !v)}
+            className="flex shrink-0 items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink-2 transition-colors hover:text-ink"
+          >
+            More <CaretDown size={13} className={showMoreWallets ? "rotate-180 transition-transform" : "transition-transform"} />
+          </button>
+        )}
+      </div>
+
+      {showMoreWallets && (
+        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {otherWallets.map((connector) => (
+            <button
+              key={connector.id}
+              type="button"
+              disabled={busy !== null}
+              onClick={() => onConnectWallet(connector)}
+              className="flex min-h-11 items-center gap-2.5 rounded-xl border border-line bg-surface px-3 py-2 text-left text-sm font-medium text-ink transition-all hover:border-accent/25 hover:bg-surface-2/60 disabled:cursor-not-allowed disabled:opacity-55"
+            >
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-surface-2/80 text-ink-2">
+                <Wallet size={17} weight="duotone" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block leading-tight">Sign in with {connector.name}</span>
+                <span className="mt-0.5 block truncate text-[10px] font-normal leading-tight text-ink-2">Wallet</span>
+              </span>
+              <CheckCircle size={15} weight="fill" className="shrink-0 text-positive" />
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
         {methods.map((m) => {
           const Icon = m.icon;
           // Telegram: when configured, render the official Login Widget (it renders its
@@ -574,7 +627,7 @@ export default function SignInModal({
                     openConnectModal?.();
                   }}
                 >
-                  Connect wallet to restore
+                  Sign in with MetaMask to restore
                 </Button>
               )}
             </>
