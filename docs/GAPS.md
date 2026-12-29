@@ -196,3 +196,33 @@ which intentionally models refund/cancel semantics the prod vault lacked at the 
 real equivalents (`cancelUnfunded`, pull-based refunds), so harness-vs-prod drift shrank — keep both
 in sync when touching money paths, and tell auditors the harness is a model, not a mirror.
 
+---
+
+## 8. BuyChat user recovery (2026-12-26) — landed locally
+
+Returning BuyChat users get their profile back on OpenShop: prove the phone
+number used on BuyChat (existing SMS OTP sign-in), then sign one challenge
+message with the connected wallet. The auth service
+(`services/auth/http.mjs` → `/restore/*`, store in `services/restore/store.mjs`)
+binds the legacy profile to that wallet permanently (one wallet per profile;
+suspended accounts refused). Web flow lives in `SignInModal` ("We found your
+BuyChat profile" card) + a restored-profile chip in the wallet strip.
+
+- **Source:** `~/BuyChatBackups/db/buychat_2026-12-02_0300.sql.gz` (newest local
+  backup; the Dec 26 pull failed — prod host unreachable). Importer:
+  `node scripts/import-buychat-profiles.mjs [dumpPath] [outPath]` → gitignored
+  `services/data/buychat-profiles.json`; claims persist in
+  `services/data/restore-claims.json`.
+- **Imported (736 users):** 229 with verified phones (506 were guests), 51
+  vendors, 49 businesses, 66 KYC-verified, 7 suspended. Fields: name/username,
+  masked phone, city/state, tier, vendor/business names + logos, ratings.
+- **Deliberately not imported:** custodial wallet/coin balances (existence flag
+  only — 15 users need manual reconciliation), bank details, tax/RC numbers,
+  exact GPS, addresses, sessions/tokens, messages, telemetry tables, listings/
+  orders (phase 2: import as storefront entries + deal history view).
+- **Privacy:** phones/emails stored only as SHA-256 hashes + masked display
+  strings; lookup answers are masked and rate-limited.
+- **Production prerequisites:** real SMS delivery provider for OTP (dev logs
+  codes to stdout), `AUTH_HOST=0.0.0.0` + `NEXT_PUBLIC_AUTH_URL` set to the LAN/
+  public host for phone browsers, newer backup pull once prod is reachable.
+

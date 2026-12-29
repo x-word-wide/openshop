@@ -24,6 +24,8 @@ services/indexer/ledger.json
 services/indexer/.notify-cursor.json
 services/notify/notifications.json
 services/mcp/audit.jsonl
+# BuyChat recovery import (contains hashed/masked legacy user profiles) + claims
+services/data/
 
 # Scraped Starlink reference data (research artifacts, not code)
 starlink-re/

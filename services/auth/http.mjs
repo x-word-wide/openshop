@@ -33,6 +33,13 @@ import {
 } from './oauth.mjs';
 import { verifyTelegramLogin } from './telegram.mjs';
 import { generateOtp, hashOtp, verifyOtp } from './otp.mjs';
+import { verifyMessage } from 'viem';
+import {
+  RestoreError,
+  loadRestoreStoreFromDisk,
+  phoneHashOf,
+  publicProfileView,
+} from '../restore/store.mjs';
 
 const PORT = Number(process.env.AUTH_PORT || 3012);
 const HOST = process.env.AUTH_HOST || '127.0.0.1';
@@ -182,6 +189,9 @@ function clientIp(req) {
 /// your provider; the default logs to stdout (dev only).
 export function createAuthServer({
   store = createStore(),
+  // BuyChat recovery store (services/restore/store.mjs); undefined = load the
+  // importer output from disk when present, null = restore disabled (503s).
+  restore = undefined,
   deliver = async ({ channel, destination, code }) => {
     process.stdout.write(`[openshop-auth] OTP for ${channel}:${destination}: ${code}\n`);
   },
@@ -193,6 +203,11 @@ export function createAuthServer({
     verifyPerIp: { max: 10, windowMs: 10 * 60 * 1000 },
   },
 } = {}) {
+  const restoreStore = restore === undefined ? loadRestoreStoreFromDisk() : restore;
+  // Single-use wallet-signature challenges for restore claims:
+  // nonce -> { phoneHash, wallet, message, expiresAt }
+  const restoreChallenges = new Map();
+
   return createServer(async (req, res) => {
     setCors(res);
     if (req.method === 'OPTIONS') {
@@ -213,6 +228,7 @@ export function createAuthServer({
             google: Boolean(google.clientId),
             telegram: Boolean(telegram.botToken),
             otp: true,
+            restore: Boolean(restoreStore),
           },
         });
       }
@@ -336,6 +352,116 @@ export function createAuthServer({
           destination: challenge.destination,
         });
         return send(res, 200, { session });
+      }
+
+      // -- BuyChat account recovery (legacy profile -> wallet binding) --------
+      // Proof = phone OTP session (proves the phone) + a wallet signature over
+      // a server-issued challenge (proves the wallet). Neither alone is enough.
+      const phoneSession = () => {
+        const token = bearer(req);
+        const s = token ? store.getSession(token) : null;
+        if (!s || s.identity?.method !== 'phone' || !s.identity?.destination) return null;
+        return { phoneHash: phoneHashOf(s.identity.destination) };
+      };
+
+      if (req.method === 'POST' && path === '/restore/lookup') {
+        if (!restoreStore) return send(res, 503, { error: 'account restore is not configured' });
+        const rl = store.rateLimit(`restore-lookup:${clientIp(req)}`, { max: 20, windowMs: 10 * 60 * 1000 });
+        if (!rl.ok) return send(res, 429, { error: 'rate limited' });
+        const body = await readJson(req);
+        const profile = restoreStore.findByPhone(String(body.phone || ''));
+        if (!profile) return send(res, 200, { found: false });
+        return send(res, 200, {
+          found: true,
+          maskedName: profile.firstNameInitial ? `${profile.firstNameInitial}•••` : 'BuyChat member',
+          phoneMask: profile.phoneMask,
+          isVendor: Boolean(profile.isVendor || profile.vendor),
+          city: profile.city ?? null,
+          claimed: Boolean(restoreStore.walletForLegacy(profile.legacyId)),
+          suspended: Boolean(profile.isSuspended),
+        });
+      }
+
+      if (req.method === 'GET' && path === '/restore/me') {
+        if (!restoreStore) return send(res, 503, { error: 'account restore is not configured' });
+        const auth = phoneSession();
+        if (!auth) return send(res, 401, { error: 'phone-verified session required' });
+        const profile = restoreStore.findByPhoneHash(auth.phoneHash);
+        if (!profile) return send(res, 200, { found: false });
+        const boundWallet = restoreStore.walletForLegacy(profile.legacyId);
+        const walletParam = url.searchParams.get('wallet')?.toLowerCase() || null;
+        return send(res, 200, {
+          found: true,
+          bound: Boolean(boundWallet),
+          boundToYou: walletParam ? boundWallet === walletParam : undefined,
+          suspended: Boolean(profile.isSuspended),
+          profile: publicProfileView(profile),
+        });
+      }
+
+      if (req.method === 'GET' && path === '/restore/challenge') {
+        if (!restoreStore) return send(res, 503, { error: 'account restore is not configured' });
+        const auth = phoneSession();
+        if (!auth) return send(res, 401, { error: 'phone-verified session required' });
+        const wallet = String(url.searchParams.get('wallet') || '');
+        if (!/^0x[0-9a-fA-F]{40}$/.test(wallet)) return send(res, 400, { error: 'valid wallet address required' });
+        const profile = restoreStore.findByPhoneHash(auth.phoneHash);
+        if (!profile) return send(res, 404, { error: 'no BuyChat profile for this phone' });
+        if (profile.isSuspended) return send(res, 403, { error: 'this BuyChat account is suspended — contact support to restore it', code: 'suspended' });
+        const boundWallet = restoreStore.walletForLegacy(profile.legacyId);
+        if (boundWallet && boundWallet !== wallet.toLowerCase()) {
+          return send(res, 409, { error: 'this profile is already linked to a different wallet', code: 'already-claimed' });
+        }
+        if (boundWallet) return send(res, 200, { alreadyBound: true, profile: publicProfileView(profile) });
+        const t = Date.now();
+        for (const [k, v] of restoreChallenges) if (v.expiresAt <= t) restoreChallenges.delete(k);
+        const nonce = crypto.randomBytes(16).toString('base64url');
+        const message = `BuyChat account restore\nwallet:${wallet.toLowerCase()}\nnonce:${nonce}`;
+        restoreChallenges.set(nonce, { phoneHash: auth.phoneHash, wallet: wallet.toLowerCase(), message, expiresAt: t + 10 * 60 * 1000 });
+        return send(res, 200, { nonce, message, expiresInMs: 10 * 60 * 1000 });
+      }
+
+      if (req.method === 'POST' && path === '/restore/claim') {
+        if (!restoreStore) return send(res, 503, { error: 'account restore is not configured' });
+        const auth = phoneSession();
+        if (!auth) return send(res, 401, { error: 'phone-verified session required' });
+        const body = await readJson(req);
+        const nonce = String(body.nonce || '');
+        const record = restoreChallenges.get(nonce);
+        if (!record || record.expiresAt <= Date.now()) {
+          restoreChallenges.delete(nonce);
+          return send(res, 400, { error: 'invalid or expired challenge' });
+        }
+        if (record.phoneHash !== auth.phoneHash) return send(res, 403, { error: 'challenge was issued for a different phone' });
+        let ok = false;
+        try {
+          ok = await verifyMessage({
+            address: record.wallet,
+            message: record.message,
+            signature: String(body.signature || ''),
+          });
+        } catch {
+          ok = false;
+        }
+        if (!ok) return send(res, 401, { error: 'wallet signature verification failed' });
+        restoreChallenges.delete(nonce);
+        const profile = restoreStore.findByPhoneHash(auth.phoneHash);
+        if (!profile) return send(res, 404, { error: 'no BuyChat profile for this phone' });
+        try {
+          const result = restoreStore.claim(profile.legacyId, record.wallet);
+          return send(res, 200, { ok: true, alreadyBound: result.alreadyBound, profile: publicProfileView(result.profile) });
+        } catch (e) {
+          if (e instanceof RestoreError) return send(res, e.status, { error: e.message, code: e.code });
+          throw e;
+        }
+      }
+
+      if (req.method === 'GET' && path === '/restore/by-wallet') {
+        if (!restoreStore) return send(res, 503, { error: 'account restore is not configured' });
+        const wallet = String(url.searchParams.get('wallet') || '');
+        if (!/^0x[0-9a-fA-F]{40}$/.test(wallet)) return send(res, 400, { error: 'valid wallet address required' });
+        const profile = restoreStore.legacyForWallet(wallet);
+        return send(res, 200, { bound: Boolean(profile), profile: profile ? publicProfileView(profile) : null });
       }
 
       // -- Session introspection
