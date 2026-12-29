@@ -187,6 +187,7 @@ export function buildProfiles({ users, vendor_profiles, businesses, verified_ide
         : null,
       business: businessRow
         ? {
+            id: businessRow.id ?? null,
             name: strOrNull(businessRow.name, { max: 160 }),
             slug: strOrNull(businessRow.slug, { max: 120 }),
             city: strOrNull(businessRow.city, { max: 64 }),

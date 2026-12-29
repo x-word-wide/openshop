@@ -84,6 +84,7 @@ export function publicProfileView(p) {
       : null,
     business: p.business
       ? {
+          id: p.business.id ?? null,
           name: p.business.name ?? null,
           slug: p.business.slug ?? null,
           logoUrl: p.business.logoUrl ?? null,

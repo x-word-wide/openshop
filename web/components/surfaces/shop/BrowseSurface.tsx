@@ -43,15 +43,14 @@ type ProductAction = { product: Product; mode: "agent" | "offer" } | null;
 /// production listings come from published storefronts (IPFS contenthash on the Resolver).
 export default function BrowseSurface() {
   const { account, isConnected, walletClient } = useChain();
-  const catalog = useCatalog();
-  const shopById = useMemo(() => new Map(catalog.shops.map((s) => [s.id, s])), [catalog.shops]);
+  const catalog = useCatalog(account);
+  // Only the wallet's own migrated business (claimed by OTP) is shown — the
+  // front never displays migrated shops/products to anonymous visitors.
   const liveProducts = useMemo(
-    () => catalog.products.map((p) => toProduct(p, p.shopId ? shopById.get(p.shopId) ?? null : null)),
-    [catalog.products, shopById],
+    () => (catalog.bound && catalog.shop ? catalog.products.map((p) => toProduct(p, catalog.shop)) : []),
+    [catalog.bound, catalog.shop, catalog.products],
   );
-  // Migrated BuyChat listings when the indexer serves them; the in-repo sample
-  // catalog is only a fallback while the indexer is offline.
-  const source = catalog.live ? liveProducts : SAMPLE_CATALOG;
+  const source = liveProducts.length > 0 ? liveProducts : SAMPLE_CATALOG;
 
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<"all" | ProductCategory>(ALL);
@@ -141,9 +140,7 @@ export default function BrowseSurface() {
       <Card className="p-5">
         <CardHeader
           title="Browse"
-          subtitle={catalog.live
-            ? `Migrated from BuyChat backup (${catalog.source ?? "buychat_2026-12-02_0300.sql.gz"}) — ${catalog.shops.length} shops, ${catalog.products.length} live listings.`
-            : "Sample catalog — listings become live when a vendor publishes a storefront."}
+          subtitle="Listings become live when a vendor publishes a storefront."
           action={
             <span className="rounded-full border border-line bg-surface-2/60 px-2.5 py-1 text-[11px] font-medium text-ink-2">
               {filtered.length} listing{filtered.length === 1 ? "" : "s"}
@@ -216,36 +213,27 @@ export default function BrowseSurface() {
         )}
       </Card>
 
-      {catalog.live && catalog.shops.length > 0 && (
-        <div className="space-y-3">
-          <h2 className="text-sm font-semibold text-ink">
-            Shops <span className="font-normal text-ink-2">({catalog.shops.length} migrated from BuyChat)</span>
-          </h2>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {catalog.shops.map((s) => (
-              <Card key={s.id} className="p-4">
-                <div className="flex items-start gap-3">
-                  {s.logoUrl && (
-                    <span className="shrink-0 overflow-hidden rounded-lg border border-line">
-                      <ProductImage src={s.logoUrl} alt={s.name ?? "Shop"} className="h-11 w-11 object-cover" />
-                    </span>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-ink">{s.name ?? "Unnamed shop"}</p>
-                    <p className="mt-0.5 text-xs text-ink-2">
-                      {s.ownerHandle ? `@${s.ownerHandle}` : ""}{s.state ? ` · ${s.state}` : ""} · {s.productCount} live listing{s.productCount === 1 ? "" : "s"}
-                    </p>
-                    {s.verificationStatus && s.verificationStatus !== "unverified" && (
-                      <p className="mt-1 inline-flex items-center gap-1 text-xs text-positive">
-                        <ShieldCheck size={12} /> {s.verificationStatus}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </Card>
-            ))}
+      {catalog.bound && catalog.shop && (
+        <Card className="p-4">
+          <div className="flex items-start gap-3">
+            {catalog.shop.logoUrl && (
+              <span className="shrink-0 overflow-hidden rounded-lg border border-line">
+                <ProductImage src={catalog.shop.logoUrl} alt={catalog.shop.name ?? "Your shop"} className="h-11 w-11 object-cover" />
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-ink">{catalog.shop.name ?? "Your shop"}</p>
+              <p className="mt-0.5 text-xs text-ink-2">
+                {catalog.shop.ownerHandle ? `@${catalog.shop.ownerHandle}` : ""}{catalog.shop.state ? ` · ${catalog.shop.state}` : ""} · {liveProducts.length} live listing{liveProducts.length === 1 ? "" : "s"} — connected to your wallet
+              </p>
+              {catalog.shop.verificationStatus && catalog.shop.verificationStatus !== "unverified" && (
+                <p className="mt-1 inline-flex items-center gap-1 text-xs text-positive">
+                  <ShieldCheck size={12} /> {catalog.shop.verificationStatus}
+                </p>
+              )}
+            </div>
           </div>
-        </div>
+        </Card>
       )}
 
       {filtered.length === 0 ? (

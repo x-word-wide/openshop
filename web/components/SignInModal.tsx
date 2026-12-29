@@ -231,6 +231,19 @@ export default function SignInModal({
       if (otpChannel === "phone") {
         const me = await restoreMe(session.token, address ?? undefined).catch(() => null);
         if (me && applyRestoreMe(me)) {
+          // Phone verified + wallet already connected: connect immediately —
+          // sign the challenge and bind, no extra clicks.
+          if (address && me.found && !me.bound) {
+            const ch = await restoreChallenge(session.token, address);
+            if (!("alreadyBound" in ch)) {
+              const signature = await signMessageAsync({ message: ch.message });
+              const res = await claimRestore(session.token, ch.nonce, signature);
+              persistRestoredProfile(res.profile);
+              setRestoreCard({ kind: "bound", profile: res.profile });
+              toast.success(`Connected — @${res.profile.username ?? res.profile.displayName ?? "BuyChat"} is now linked to your wallet`);
+              return;
+            }
+          }
           toast.success(
             me.bound && me.boundToYou
               ? "Welcome back — your BuyChat profile is linked to this wallet"
@@ -242,6 +255,16 @@ export default function SignInModal({
       toast.success("Signed in");
       onClose();
     });
+
+  // When a wallet connects while a phone-verified "available" profile waits,
+  // claim automatically — sign + bind, nothing else for the user to do.
+  const onClaimRestoreRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (!open || !address) return;
+    if (restoreCard?.kind !== "available") return;
+    onClaimRestoreRef.current();
+    setRestoreCard((c) => c);
+  }, [open, address, restoreCard?.kind]);
 
   const onClaimRestore = () =>
     run("restore-claim", async () => {
@@ -262,6 +285,7 @@ export default function SignInModal({
         `Welcome back${res.profile.displayName ? `, ${res.profile.displayName.split(" ")[0]}` : ""} — BuyChat profile restored`,
       );
     });
+  onClaimRestoreRef.current = onClaimRestore;
 
   const methods: {
     id: string;

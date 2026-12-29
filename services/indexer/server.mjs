@@ -13,6 +13,13 @@ import { computeTrust, trustGates } from '../trust/trust.mjs';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const LEDGER = join(__dirname, 'ledger.json');
 const CATALOG = join(__dirname, '..', 'data', 'buychat-catalog.json');
+const CLAIMS = join(__dirname, '..', 'data', 'restore-claims.json');
+
+/// wallet(lowercase) -> legacyId from the restore claims file.
+export function loadClaims() {
+  if (!existsSync(CLAIMS)) return {};
+  try { return JSON.parse(readFileSync(CLAIMS, 'utf8')).claims ?? {}; } catch { return {}; }
+}
 
 /// Load the migrated BuyChat catalog (shops + products). Returns null when no
 /// import has been run yet; the API then degrades to "no catalog".
@@ -104,6 +111,22 @@ export function handle(req, res) {
   if (req.method === 'GET' && vendor) {
     const { projection } = loadProjection();
     return send(res, 200, vendorSummary(projection, vendor[1]));
+  }
+
+  // The connected wallet's own BuyChat business (if it claimed by OTP): only
+  // that shop + its products. Everything else stays hidden from the front.
+  if (req.method === 'GET' && path === '/api/v1/me') {
+    const wallet = (url.searchParams.get('wallet') ?? '').toLowerCase();
+    if (!/^0x[0-9a-fA-F]{40}$/.test(wallet)) return send(res, 400, { error: 'valid wallet address required' });
+    const catalog = loadCatalog();
+    const legacyId = loadClaims()[wallet];
+    const shop = legacyId ? (catalog?.shops ?? []).find((s) => s.ownerId === legacyId) ?? null : null;
+    return send(res, 200, {
+      bound: Boolean(legacyId),
+      legacyId: legacyId ?? null,
+      shop,
+      products: shop ? (catalog?.products ?? []).filter((p) => p.shopId === shop.id) : [],
+    });
   }
 
   // Migrated BuyChat catalog (shops + products from the pg_dump backup).

@@ -51,8 +51,6 @@ export type MigratedProduct = {
 
 const INDEXER_URL = process.env.NEXT_PUBLIC_INDEXER_URL ?? "";
 
-// Map a BuyChat category slug to the in-repo ProductCategory buckets.
-// Unknown slugs fall back to "services" for non-physical kinds, else "home".
 function toProductCategory(p: MigratedProduct): Product["category"] {
   const slug = (p.categorySlug ?? "").toLowerCase();
   if (/(fashion|clothing|apparel|wear|shoe|bag|jewel|beauty|cosmetic)/.test(slug)) return "fashion";
@@ -64,9 +62,8 @@ function toProductCategory(p: MigratedProduct): Product["category"] {
   return "home";
 }
 
-/// Convert a migrated BuyChat listing to the in-repo Product shape for the
-/// storefront grid. Trust fields are honest zeros — migrated listings have no
-/// settled escrows yet; they earn trust when deals settle on-chain.
+/// Convert a BuyChat listing to the in-repo Product shape. Trust fields are
+/// honest zeros — migrated listings earn trust when escrow deals settle.
 export function toProduct(p: MigratedProduct, shop: CatalogShop | null): Product {
   return {
     id: p.id,
@@ -87,38 +84,32 @@ export function toProduct(p: MigratedProduct, shop: CatalogShop | null): Product
   };
 }
 
-/// Load the migrated BuyChat catalog (shops + products) from the indexer.
-/// Degrades gracefully: `live` is false when the indexer is offline or no
-/// import has been run, and callers fall back to the in-repo sample catalog.
-export function useCatalog() {
+/// The connected wallet's own BuyChat business — only returned when the
+/// wallet claimed a legacy profile by OTP. Anonymous visitors see nothing
+/// migrated; the front shows the sample catalog until verified.
+export function useCatalog(wallet?: string | null) {
+  const [shop, setShop] = useState<CatalogShop | null>(null);
   const [products, setProducts] = useState<MigratedProduct[]>([]);
-  const [shops, setShops] = useState<CatalogShop[]>([]);
-  const [live, setLive] = useState(false);
-  const [source, setSource] = useState<string | null>(null);
+  const [bound, setBound] = useState(false);
 
   useEffect(() => {
-    if (!INDEXER_URL) return;
+    if (!INDEXER_URL || !wallet) { setShop(null); setProducts([]); setBound(false); return; }
     let cancelled = false;
     (async () => {
       try {
-        const [pr, sr] = await Promise.all([
-          fetch(`${INDEXER_URL}/api/v1/products`),
-          fetch(`${INDEXER_URL}/api/v1/shops`),
-        ]);
-        if (!pr.ok || !sr.ok) throw new Error(`indexer ${pr.status}/${sr.status}`);
-        const pdata = (await pr.json()) as { products: MigratedProduct[]; source: string | null };
-        const sdata = (await sr.json()) as { shops: CatalogShop[]; source: string | null };
+        const res = await fetch(`${INDEXER_URL}/api/v1/me?wallet=${encodeURIComponent(wallet)}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`indexer ${res.status}`);
+        const data = (await res.json()) as { bound: boolean; shop: CatalogShop | null; products: MigratedProduct[] };
         if (cancelled) return;
-        setProducts(pdata.products ?? []);
-        setShops(sdata.shops ?? []);
-        setSource(pdata.source ?? sdata.source ?? null);
-        setLive(true);
+        setBound(Boolean(data.bound));
+        setShop(data.shop ?? null);
+        setProducts(data.products ?? []);
       } catch {
-        if (!cancelled) setLive(false);
+        if (!cancelled) { setBound(false); setShop(null); setProducts([]); }
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [wallet]);
 
-  return { products, shops, live, source };
+  return { shop, products, bound };
 }
