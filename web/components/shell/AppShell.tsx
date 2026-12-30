@@ -236,7 +236,7 @@ export default function AppShell({
               onClick={() => setSignInOpen(true)}
               className="text-xs text-ink-2 underline decoration-line underline-offset-2 transition-colors hover:text-ink"
             >
-              Connect a wallet to see your balance
+              Sign in to see your balance
             </button>
           )}
           <div className="ml-auto flex items-center gap-2">

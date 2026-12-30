@@ -40,7 +40,7 @@ export function FundModal({
       {!isConnected ? (
         <div className="space-y-3">
           <p className="text-sm leading-relaxed text-ink-2">
-            Connect a wallet to view your NGN balance and fund escrow. Your login is a key
+            Sign in to view your NGN balance and fund escrow. Your login is a key
             to your account — no seed phrase, no custody by BuyChat.
           </p>
           <Button
@@ -50,7 +50,7 @@ export function FundModal({
               openConnectModal?.();
             }}
           >
-            Connect wallet
+            Sign in
           </Button>
         </div>
       ) : (
