@@ -471,22 +471,31 @@ function callTool(name, args = {}, deps = {}) {
       return deps.offers.counter({ ...args, maxPriceKobo });
     }
     case 'openshop_accept_offer': {
-      const accepted = deps.offers.accept({ offerId: args.offerId, sellerHandle: args.sellerHandle });
-      const listing = deps.listings.get(accepted.listingId);
+      // Validate first, prepare second, accept LAST: a bad address must not
+      // burn the offer before a confirmToken exists.
+      const pending = deps.offers.get(args.offerId);
+      if (pending.status !== 'pending') {
+        throw new ToolError('not_pending', `offer ${pending.id} is ${pending.status}`, { offerId: pending.id });
+      }
+      if (String(args.sellerHandle ?? '').replace(/^@+/, '').toLowerCase() !== pending.sellerHandle) {
+        throw new ToolError('not_seller', 'only the seller can accept an offer', { offerId: pending.id });
+      }
+      const listing = deps.listings.get(pending.listingId);
       const prepared = deps.session.prepare({
         draft: {
           kind: listing.kind,
-          buyerHandle: accepted.buyerHandle,
-          sellerHandle: accepted.sellerHandle,
-          amountKobo: accepted.priceKobo,
-          milestones: [accepted.priceKobo],
+          buyerHandle: pending.buyerHandle,
+          sellerHandle: pending.sellerHandle,
+          amountKobo: pending.priceKobo,
+          milestones: [pending.priceKobo],
           feeBps: DEFAULT_FEE_BPS,
           disputeWindowDays: DEFAULT_DISPUTE_WINDOW_DAYS,
           terms: listing.terms,
         },
         addresses: args.addresses ?? {},
-        preparedBy: accepted.sellerHandle,
+        preparedBy: pending.sellerHandle,
       });
+      deps.offers.accept({ offerId: args.offerId, sellerHandle: args.sellerHandle });
       if (listing.status === 'active') deps.listings.markSold(listing.id);
       return prepared;
     }

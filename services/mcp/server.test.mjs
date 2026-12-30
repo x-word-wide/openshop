@@ -85,6 +85,9 @@ assert.strictEqual(callTool('openshop_validate_deal', { draft: { buyerHandle: 'a
   assert.throws(() => callTool('openshop_counter_offer', { offerId: offer.id, byHandle: 'tunde', priceKobo: '850000' }, deps), (e) => e.code === 'self_counter');
   callTool('openshop_counter_offer', { offerId: offer.id, byHandle: 'kemi', priceKobo: '900000' }, deps);
   assert.throws(() => callTool('openshop_accept_offer', { offerId: offer.id, sellerHandle: 'tunde' }, deps), (e) => e.code === 'not_seller');
+  // accept without addresses must not burn the offer: still pending afterwards
+  assert.throws(() => callTool('openshop_accept_offer', { offerId: offer.id, sellerHandle: 'kemi' }, deps), (e) => e.code === 'missing_addresses');
+  assert.strictEqual(callTool('openshop_get_offer', { offerId: offer.id }, deps).status, 'pending');
   const negotiated = callTool('openshop_accept_offer', {
     offerId: offer.id, sellerHandle: 'kemi',
     addresses: { buyerAddress: '0x2222222222222222222222222222222222222222', sellerAddress: '0x1111111111111111111111111111111111111111' },
