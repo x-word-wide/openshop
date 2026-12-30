@@ -7,7 +7,13 @@ import {
 } from "react";
 
 const baseControl =
-  "w-full rounded-xl border border-line bg-surface/90 px-3.5 text-sm text-ink shadow-[inset_0_1px_2px_rgb(34_30_26_/_0.03)] transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-ink-2/70 hover:border-ink/20 focus:border-accent focus:bg-surface focus:outline-none focus:ring-4 focus:ring-accent/12 disabled:cursor-not-allowed disabled:opacity-55";
+  "rounded-xl border border-line bg-surface/90 px-3.5 text-sm text-ink shadow-[inset_0_1px_2px_rgb(34_30_26_/_0.03)] transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-ink-2/70 hover:border-ink/20 focus:border-accent focus:bg-surface focus:outline-none focus:ring-4 focus:ring-accent/12 disabled:cursor-not-allowed disabled:opacity-55";
+
+/// Default to full width unless the caller supplies its own `w-*` utility, so
+/// fixed-width inputs (e.g. `w-28`) are never overridden by a conflicting class.
+function defaultWidth(className: string): string {
+  return /(?:^|\s)w-/.test(className) ? "" : "w-full";
+}
 
 /// Text input: 12px radius, warm surface, accent focus halo. Mono for money/ids.
 export const Input = forwardRef<
@@ -16,7 +22,7 @@ export const Input = forwardRef<
 >(({ className = "", ...props }, ref) => (
   <input
     ref={ref}
-    className={`${baseControl} h-10 font-mono ${className}`}
+    className={`${baseControl} ${defaultWidth(className)} h-10 font-mono ${className}`}
     {...props}
   />
 ));
@@ -44,7 +50,7 @@ export const Textarea = forwardRef<
 >(({ className = "", ...props }, ref) => (
   <textarea
     ref={ref}
-    className={`${baseControl} min-h-[76px] resize-y py-2.5 leading-relaxed ${className}`}
+    className={`${baseControl} ${defaultWidth(className)} min-h-[76px] resize-y py-2.5 leading-relaxed ${className}`}
     {...props}
   />
 ));

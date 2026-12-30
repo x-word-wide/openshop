@@ -35,6 +35,10 @@ import { StatusPill } from "@/components/ui/StatusPill";
 
 const ALL = "all";
 
+function displayHandle(handle: string): string {
+  return handle === "BuyChat seller" ? handle : `@${handle.replace(/^@/, "")}`;
+}
+
 type ProductAction = { product: Product; mode: "agent" | "offer" } | null;
 
 /// Browse / storefront (build plan §5.1): search + category/state filters over a grid of
@@ -139,7 +143,7 @@ export default function BrowseSurface() {
       <Card className="p-5">
         <CardHeader
           title="Browse"
-          subtitle="Listings go live when a seller publishes their storefront."
+          subtitle="Real BuyChat listings, protected by escrow."
           action={
             <span className="rounded-full border border-line bg-surface-2/60 px-2.5 py-1 text-[11px] font-medium text-ink-2">
               {filtered.length} listing{filtered.length === 1 ? "" : "s"}
@@ -360,7 +364,7 @@ function ProductCard({
           <ProductImage
             src={product.images[0] ?? null}
             alt={product.name}
-            className="aspect-[4/3] sm:aspect-auto sm:h-full sm:min-h-[220px]"
+            className="aspect-[4/3] w-full sm:aspect-auto sm:h-full sm:min-h-[220px]"
           />
           <span className="absolute left-2.5 top-2.5 rounded-full bg-canvas/85 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-ink backdrop-blur-sm">
             {CATEGORY_LABELS[product.category]}
@@ -368,7 +372,7 @@ function ProductCard({
         </div>
         <div className="flex flex-col p-4">
           <p className="text-xs text-ink-2">
-            @{product.handle} · {product.state}
+            {displayHandle(product.handle)} · {product.state}
           </p>
           <h3 className="mt-1 text-base font-semibold leading-snug tracking-[-0.01em] text-ink">
             {product.name}
@@ -431,14 +435,14 @@ function ProductActionModal({
           ? "An offer must be below the listed price."
           : null;
 
-  const summary = `BuyChat offer: ${product.name} (@${product.handle}) · listed ${formatNaira(product.priceKobo)}${prepared ? ` · offer ${formatNaira(prepared)}` : ""}`;
+  const summary = `BuyChat offer: ${product.name} (${displayHandle(product.handle)}) · listed ${formatNaira(product.priceKobo)}${prepared ? ` · offer ${formatNaira(prepared)}` : ""}`;
 
   return (
     <Modal
       open={Boolean(action)}
       onClose={onClose}
       title={mode === "agent" ? "Buy with my agent" : "Make an offer"}
-      eyebrow={`@${product.handle} · ${product.state}`}
+      eyebrow={`${displayHandle(product.handle)} · ${product.state}`}
       icon={mode === "agent" ? <Robot size={20} /> : <Tag size={20} />}
       size="md"
       footer={
@@ -469,13 +473,18 @@ function ProductActionModal({
             </StatusPill>
           </div>
         </div>
+        {product.description && (
+          <p className="max-h-24 overflow-y-auto rounded-xl border border-line bg-surface-2/40 p-3 text-xs leading-relaxed text-ink-2">
+            {product.description}
+          </p>
+        )}
 
         {mode === "agent" ? (
           <div className="space-y-2.5 text-sm leading-relaxed text-ink-2">
             <p className="rounded-xl border border-line bg-surface p-3">
               Your picks agent will draft a milestone escrow deal for{" "}
               <span className="font-medium text-ink">{formatNaira(product.priceKobo)}</span>{" "}
-              with <span className="font-medium text-ink">@{product.handle}</span>. You review
+              with <span className="font-medium text-ink">{displayHandle(product.handle)}</span>. You review
               the terms and sign with your wallet. <span className="font-medium text-ink">Nothing is funded automatically.</span>
             </p>
             <ul className="space-y-1.5 text-xs">

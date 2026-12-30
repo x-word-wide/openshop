@@ -25,7 +25,7 @@ export function ProductImage({
 
   return (
     <div
-      className={`relative w-full overflow-hidden bg-gradient-to-br from-surface-2 via-surface-3/70 to-accent/10 ${className}`}
+      className={`relative overflow-hidden bg-gradient-to-br from-surface-2 via-surface-3/70 to-accent/10 ${className}`}
       role="img"
       aria-label={alt}
     >

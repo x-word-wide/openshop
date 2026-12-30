@@ -67,7 +67,7 @@ function toProductCategory(p: MigratedProduct): Product["category"] {
 export function toProduct(p: MigratedProduct, shop: CatalogShop | null): Product {
   return {
     id: p.id,
-    handle: shop?.ownerHandle ?? shop?.slug ?? p.providerId ?? "buychat",
+    handle: shop?.ownerHandle ?? shop?.slug ?? "BuyChat seller",
     name: p.title ?? "Untitled listing",
     priceKobo: BigInt(p.priceKobo),
     currency: "NGN",
