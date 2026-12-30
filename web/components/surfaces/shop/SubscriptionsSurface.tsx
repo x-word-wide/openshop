@@ -151,12 +151,12 @@ export default function SubscriptionsSurface() {
 
       {!deployed && (
         <p className="rounded-xl border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-sm text-warning">
-          SubscriptionVault isn&rsquo;t deployed on this network. Set NEXT_PUBLIC_SUBSCRIPTION to turn this on.
+          SubscriptionVault isn’t deployed on this network. Set NEXT_PUBLIC_SUBSCRIPTION to turn this on.
         </p>
       )}
 
       <Card className="p-5">
-        <CardHeader title="New subscription" subtitle="Fund all cycles up front. Each cycle releases as it&rsquo;s delivered." />
+        <CardHeader title="New subscription" subtitle="Fund all cycles up front. Each cycle releases as it’s delivered." />
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Seller address">
             <Input aria-label="Seller address" value={seller} onChange={(e) => setSeller(e.target.value)} placeholder="0x…" spellCheck={false} />

@@ -35,13 +35,12 @@ import { useWalletBalance, useAgentActivity, type ActivityItem } from "@/lib/use
 import { useAgentPolicy } from "@/lib/useAgentPolicy";
 import { fetchRestoredByWallet, type RestoredProfile } from "@/lib/restore";
 
-export type TabId = "shop" | "stake" | "foodbarn" | "admin";
+export type TabId = "shop" | "stake" | "foodbarn";
 
 const TABS: { id: TabId; label: string; icon: typeof Storefront }[] = [
   { id: "shop", label: "Shop", icon: Storefront },
   { id: "stake", label: "Stake", icon: ChartLineUp },
   { id: "foodbarn", label: "Food Barn", icon: CookingPot },
-  { id: "admin", label: "Admin", icon: ShieldCheck },
 ];
 
 /// App shell (UI §3): glass sticky header with animated surface tabs, wallet status strip,

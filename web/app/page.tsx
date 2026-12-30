@@ -5,9 +5,8 @@ import AppShell, { type TabId } from "@/components/shell/AppShell";
 import ShopSurface, { type ShopTab } from "@/components/surfaces/ShopSurface";
 import StakeSurface from "@/components/surfaces/StakeSurface";
 import FoodBarnSurface from "@/components/surfaces/FoodBarnSurface";
-import AdminSurface from "@/components/surfaces/AdminSurface";
 
-const SURFACES: readonly TabId[] = ["shop", "stake", "foodbarn", "admin"];
+const SURFACES: readonly TabId[] = ["shop", "stake", "foodbarn"];
 const SHOP_TABS: readonly ShopTab[] = [
   "browse",
   "deals",
@@ -66,7 +65,6 @@ export default function Page() {
       {tab === "shop" && <ShopSurface tab={shopTab} onTab={goShopTab} />}
       {tab === "stake" && <StakeSurface />}
       {tab === "foodbarn" && <FoodBarnSurface />}
-      {tab === "admin" && <AdminSurface />}
     </AppShell>
   );
 }

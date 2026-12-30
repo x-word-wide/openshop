@@ -5,6 +5,10 @@ import { useWindowDimensions } from "react-native";
 /// Everything that used to be a magic number (gutter 20, ring 296, hero 220,
 /// 48% grid cells) derives from here, so a 320pt iPhone SE, a 430pt Pro Max
 /// and a 1024pt iPad lay out correctly instead of merely not crashing.
+/// Height of the custom tab bar above the safe-area inset. Keep TabBar and the
+/// tab screens' scroll padding in sync so bottom buttons are never covered.
+export const TAB_BAR_HEIGHT = 54;
+
 export type Layout = {
   width: number;
   height: number;

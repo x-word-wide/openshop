@@ -14,7 +14,7 @@ import { brandGradient, type as typeTokens } from "../lib/design-tokens";
 import { usePalette } from "../lib/theme";
 
 /// The way in. Passkey first, then MetaMask / Trust, then WalletConnect.
-/// Everything below is our own sheet — no third-party modal.
+/// Everything below is our own sheet - no third-party modal.
 
 export function SignInSheet() {
   const {
@@ -80,7 +80,7 @@ export function SignInSheet() {
             color: palette.ink2,
           }}
         >
-          Your money, held by code.
+          Your money, protected by escrow.
         </Text>
       </View>
 
@@ -130,7 +130,7 @@ export function SignInSheet() {
           color: palette.ink3,
         }}
       >
-        Face ID / fingerprint · this device · no seed phrase
+        Face ID or fingerprint on this device. No seed phrase.
       </Text>
 
       {error ? (
@@ -158,7 +158,7 @@ export function SignInSheet() {
       >
         <WalletOption
           label="MetaMask"
-          detail="Open the app and approve"
+          detail="Opens the app for approval"
           brand="#F6851B"
           letter="M"
           loading={connecting && pendingKind === "metamask"}
@@ -168,7 +168,7 @@ export function SignInSheet() {
         />
         <WalletOption
           label="Trust Wallet"
-          detail="Open the app and approve"
+          detail="Opens the app for approval"
           brand="#3375BB"
           letter="T"
           loading={connecting && pendingKind === "trust"}
@@ -223,7 +223,7 @@ export function SignInSheet() {
         </View>
       )}
 
-      {/* 4. WalletConnect — last */}
+      {/* 4. WalletConnect - last */}
       <View className="items-center my-4">
         <Text style={{ fontSize: typeTokens.micro.fontSize, color: palette.ink3 }}>
           or
@@ -232,7 +232,7 @@ export function SignInSheet() {
 
       <WalletOption
         label="More wallets"
-        detail="WalletConnect · scan any wallet"
+        detail="WalletConnect. Scan with any wallet"
         icon={<Cube size={20} color={palette.ink2} weight="duotone" />}
         loading={connecting && pendingKind === "walletconnect"}
         onPress={() => {
@@ -276,8 +276,8 @@ export function SignInSheet() {
           color: palette.ink3,
         }}
       >
-        No seed phrase. No custody by us.{"\n"}
-        Your login is a key to your account, not the account itself.
+        No seed phrase, and we never hold your money.{"\n"}
+        Sign in with any method you like. Your keys stay yours.
       </Text>
     </Sheet>
   );

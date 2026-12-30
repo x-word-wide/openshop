@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { View, Text, RefreshControl, ScrollView, Pressable } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { CaretRight, Package, PlusIcon, Wallet } from "phosphor-react-native";
 import { useWallet } from "../../lib/wallet";
@@ -16,10 +16,10 @@ import { AuroraBackground } from "../../components/AuroraBackground";
 import { GradientButton } from "../../components/GradientButton";
 import { type as typeTokens } from "../../lib/design-tokens";
 import { usePalette } from "../../lib/theme";
-import { useLayout } from "../../lib/layout";
+import { TAB_BAR_HEIGHT, useLayout } from "../../lib/layout";
 import { EmptyState } from "../../components/ui/EmptyState";
 
-/// Home — your money's sky view.
+/// Home - your money's sky view.
 ///
 /// One hero: where the money sits. One state line. Then activity as rows.
 /// State colour appears as a dot, never as a card.
@@ -28,6 +28,7 @@ export default function HomeScreen() {
   const palette = usePalette();
   const { isConnected, address, open, kind } = useWallet();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const layout = useLayout();
 
   const [snap, setSnap] = useState<WalletSnapshot | null>(null);
@@ -72,7 +73,7 @@ export default function HomeScreen() {
         className="flex-1"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
-          paddingBottom: 32,
+          paddingBottom: TAB_BAR_HEIGHT + Math.max(insets.bottom, 0) + 24,
           width: "100%",
           maxWidth: layout.isTablet ? layout.contentWidth + layout.gutter * 2 : undefined,
           alignSelf: "center",
@@ -218,10 +219,10 @@ export default function HomeScreen() {
               >
                 <View className="flex-1">
                   <Text style={{ fontSize: 15, fontWeight: "500", color: palette.ink }}>
-                    Sign in to track your deals
+                    Sign in to see your deals
                   </Text>
                   <Text style={{ marginTop: 2, fontSize: 13, color: palette.ink2 }}>
-                    Passkey, MetaMask, Trust Wallet
+                    Passkey, MetaMask, or Trust Wallet
                   </Text>
                 </View>
                 <CaretRight size={16} color={palette.ink3} />
@@ -229,7 +230,7 @@ export default function HomeScreen() {
             </PressableScale>
           ) : null}
 
-          {/* The primary action of the screen. Available signed in or out —
+          {/* The primary action of the screen. Available signed in or out -
               the create screen asks for a sign-in itself. */}
           <GradientButton
             label="New deal"
@@ -264,7 +265,7 @@ export default function HomeScreen() {
             >
               <Text style={{ fontSize: 14, color: palette.ink }}>Live activity is offline</Text>
               <Text style={{ marginTop: 2, fontSize: 13, color: palette.ink2 }}>
-                Tap to retry. Your money is still on-chain.
+                Tap to try again. Your money is still on-chain.
               </Text>
             </Pressable>
           ) : activity.length === 0 ? (

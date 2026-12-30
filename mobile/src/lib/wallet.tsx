@@ -1,10 +1,10 @@
 // Wallet + auth context.
 //
 // Four ways in, in this order:
-//   1. Passkey  — Face ID protects a device key (Keychain / Keystore).
-//   2. MetaMask — WalletConnect pairing URI deep-linked into MetaMask.
-//   3. Trust    — same, into Trust Wallet.
-//   4. WalletConnect — our own QR sheet, any wallet.
+//   1. Passkey  - Face ID protects a device key (Keychain / Keystore).
+//   2. MetaMask - WalletConnect pairing URI deep-linked into MetaMask.
+//   3. Trust    - same, into Trust Wallet.
+//   4. WalletConnect - our own QR sheet, any wallet.
 //
 // Screens see one shape: { isConnected, address, client() }.
 
@@ -163,7 +163,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
           setStatus("connected");
         }
       } catch {
-        // No provider is not fatal — passkey still works.
+        // No provider is not fatal - passkey still works.
       }
     })();
     return () => {

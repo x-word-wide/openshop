@@ -10,7 +10,7 @@ type AuroraBackgroundProps = {
 };
 
 /// Ambient brand wash: three slow-drifting colour blobs (terracotta, gold,
-/// ember) behind screen content. Purely decorative — pointerEvents none,
+/// ember) behind screen content. Purely decorative - pointerEvents none,
 /// native-driver transforms only, and it never fights the content above it.
 export function AuroraBackground({ style, compact = false }: AuroraBackgroundProps) {
   const palette = usePalette();
@@ -47,7 +47,7 @@ export function AuroraBackground({ style, compact = false }: AuroraBackgroundPro
 
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, style]}>
-      {/* Blob 1 — terracotta, top-left */}
+      {/* Blob 1 - terracotta, top-left */}
       <Animated.View
         style={[
           styles.blob,
@@ -65,7 +65,7 @@ export function AuroraBackground({ style, compact = false }: AuroraBackgroundPro
           },
         ]}
       />
-      {/* Blob 2 — gold, right side */}
+      {/* Blob 2 - gold, right side */}
       <Animated.View
         style={[
           styles.blob,
@@ -83,7 +83,7 @@ export function AuroraBackground({ style, compact = false }: AuroraBackgroundPro
           },
         ]}
       />
-      {/* Blob 3 — ember, bottom */}
+      {/* Blob 3 - ember, bottom */}
       <Animated.View
         style={[
           styles.blob,

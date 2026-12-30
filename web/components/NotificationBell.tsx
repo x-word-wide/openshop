@@ -75,7 +75,7 @@ export function NotificationBell() {
               </p>
             ) : count === 0 ? (
               <p className="text-sm leading-relaxed text-ink-2">
-                You&rsquo;re all caught up. No unread notifications.
+                You’re all caught up. No unread notifications.
               </p>
             ) : (
               <p className="text-sm leading-relaxed text-ink-2">

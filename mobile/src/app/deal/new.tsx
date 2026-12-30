@@ -20,11 +20,11 @@ import { GradientButton } from "../../components/GradientButton";
 import { type as typeTokens } from "../../lib/design-tokens";
 import { usePalette } from "../../lib/theme";
 
-/// New deal — the shortest path from "I'm buying from someone" to an on-chain
+/// New deal - the shortest path from "I'm buying from someone" to an on-chain
 /// agreement. Three fields: who, how much, how long. The seller is identified
 /// by @handle when the Resolver knows it, otherwise by address.
 
-const DEFAULT_FEE_BPS = 100n; // 1% — the same default the web parser uses.
+const DEFAULT_FEE_BPS = 100n; // 1% - the same default the web parser uses.
 
 export default function NewDealScreen() {
   const { isConnected, address, client, open } = useWallet();
@@ -139,10 +139,10 @@ export default function NewDealScreen() {
             New deal
           </Text>
           <Text style={{ marginTop: 6, fontSize: 14, color: palette.ink2 }}>
-            You are the buyer. The money sits in escrow until you release it.
+            You’re the buyer. Your money stays in escrow until you release it.
           </Text>
 
-          <Field label="Who are you dealing with" hint="A @handle, or a 0x address">
+          <Field label="Who is the deal with" hint="A @handle, or a 0x address">
             <TextInput
               value={who}
               onChangeText={setWho}
@@ -161,7 +161,7 @@ export default function NewDealScreen() {
             />
           </Field>
 
-          <Field label="What's the deal" hint="Optional — appears on the deal">
+          <Field label="What's the deal" hint="Optional. Shows on the deal">
             <TextInput
               value={what}
               onChangeText={setWhat}
@@ -178,7 +178,7 @@ export default function NewDealScreen() {
             />
           </Field>
 
-          <Field label="Amount" hint="Held in escrow, released by you">
+          <Field label="Amount" hint="Held in escrow until you release it">
             <View
               className="flex-row items-center"
               style={{
@@ -253,8 +253,8 @@ export default function NewDealScreen() {
             }}
           >
             {isConnected && address
-              ? `You sign as ${shortAddress(address)}. Nothing moves until you fund it.`
-              : "Your wallet signs. Nobody else can move the money."}
+              ? `Signing as ${shortAddress(address)}. Nothing moves until you fund it.`
+              : "Only your wallet can sign. Nobody else can move the money."}
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>

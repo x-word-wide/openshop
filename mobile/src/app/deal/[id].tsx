@@ -30,7 +30,7 @@ import { Skeleton } from "../../components/ui/Skeleton";
 import { tintFor, type as typeTokens } from "../../lib/design-tokens";
 import { usePalette } from "../../lib/theme";
 
-/// Deal detail — the object view.
+/// Deal detail - the object view.
 /// Product first, money second, mechanics last. Irreversible moves slide.
 
 export default function DealDetailScreen() {
@@ -200,7 +200,7 @@ export default function DealDetailScreen() {
                 </Text>
               </View>
 
-              {/* Who you are dealing with — the parties are on-chain, so they
+              {/* Who you are dealing with - the parties are on-chain, so they
                   are shown even before funding. */}
               {agreement?.seller || agreement?.buyer ? (
                 <View className="mt-4">
@@ -235,13 +235,13 @@ export default function DealDetailScreen() {
                     }
                     label={
                       status === "DISPUTED"
-                        ? "Disputed — funds frozen"
+                        ? "Disputed, funds frozen"
                         : status === "SETTLED"
                         ? "Settled"
                         : status === "REFUNDED"
                         ? "Refunded"
                         : status === "CANCELLED"
-                        ? "Cancelled — never funded"
+                        ? "Cancelled, never funded"
                         : status === "FUNDED"
                         ? "Held in escrow"
                         : "Awaiting funding"
@@ -368,10 +368,10 @@ export default function DealDetailScreen() {
             }}
           >
             {status === "SETTLED"
-              ? "This agreement is closed."
+              ? "This deal is closed."
               : status === "DISPUTED"
-              ? "Waiting on resolution."
-              : "No action available yet."}
+              ? "Waiting for a decision."
+              : "Nothing to do here yet."}
           </Text>
         )}
       </View>

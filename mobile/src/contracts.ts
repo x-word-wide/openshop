@@ -19,17 +19,17 @@ export const mirrorAbi = mirrorAbiJson as Abi;
 export const circleAbi = circleAbiJson as Abi;
 export const slotTradeAbi = slotTradeAbiJson as Abi;
 
-// WalletConnect (Reown) project id — from dashboard.reown.com.
+// WalletConnect (Reown) project id - from dashboard.reown.com.
 export const WC_PROJECT_ID = "6485812047a9a04d8be5f1474f72a3ab";
 
-// Chain — Base Sepolia (84532) by default; EXPO_PUBLIC_CHAIN_ID / EXPO_PUBLIC_RPC_URL override 
+// Chain - Base Sepolia (84532) by default; EXPO_PUBLIC_CHAIN_ID / EXPO_PUBLIC_RPC_URL override 
 // so a local-anvil build can point at http://<lan-ip>:8545 without editing code. 
 export const CHAIN_ID = Number(process.env.EXPO_PUBLIC_CHAIN_ID ?? 84532);
 export const RPC_URL = process.env.EXPO_PUBLIC_RPC_URL || "https://sepolia.base.org";
 
 
 // Service endpoints. `EXPO_PUBLIC_*` values are inlined at build time and are public.
-// On a physical device `localhost` is the phone itself — use your machine's LAN IP.
+// On a physical device `localhost` is the phone itself - use your machine's LAN IP.
 export const INDEXER_URL = process.env.EXPO_PUBLIC_INDEXER_URL || "http://localhost:3007";
 export const MCP_URL = process.env.EXPO_PUBLIC_MCP_URL || "http://localhost:3011/mcp";
 export const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL || "https://openshop.ng";

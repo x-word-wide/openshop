@@ -89,7 +89,7 @@ export default function WalletPage() {
                     {formatNaira(withdrawableKobo)}
                   </p>
                   <p className="mt-1 text-xs text-ink-2">
-                    Available balance, food pool, and pending fees. Food credit can&rsquo;t be withdrawn as cash.
+                    Available balance, food pool, and pending fees. Food credit can’t be withdrawn as cash.
                   </p>
                 </div>
                 <dl className="mt-4 grid grid-cols-2 gap-4 border-t border-line pt-4 sm:grid-cols-4">

@@ -113,7 +113,7 @@ export default function BrowseSurface() {
       });
       if (res.skipped) {
         setPublishResult({
-          text: `The resolver isn&rsquo;t deployed here, so the storefront hash (${res.contenthash}) was computed but not written on-chain.`,
+          text: `The resolver isn’t deployed here, so the storefront hash (${res.contenthash}) was computed but not written on-chain.`,
           hash: res.contenthash,
         });
         toast("Storefront contenthash computed", {
@@ -286,7 +286,7 @@ export default function BrowseSurface() {
         )}
         {!isDeployed(CONTRACTS.resolver) && (
           <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-warning">
-            <GlobeHemisphereWest size={13} /> The resolver isn&rsquo;t deployed here, so the hash is computed but nothing is written on-chain.
+            <GlobeHemisphereWest size={13} /> The resolver isn’t deployed here, so the hash is computed but nothing is written on-chain.
           </p>
         )}
         {publishResult && (

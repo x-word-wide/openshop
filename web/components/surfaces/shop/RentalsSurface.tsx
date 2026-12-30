@@ -195,7 +195,7 @@ export default function RentalsSurface() {
 
       {!deployed && (
         <p className="rounded-xl border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-sm text-warning">
-          RentalVault isn&rsquo;t deployed on this network. Set NEXT_PUBLIC_RENTAL to turn this on.
+          RentalVault isn’t deployed on this network. Set NEXT_PUBLIC_RENTAL to turn this on.
         </p>
       )}
 

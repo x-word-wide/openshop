@@ -7,6 +7,7 @@ import {
   Pressable,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
 import {
   MagnifyingGlass,
   SlidersHorizontal,
@@ -24,7 +25,7 @@ import { useWallet } from "../../lib/wallet";
 import { nairaToKobo, shortAddress } from "../../contracts";
 import { type as typeTokens } from "../../lib/design-tokens";
 import { usePalette } from "../../lib/theme";
-import { gridCell, useLayout } from "../../lib/layout";
+import { gridCell, TAB_BAR_HEIGHT, useLayout } from "../../lib/layout";
 import { EmptyState } from "../../components/ui/EmptyState";
 
 type Product = {
@@ -49,6 +50,7 @@ const SORTS = ["Newest", "Price: low to high", "Price: high to low", "Most trust
 export default function BrowseScreen() {
   const palette = usePalette();
   const { isConnected, address, open } = useWallet();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const layout = useLayout();
   const cell = gridCell(layout);
@@ -85,7 +87,7 @@ export default function BrowseScreen() {
           Browse
         </Text>
         <Text style={{ marginTop: 4, fontSize: 13, color: palette.ink2 }}>
-          Escrow-protected marketplace
+          Shop with escrow protection
         </Text>
 
         {/* Search */}
@@ -135,7 +137,7 @@ export default function BrowseScreen() {
         contentContainerStyle={{
           paddingHorizontal: layout.gutter,
           paddingTop: 20,
-          paddingBottom: 32,
+          paddingBottom: TAB_BAR_HEIGHT + Math.max(insets.bottom, 0) + 24,
           width: "100%",
           maxWidth: layout.isTablet ? layout.contentWidth + layout.gutter * 2 : undefined,
           alignSelf: "center",
@@ -269,20 +271,21 @@ export default function BrowseScreen() {
             </View>
 
             <View className="mt-5 mb-6">
-              <StatusDot color={palette.healthy} label="Protected by escrow until you approve" />
+              <StatusDot color={palette.healthy} label="Held in escrow until you approve" />
               <StatusDot
                 color={palette.ink3}
-                label="Funds held by the contract, not the seller"
+                label="The contract holds the funds, not the seller"
                 subtle
               />
             </View>
 
             <GradientButton
-              label={isConnected ? "Start an escrow deal" : "Sign in to buy"}
+              label={isConnected ? "Start a deal" : "Sign in to buy"}
               height={56}
               onPress={() => {
                 setSelected(null);
                 if (!isConnected) open();
+                else router.push("/deal/new");
               }}
             />
             {isConnected && address ? (

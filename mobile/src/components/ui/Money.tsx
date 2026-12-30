@@ -13,7 +13,7 @@ type MoneyProps = TextProps & {
   weight?: "400" | "500" | "600" | "700";
 };
 
-/// Tabular money. Never proportional numerals — amounts must line up.
+/// Tabular money. Never proportional numerals - amounts must line up.
 export function Money({
   value,
   size = "body",

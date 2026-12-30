@@ -157,7 +157,7 @@ export default function TasksSurface() {
 
       {!deployed && (
         <p className="rounded-xl border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-sm text-warning">
-          TaskVault isn&rsquo;t deployed on this network. Set NEXT_PUBLIC_TASK to turn this on.
+          TaskVault isn’t deployed on this network. Set NEXT_PUBLIC_TASK to turn this on.
         </p>
       )}
 

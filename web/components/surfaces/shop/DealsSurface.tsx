@@ -485,7 +485,7 @@ export default function DealsSurface() {
             )}
             {agreement.status === 1 && (
               <span className="inline-flex items-center gap-1.5 self-center text-xs text-ink-2">
-                <ShieldCheck size={14} /> Funded escrow can&rsquo;t be cancelled on your own. Raise a dispute instead.
+                <ShieldCheck size={14} /> Funded escrow can’t be cancelled on your own. Raise a dispute instead.
               </span>
             )}
           </div>

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { View, Text, ScrollView } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import {
   Fingerprint,
@@ -20,7 +20,7 @@ import { AuroraBackground } from "../../components/AuroraBackground";
 import { LinearGradient } from "expo-linear-gradient";
 import { brandGradient, type as typeTokens } from "../../lib/design-tokens";
 import { usePalette } from "../../lib/theme";
-import { useLayout } from "../../lib/layout";
+import { TAB_BAR_HEIGHT, useLayout } from "../../lib/layout";
 
 const KIND_LABEL: Record<string, string> = {
   passkey: "Biometric · this device",
@@ -33,6 +33,7 @@ export default function AccountScreen() {
   const palette = usePalette();
   const { isConnected, address, kind, open, signOut } = useWallet();
   const [confirmOut, setConfirmOut] = useState(false);
+  const insets = useSafeAreaInsets();
   const layout = useLayout();
 
   return (
@@ -42,7 +43,7 @@ export default function AccountScreen() {
         className="flex-1"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
-          paddingBottom: 32,
+          paddingBottom: TAB_BAR_HEIGHT + Math.max(insets.bottom, 0) + 24,
           width: "100%",
           maxWidth: layout.isTablet ? layout.contentWidth + layout.gutter * 2 : undefined,
           alignSelf: "center",
@@ -149,7 +150,7 @@ export default function AccountScreen() {
               hairline
             />
             <Row
-              label="Bring your own AI"
+              label="Use your own AI"
               detail="Draft deals with your assistant"
               leading={<Robot size={20} color={palette.ink2} />}
               onPress={() => router.push("/account/agent")}
@@ -183,8 +184,8 @@ export default function AccountScreen() {
               color: palette.ink3,
             }}
           >
-            BuyChat 1.0 · Base Sepolia{"\n"}
-            Your keys never leave your device or wallet.
+            BuyChat 1.0 on Base Sepolia{"\n"}
+            Your keys stay on your device or in your wallet.
           </Text>
         </View>
       </ScrollView>
@@ -193,7 +194,7 @@ export default function AccountScreen() {
         visible={confirmOut}
         onClose={() => setConfirmOut(false)}
         title="Sign out?"
-        subtitle="Your money and deals stay on-chain. You can sign back in with your passkey."
+        subtitle="Your money and deals stay on-chain. Sign back in with your passkey anytime."
       >
         <PressableScale
           onPress={async () => {

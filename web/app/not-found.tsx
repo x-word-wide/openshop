@@ -14,7 +14,7 @@ export default function NotFound() {
         This page took a wrong turn
       </h1>
       <p className="mt-4 max-w-md text-sm leading-relaxed text-ink-2 sm:text-base">
-        The page you&rsquo;re looking for doesn&rsquo;t exist or has moved. Your
+        The page you’re looking for doesn’t exist or has moved. Your
         Your deals and wallet are fine. Head back to the shop to pick up where you
         left off.
       </p>

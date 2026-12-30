@@ -54,7 +54,7 @@ export default function InvitePanel() {
     setError(null);
     setFound(null);
     if (!publicClient || !deployed) {
-      setError("The resolver isn&rsquo;t deployed on this network, so handle lookup is unavailable.");
+      setError("The resolver isn’t deployed on this network, so handle lookup is unavailable.");
       return;
     }
     if (!/^[a-z0-9_]{2,32}$/.test(normalized)) {
@@ -164,7 +164,7 @@ export default function InvitePanel() {
 
       {!deployed && (
         <p className="mt-2 text-xs text-warning">
-          The resolver isn&rsquo;t deployed here. Handle lookup stays off until NEXT_PUBLIC_RESOLVER is set.
+          The resolver isn’t deployed here. Handle lookup stays off until NEXT_PUBLIC_RESOLVER is set.
         </p>
       )}
       {error && <p role="alert" className="mt-2 text-sm text-negative">{error}</p>}

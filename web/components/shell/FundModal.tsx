@@ -131,7 +131,7 @@ export function FundModal({
             <Copy size={16} /> Copy wallet address
           </Button>
           <p className="text-center text-[11px] leading-relaxed text-ink-2">
-            OpenShop hasn&rsquo;t been audited and isn&rsquo;t on mainnet. Don&rsquo;t send money you can&rsquo;t
+            OpenShop hasn’t been audited and isn’t on mainnet. Don’t send money you can’t
             afford to lose.
           </p>
         </div>

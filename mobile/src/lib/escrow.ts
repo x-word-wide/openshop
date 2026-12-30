@@ -1,4 +1,4 @@
-// Escrow contract reads/writes — the money layer.
+// Escrow contract reads/writes - the money layer.
 //
 // Reads go through publicClient (no wallet needed). Writes require a
 // connected wallet client. Money is never optimistic: every mutation
@@ -53,7 +53,7 @@ function decodeHandle(raw: Hex | undefined): string | null {
 }
 
 /// Read the full on-chain state of an agreement, including both parties.
-/// Never throws — returns null when the read fails.
+/// Never throws - returns null when the read fails.
 export async function loadAgreement(id: Hex): Promise<AgreementState | null> {
   try {
     const [raw, handle] = await Promise.all([
@@ -121,7 +121,7 @@ export async function resolveHandle(input: string): Promise<Address | null> {
   }
 }
 
-/// Approve milestone 0 with empty proof. Irreversible — the UI must
+/// Approve milestone 0 with empty proof. Irreversible - the UI must
 /// gate this behind a slide-to-confirm.
 export async function approveMilestone(
   client: WalletClient,

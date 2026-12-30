@@ -63,7 +63,7 @@ export default function VendorEarningsPage() {
                 </p>
                 <p className="mt-1 text-xs text-ink-2">
                   Released to you across {summary.orders} order{summary.orders === 1 ? "" : "s"}.
-                  What&rsquo;s on the chain is what counts.
+                  What’s on the chain is what counts.
                 </p>
               </>
             ) : (

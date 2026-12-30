@@ -25,7 +25,7 @@ export const publicClient = createPublicClient({
 });
 
 /// Build a wallet client bound to an EIP-1193 provider (WalletConnect).
-/// Only call when the wallet is connected — the provider is null otherwise.
+/// Only call when the wallet is connected - the provider is null otherwise.
 export function walletClientFor(provider: unknown) {
   return createWalletClient({
     chain,

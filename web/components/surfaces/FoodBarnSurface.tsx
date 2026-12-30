@@ -338,7 +338,7 @@ export default function FoodBarnSurface() {
       <Card className="p-5">
         <CardHeader
           title="Wallet"
-          subtitle="FoodBarnVault buckets. Food credit can&rsquo;t be withdrawn as cash"
+          subtitle="FoodBarnVault buckets. Food credit can’t be withdrawn as cash"
           action={<Button size="sm" variant="secondary" onClick={loadFoodBarn} disabled={loading === "fb" || busy}>{loading === "fb" ? "Loading…" : "Load"}</Button>}
         />
         {fb ? (

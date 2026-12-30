@@ -12,7 +12,7 @@ type SkeletonProps = {
 };
 
 /// Shimmer block: a base tone with a warm light sweep travelling across it.
-/// Replaces spinners on content screens — loading should feel like light
+/// Replaces spinners on content screens - loading should feel like light
 /// moving over the surface, not a grey pulse.
 export function Skeleton({ width = "100%", height = 16, radius = 8, style }: SkeletonProps) {
   const palette = usePalette();

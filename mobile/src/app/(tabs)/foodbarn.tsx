@@ -6,7 +6,7 @@ import {
   ScrollView,
   TextInput,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import Svg, { Circle } from "react-native-svg";
 import {
@@ -39,14 +39,15 @@ import { AuroraBackground } from "../../components/AuroraBackground";
 import { goldGradient, type as typeTokens } from "../../lib/design-tokens";
 import { LinearGradient } from "expo-linear-gradient";
 import { usePalette } from "../../lib/theme";
-import { useLayout } from "../../lib/layout";
+import { TAB_BAR_HEIGHT, useLayout } from "../../lib/layout";
 
-/// FoodBarn — group layaway as an object. One pot, one progress ring,
+/// FoodBarn - group layaway as an object. One pot, one progress ring,
 /// one action. Slot trading lives one level down, in Market.
 
 export default function FoodBarnScreen() {
   const palette = usePalette();
   const { isConnected, address, client, open } = useWallet();
+  const insets = useSafeAreaInsets();
   const layout = useLayout();
 
   const [balance, setBalance] = useState<FoodBarnBalance | null>(null);
@@ -126,7 +127,7 @@ export default function FoodBarnScreen() {
         className="flex-1"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
-          paddingBottom: 32,
+          paddingBottom: TAB_BAR_HEIGHT + Math.max(insets.bottom, 0) + 24,
           width: "100%",
           maxWidth: layout.isTablet ? layout.contentWidth + layout.gutter * 2 : undefined,
           alignSelf: "center",
@@ -145,7 +146,7 @@ export default function FoodBarnScreen() {
             FoodBarn
           </Text>
           <Text style={{ marginTop: 4, fontSize: 13, color: palette.ink2 }}>
-            Contribute together. Eat together.
+            Chip in together, eat together.
           </Text>
         </View>
 
@@ -183,7 +184,7 @@ export default function FoodBarnScreen() {
             </View>
           ) : null}
 
-          {/* One action — gold gradient, the FoodBarn signature */}
+          {/* One action - gold gradient, the FoodBarn signature */}
           <PressableScale
             onPress={() => (isConnected ? setPotSheet(true) : open())}
             haptic="impact"
@@ -324,7 +325,7 @@ export default function FoodBarnScreen() {
                       Slot market
                     </Text>
                     <Text style={{ marginTop: 1, fontSize: 12, color: palette.ink3 }}>
-                      List, bid on, and settle food slots
+                      List, bid on, and settle FoodBarn slots
                     </Text>
                   </View>
                 </View>
@@ -333,11 +334,11 @@ export default function FoodBarnScreen() {
             </PressableScale>
           </View>
 
-          {/* Closing line — anchors the page and states the guarantee */}
+          {/* Closing line - anchors the page and states the guarantee */}
           <View style={{ alignItems: "center", marginTop: 36 }}>
             <StatusDot
               color={palette.ink3}
-              label="Nobody holds the pot — the contract does."
+              label="Nobody holds the pot. The contract does."
               subtle
             />
           </View>
@@ -348,7 +349,7 @@ export default function FoodBarnScreen() {
         visible={potSheet}
         onClose={() => setPotSheet(false)}
         title="Add to the pot"
-        subtitle="Every contribution unlocks units for everyone."
+        subtitle="Each contribution unlocks units for everyone in the circle."
       >
         <TextInput
           value={potAmount}

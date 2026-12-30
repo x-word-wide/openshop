@@ -415,7 +415,7 @@ export default function StakeSurface() {
 
       {!deploy.factory && (
         <p className="rounded-xl border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-sm text-warning">
-          StakeMarketFactory isn&rsquo;t deployed on this network. Set NEXT_PUBLIC_STAKEFACTORY to turn this on.
+          StakeMarketFactory isn’t deployed on this network. Set NEXT_PUBLIC_STAKEFACTORY to turn this on.
         </p>
       )}
 
@@ -543,7 +543,7 @@ export default function StakeSurface() {
                     <Lock size={13} /> Blind commit
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-ink-2">
-                    Direction stays hidden until the reveal window. That&rsquo;s enforced by access control, not
+                    Direction stays hidden until the reveal window. That’s enforced by access control, not
                     cryptographic secrecy. The salt lives only in this tab.
                   </p>
                   <div className="mt-3 flex flex-wrap items-end gap-2">

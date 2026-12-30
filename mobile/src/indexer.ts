@@ -2,7 +2,7 @@
 //
 // The app treats the indexer as the "main system" read layer: the wallet's NGN balance and
 // a time-ordered activity feed. It is a projection of chain events, never a source of
-// truth for money — signing and balances still resolve on-chain.
+// truth for money - signing and balances still resolve on-chain.
 
 import { INDEXER_URL } from "./contracts";
 

@@ -75,7 +75,7 @@ export function GradientButton({
   );
 }
 
-/// A quieter gradient surface — for hero cards and highlight moments that
+/// A quieter gradient surface - for hero cards and highlight moments that
 /// aren't buttons. Same sunset, no press behaviour.
 export function GradientSurface({
   children,
@@ -99,7 +99,7 @@ export function GradientSurface({
   );
 }
 
-/// Gold accent chip — Naija gold for rewards, stakes, FoodBarn highlights.
+/// Gold accent chip - Naija gold for rewards, stakes, FoodBarn highlights.
 export function GoldChip({ label }: { label: string }) {
   const palette = usePalette();
 

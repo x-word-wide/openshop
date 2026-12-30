@@ -35,7 +35,7 @@ function kindFor(title: string): GlyphKind {
   return "box";
 }
 
-/// Module-level glyph switch — never construct a component inside render.
+/// Module-level glyph switch - never construct a component inside render.
 function HeroGlyph({ kind, size, tint }: { kind: GlyphKind; size: number; tint: string }) {
   const props = { size, color: tint, weight: "duotone" as const };
   switch (kind) {

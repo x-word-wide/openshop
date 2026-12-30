@@ -168,7 +168,7 @@ export default function AgentScreen() {
               textAlign: "center",
             }}
           >
-            Bring your own AI
+            Use your own AI
           </Text>
           <Text
             style={{
@@ -179,7 +179,7 @@ export default function AgentScreen() {
               textAlign: "center",
             }}
           >
-            BuyChat ships no model. Your assistant drafts the deal; you confirm,
+            We don’t supply a model. Your assistant drafts the deal, you confirm it,
             then sign with this wallet. It never holds keys or moves money.
           </Text>
         </View>
@@ -207,7 +207,7 @@ export default function AgentScreen() {
               onPress={() =>
                 Share.share({
                   message:
-                    `Bring your own AI to BuyChat.\nMCP: ${MCP_URL}\nWeb: ${WEB_URL}\n\n` +
+                    `Use your own AI to BuyChat.\nMCP: ${MCP_URL}\nWeb: ${WEB_URL}\n\n` +
                     "Ask your assistant to draft an agreement, approve the preview, then open the sign link it returns.",
                 }).catch(() => {})
               }

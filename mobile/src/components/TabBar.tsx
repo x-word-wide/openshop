@@ -11,7 +11,7 @@ import {
 } from "phosphor-react-native";
 import { type as typeTokens } from "../lib/design-tokens";
 import { useIsDark, usePalette } from "../lib/theme";
-import { useLayout } from "../lib/layout";
+import { TAB_BAR_HEIGHT, useLayout } from "../lib/layout";
 
 type TabBarProps = {
   state: { index: number; routes: { key: string; name: string }[] };
@@ -41,7 +41,7 @@ export function TabBar({ state, navigateToTab }: TabBarProps) {
   const isDark = useIsDark();
   const insets = useSafeAreaInsets();
   const layout = useLayout();
-  const barHeight = 54 + Math.max(insets.bottom, 0);
+  const barHeight = TAB_BAR_HEIGHT + Math.max(insets.bottom, 0);
 
   const row = (
     <View

@@ -171,7 +171,7 @@ export default function VendorProductsPage() {
       setPublishResult(result);
       if (result.skipped) {
         toast("Storefront contenthash computed", {
-          description: "The resolver isn&rsquo;t deployed here, so your storefront hash was computed locally and nothing was written on-chain.",
+          description: "The resolver isn’t deployed here, so your storefront hash was computed locally and nothing was written on-chain.",
         });
       } else {
         toast.success("Storefront published on-chain", {
@@ -360,7 +360,7 @@ export default function VendorProductsPage() {
             >
               <p className={publishResult.skipped ? "text-warning" : "text-positive"}>
                 {publishResult.skipped
-                  ? "The resolver isn&rsquo;t deployed here. The hash was computed but nothing was written on-chain."
+                  ? "The resolver isn’t deployed here. The hash was computed but nothing was written on-chain."
                   : "Storefront published on-chain."}
               </p>
               <div className="mt-1.5 flex flex-wrap items-center gap-2">

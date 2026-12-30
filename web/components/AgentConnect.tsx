@@ -38,7 +38,7 @@ export default function AgentConnect() {
       toast.success(which === "local" ? "Desktop MCP config copied" : "Remote MCP config copied");
       setTimeout(() => setCopied(null), 1600);
     } catch {
-      toast.error("Couldn&rsquo;t copy to the clipboard. Select and copy the config yourself.");
+      toast.error("Couldn’t copy to the clipboard. Select and copy the config yourself.");
     }
   }
 

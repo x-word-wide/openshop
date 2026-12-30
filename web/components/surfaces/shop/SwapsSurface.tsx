@@ -135,14 +135,14 @@ export default function SwapsSurface() {
 
       {!deployed && (
         <p className="rounded-xl border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-sm text-warning">
-          SwapVault isn&rsquo;t deployed on this network. Set NEXT_PUBLIC_SWAP to turn this on.
+          SwapVault isn’t deployed on this network. Set NEXT_PUBLIC_SWAP to turn this on.
         </p>
       )}
 
       <Card className="p-5">
         <CardHeader title="Propose a swap" subtitle="Trade item for item. Both sides pay the same protection fee." />
         <p className="mt-1 text-sm leading-relaxed text-ink-2">
-          I have [A] for [B]. Each side pays the same protection fee. It protects the deal, it isn&rsquo;t a payment.
+          I have [A] for [B]. Each side pays the same protection fee. It protects the deal, it isn’t a payment.
         </p>
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Counterparty address">

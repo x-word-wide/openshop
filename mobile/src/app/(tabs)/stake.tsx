@@ -1,5 +1,5 @@
 import { View, Text, ScrollView } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { TrendUp, Users } from "phosphor-react-native";
 import { Money } from "../../components/ui/Money";
@@ -8,7 +8,7 @@ import { SectionHeader } from "../../components/ui/SectionHeader";
 import { AuroraBackground } from "../../components/AuroraBackground";
 import { type as typeTokens } from "../../lib/design-tokens";
 import { usePalette } from "../../lib/theme";
-import { useLayout } from "../../lib/layout";
+import { TAB_BAR_HEIGHT, useLayout } from "../../lib/layout";
 
 type Market = {
   id: string;
@@ -52,6 +52,7 @@ const MARKETS: Market[] = [
 
 export default function StakeScreen() {
   const palette = usePalette();
+  const insets = useSafeAreaInsets();
   const layout = useLayout();
 
   return (
@@ -61,7 +62,7 @@ export default function StakeScreen() {
         className="flex-1"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
-          paddingBottom: 32,
+          paddingBottom: TAB_BAR_HEIGHT + Math.max(insets.bottom, 0) + 24,
           width: "100%",
           maxWidth: layout.isTablet ? layout.contentWidth + layout.gutter * 2 : undefined,
           alignSelf: "center",
@@ -80,7 +81,7 @@ export default function StakeScreen() {
             Stake
           </Text>
           <Text style={{ marginTop: 4, fontSize: 13, color: palette.ink2 }}>
-            Business performance, settled on-chain
+            Business performance you can check on-chain
           </Text>
         </View>
 
@@ -168,7 +169,7 @@ export default function StakeScreen() {
               color: palette.ink3,
             }}
           >
-            Positions are escrowed. Payouts follow the business&apos;s on-chain revenue, not a
+            Your stake is held in escrow. Payouts follow the business&apos;s on-chain revenue, not a
             promised return. Read each market before you stake.
           </Text>
         </View>

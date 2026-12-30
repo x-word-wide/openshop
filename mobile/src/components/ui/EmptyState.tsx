@@ -14,7 +14,7 @@ type EmptyStateProps = {
 };
 
 /// One empty state for the whole app: 48pt glyph at half opacity, a two-line
-/// message, and at most one quiet action. Never a filled button — an empty
+/// message, and at most one quiet action. Never a filled button - an empty
 /// screen is not a place to shout.
 export function EmptyState({ icon, title, body, action, compact }: EmptyStateProps) {
   const palette = usePalette();

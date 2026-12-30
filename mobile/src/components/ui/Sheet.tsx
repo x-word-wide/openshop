@@ -146,7 +146,8 @@ export function Sheet({
             <ScrollView
               bounces={false}
               showsVerticalScrollIndicator={false}
-              style={{ maxHeight: windowHeight * 0.82 }}
+              style={{ maxHeight: windowHeight * 0.76 }}
+              keyboardShouldPersistTaps="handled"
               contentContainerStyle={{ paddingHorizontal: layout.gutter, paddingBottom: 8 }}
             >
               {children}

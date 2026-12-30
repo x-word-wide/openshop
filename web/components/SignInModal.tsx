@@ -606,7 +606,7 @@ export default function SignInModal({
               <p className="mt-3 text-xs leading-relaxed text-ink-2">
                 Link your {restoreCard.profile.phoneMask ?? "BuyChat"} phone number to
                 {isConnected && address ? " this wallet" : " your wallet"} to restore your
-                profile. You&rsquo;ll sign one message to prove it&rsquo;s your wallet. No payment, no money moves.
+                profile. You’ll sign one message to prove it’s your wallet. No payment, no money moves.
               </p>
               {isConnected ? (
                 <Button
@@ -645,7 +645,7 @@ export default function SignInModal({
           {restoreCard.kind === "suspended" && (
             <p className="mt-3 text-xs leading-relaxed text-ink-2">
               This BuyChat account is suspended and needs a human review before it can be
-              restored. Contact support with your phone number and we&rsquo;ll help.
+              restored. Contact support with your phone number and we’ll help.
             </p>
           )}
         </div>

@@ -1,10 +1,10 @@
 /**
- * OpenShop design tokens — BuyChat brand, warm instrument.
+ * OpenShop design tokens - BuyChat brand, warm instrument.
  *
  * Two themes, one shape. The palette is BuyChat's: warm cream and terracotta
  * in light, warm ember-black in dark, with the sunset gradient and Naija
  * accents for colour and life. Surfaces still lift by lightness; colour still
- * appears when state changes — but the canvas is no longer grey.
+ * appears when state changes - but the canvas is no longer grey.
  */
 
 export type Theme = {
@@ -29,48 +29,48 @@ export type Theme = {
 
   hairline: string;
 
-  /** Canvas tints — where a state should be felt rather than read. */
+  /** Canvas tints - where a state should be felt rather than read. */
   tintHealthy: string;
   tintAction: string;
   tintDanger: string;
   tintDone: string;
 
-  /** Brand gradient stops — sunset, for CTAs and hero moments. */
+  /** Brand gradient stops - sunset, for CTAs and hero moments. */
   gradientFrom: string;
   gradientTo: string;
-  /** Gold accent — Naija gold, for highlights and rewards. */
+  /** Gold accent - Naija gold, for highlights and rewards. */
   gold: string;
-  /** Aurora blob colours — ambient background wash. */
+  /** Aurora blob colours - ambient background wash. */
   blob1: string;
   blob2: string;
   blob3: string;
 };
 
 export const darkPalette: Theme = {
-  // Canvas — warm ember-black (BuyChat dark)
+  // Canvas - warm ember-black (BuyChat dark)
   canvas: "#141110",
   surface: "#1B1815", // +7
   surface2: "#211D19", // +6
   surface3: "#282320", // +7
   overlay: "rgba(10,8,7,0.72)",
 
-  // Text — warm whites
+  // Text - warm whites
   ink: "#EFE9E2",
   ink2: "#A79E93",
   ink3: "#948B80",
 
-  // Accent — BuyChat terracotta, lifted for dark backgrounds
+  // Accent - BuyChat terracotta, lifted for dark backgrounds
   accent: "#D4785C",
   accentPress: "#B04A2F",
   accentInk: "#1A0E0A",
 
-  // State — BuyChat dark state colours
+  // State - BuyChat dark state colours
   healthy: "#3FA36C",
   action: "#D89B3D",
   danger: "#D86A5A",
   info: "#6C93E8",
 
-  // Hairline — list separators only, never card borders
+  // Hairline - list separators only, never card borders
   hairline: "rgba(239,233,226,0.08)",
 
   tintHealthy: "#12150F",
@@ -78,12 +78,12 @@ export const darkPalette: Theme = {
   tintDanger: "#180F0D",
   tintDone: "#0F1512",
 
-  // Brand — sunset gradient + Naija gold
+  // Brand - sunset gradient + Naija gold
   gradientFrom: "#D4785C",
   gradientTo: "#E8A83E",
   gold: "#F0B454",
 
-  // Aurora blobs — terracotta, gold, deep ember
+  // Aurora blobs - terracotta, gold, deep ember
   blob1: "rgba(212,120,92,0.16)",
   blob2: "rgba(232,168,62,0.10)",
   blob3: "rgba(176,74,47,0.12)",
@@ -122,12 +122,12 @@ export const lightPalette: Theme = {
   tintDanger: "#FBF0EE",
   tintDone: "#F0F6F2",
 
-  // Brand — sunset gradient + Naija gold
+  // Brand - sunset gradient + Naija gold
   gradientFrom: "#B04A2F",
   gradientTo: "#E8A83E",
   gold: "#F2A900",
 
-  // Aurora blobs — terracotta, gold, coral (slightly stronger for light canvas)
+  // Aurora blobs - terracotta, gold, coral (slightly stronger for light canvas)
   blob1: "rgba(176,74,47,0.14)",
   blob2: "rgba(242,169,0,0.12)",
   blob3: "rgba(255,107,107,0.10)",
@@ -191,13 +191,13 @@ export function tintFor(state: string, theme: Theme): string {
  * Brand gradient stops for expo-linear-gradient.
  *
  * BuyChat's sunset: terracotta into gold. Use for hero CTAs and moments that
- * should feel alive — never for body text or state.
+ * should feel alive - never for body text or state.
  */
 export function brandGradient(theme: Theme) {
   return { colors: [theme.gradientFrom, theme.gradientTo] as const, angle: 135 };
 }
 
-/** Naija gold gradient — for rewards, stakes, and FoodBarn moments. */
+/** Naija gold gradient - for rewards, stakes, and FoodBarn moments. */
 export function goldGradient(theme: Theme) {
   return { colors: [theme.gold, theme.gradientTo] as const, angle: 135 };
 }
