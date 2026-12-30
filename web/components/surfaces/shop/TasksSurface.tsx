@@ -61,7 +61,7 @@ export default function TasksSurface() {
   const parsedDays = useMemo(() => parseWholeNumber(deadlineDays, { min: 1, max: 365 }), [deadlineDays]);
 
   const formError = !isConnected
-    ? "Connect a wallet to post a task."
+    ? "Sign in to post a task."
     : !title.trim()
       ? "Add a title."
       : !location.trim()
@@ -80,8 +80,8 @@ export default function TasksSurface() {
 
   function need(): boolean {
     if (!ready) {
-      setError("Connect a wallet first.");
-      toast.error("Connect a wallet first.");
+      setError("Sign in first.");
+      toast.error("Sign in first.");
       return false;
     }
     return true;
@@ -157,12 +157,12 @@ export default function TasksSurface() {
 
       {!deployed && (
         <p className="rounded-xl border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-sm text-warning">
-          TaskVault is not deployed — set NEXT_PUBLIC_TASK to enable this surface.
+          TaskVault isn&rsquo;t deployed on this network. Set NEXT_PUBLIC_TASK to turn this on.
         </p>
       )}
 
       <Card className="p-5">
-        <CardHeader title="Post a task" subtitle="Two codes + required proof · poster funds · handler completes" />
+        <CardHeader title="Post a task" subtitle="Two codes, proof of completion, and escrow funded up front" />
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Title (hashed on-chain)">
             <Input value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -209,7 +209,7 @@ export default function TasksSurface() {
           </p>
 
           <div className="mt-4 flex flex-wrap items-end gap-2">
-            {task.status === 1 && <Button size="sm" variant="positive" onClick={() => act("accept", [], "Acceptance")} disabled={busy || isPoster} title={isPoster ? "A handler accepts — not the poster" : undefined}>Accept</Button>}
+            {task.status === 1 && <Button size="sm" variant="positive" onClick={() => act("accept", [], "Acceptance")} disabled={busy || isPoster} title={isPoster ? "A handler accepts, not the poster" : undefined}>Accept</Button>}
             {task.status === 2 && <Button size="sm" onClick={() => act("fund", [], "Funding")} disabled={busy || !isPoster} title={!isPoster ? "Poster only" : undefined}>Fund</Button>}
             {task.status === 3 && (
               <>

@@ -71,11 +71,11 @@ export function NotificationBell() {
           <div className="p-3.5">
             {!address ? (
               <p className="text-sm leading-relaxed text-ink-2">
-                Connect a wallet to see deal updates, releases and dispute notices.
+                Sign in to see deal updates, releases and dispute notices.
               </p>
             ) : count === 0 ? (
               <p className="text-sm leading-relaxed text-ink-2">
-                You&rsquo;re all caught up — no unread notifications.
+                You&rsquo;re all caught up. No unread notifications.
               </p>
             ) : (
               <p className="text-sm leading-relaxed text-ink-2">

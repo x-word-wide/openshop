@@ -39,7 +39,7 @@ const ALL = "all";
 type ProductAction = { product: Product; mode: "agent" | "offer" } | null;
 
 /// Browse / storefront (build plan §5.1): search + category/state filters over a grid of
-/// product cards, each with a TrustPanel. Renders the in-repo sample catalog immediately —
+/// product cards, each with a TrustPanel. Renders the in-repo sample catalog immediately -
 /// production listings come from published storefronts (IPFS contenthash on the Resolver).
 export default function BrowseSurface() {
   const { account, isConnected, walletClient } = useChain();
@@ -94,8 +94,8 @@ export default function BrowseSurface() {
     setPublishError(null);
     setPublishResult(null);
     if (!isConnected || !account) {
-      setPublishError("Connect a wallet before publishing a storefront.");
-      toast.error("Connect a wallet first");
+      setPublishError("Sign in before publishing a storefront.");
+      toast.error("Sign in first");
       return;
     }
     const handle = publishHandle.trim().replace(/^@/, "").toLowerCase();
@@ -113,7 +113,7 @@ export default function BrowseSurface() {
       });
       if (res.skipped) {
         setPublishResult({
-          text: `Resolver not deployed — contenthash computed (${res.contenthash}) but not written on-chain.`,
+          text: `The resolver isn&rsquo;t deployed here, so the storefront hash (${res.contenthash}) was computed but not written on-chain.`,
           hash: res.contenthash,
         });
         toast("Storefront contenthash computed", {
@@ -121,7 +121,7 @@ export default function BrowseSurface() {
         });
       } else {
         setPublishResult({
-          text: `Storefront published for @${handle} — contenthash ${res.contenthash}`,
+          text: `Storefront published for @${handle}. Contenthash ${res.contenthash}`,
           hash: res.contenthash,
           tx: res.txHash ?? undefined,
         });
@@ -141,7 +141,7 @@ export default function BrowseSurface() {
       <Card className="p-5">
         <CardHeader
           title="Browse"
-          subtitle="Listings become live when a vendor publishes a storefront."
+          subtitle="Listings go live when a seller publishes their storefront."
           action={
             <span className="rounded-full border border-line bg-surface-2/60 px-2.5 py-1 text-[11px] font-medium text-ink-2">
               {filtered.length} listing{filtered.length === 1 ? "" : "s"}
@@ -225,7 +225,7 @@ export default function BrowseSurface() {
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-ink">{catalog.shop.name ?? "Your shop"}</p>
               <p className="mt-0.5 text-xs text-ink-2">
-                {catalog.shop.ownerHandle ? `@${catalog.shop.ownerHandle}` : ""}{catalog.shop.state ? ` · ${catalog.shop.state}` : ""} · {liveProducts.length} live listing{liveProducts.length === 1 ? "" : "s"} — connected to your wallet
+                {catalog.shop.ownerHandle ? `@${catalog.shop.ownerHandle}` : ""}{catalog.shop.state ? ` · ${catalog.shop.state}` : ""} · {liveProducts.length} live listing{liveProducts.length === 1 ? "" : "s"}, linked to your wallet
               </p>
               {catalog.shop.verificationStatus && catalog.shop.verificationStatus !== "unverified" && (
                 <p className="mt-1 inline-flex items-center gap-1 text-xs text-positive">
@@ -264,7 +264,7 @@ export default function BrowseSurface() {
       )}
 
       <Card className="p-5">
-        <CardHeader title="Storefront publish" subtitle="Pin storefront JSON and write its contenthash to the Resolver" />
+        <CardHeader title="Publish storefront" subtitle="Save your storefront details and write the hash to the Resolver" />
         <div className="mt-3 flex flex-wrap items-end gap-2">
           <Field label="Your @handle" className="w-full sm:w-56">
             <Input
@@ -282,11 +282,11 @@ export default function BrowseSurface() {
           </Button>
         </div>
         {!isConnected && (
-          <p className="mt-2 text-xs text-ink-2">Connect a wallet to publish.</p>
+          <p className="mt-2 text-xs text-ink-2">Sign in to publish.</p>
         )}
         {!isDeployed(CONTRACTS.resolver) && (
           <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-warning">
-            <GlobeHemisphereWest size={13} /> Resolver is not deployed — contenthash is computed but not written on-chain.
+            <GlobeHemisphereWest size={13} /> The resolver isn&rsquo;t deployed here, so the hash is computed but nothing is written on-chain.
           </p>
         )}
         {publishResult && (
@@ -335,7 +335,7 @@ function Chip({ label }: { label: string }) {
 }
 
 /// A product card (§5.1): real image left, name + price + actions and a TrustPanel right.
-/// Buttons open a deal/offer sheet that hands off to the real deal flow — nothing is
+/// Buttons open a deal/offer sheet that hands off to the real deal flow - nothing is
 /// funded until an on-chain event.
 function ProductCard({
   product,
@@ -427,7 +427,7 @@ function ProductActionModal({
           ? "An offer must be below the listed price."
           : null;
 
-  const summary = `BuyChat offer — ${product.name} (@${product.handle}) · listed ${formatNaira(product.priceKobo)}${prepared ? ` · offer ${formatNaira(prepared)}` : ""}`;
+  const summary = `BuyChat offer: ${product.name} (@${product.handle}) · listed ${formatNaira(product.priceKobo)}${prepared ? ` · offer ${formatNaira(prepared)}` : ""}`;
 
   return (
     <Modal
@@ -471,10 +471,10 @@ function ProductActionModal({
         {mode === "agent" ? (
           <div className="space-y-2.5 text-sm leading-relaxed text-ink-2">
             <p className="rounded-xl border border-line bg-surface p-3">
-              Your picks agent will prepare a milestone escrow deal for{" "}
+              Your picks agent will draft a milestone escrow deal for{" "}
               <span className="font-medium text-ink">{formatNaira(product.priceKobo)}</span>{" "}
               with <span className="font-medium text-ink">@{product.handle}</span>. You review
-              the terms and sign with your wallet — <span className="font-medium text-ink">nothing is funded automatically</span>.
+              the terms and sign with your wallet. <span className="font-medium text-ink">Nothing is funded automatically.</span>
             </p>
             <ul className="space-y-1.5 text-xs">
               <li className="flex items-start gap-2">
@@ -487,7 +487,7 @@ function ProductActionModal({
               </li>
               <li className="flex items-start gap-2">
                 <ShieldCheck size={14} className="mt-0.5 shrink-0 text-positive" />
-                Your daily agent limit governs what the agent can propose.
+                Your daily limit caps what the agent can propose.
               </li>
             </ul>
           </div>
@@ -509,7 +509,7 @@ function ProductActionModal({
               />
             </Field>
             <p className="text-xs leading-relaxed text-ink-2">
-              Offers are a starting point for negotiation — no funds move until both parties
+              An offer is just a starting point. No funds move until both sides
               accept terms and the escrow is funded on-chain.
             </p>
             {offerInput.trim() && !offerError && (

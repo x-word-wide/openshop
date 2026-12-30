@@ -11,7 +11,7 @@ export type MoneyPhase =
   | "cancelled";
 
 /// Trust-first money state (UI §5.2): shows the exact amount, where the money sits, and
-/// what happens next — never "paid" before the chain says so. Driven purely by on-chain
+/// what happens next - never "paid" before the chain says so. Driven purely by on-chain
 /// status + amounts (no optimistic money updates).
 export function MoneyState({
   phase,
@@ -31,7 +31,7 @@ export function MoneyState({
     "awaiting-funding": {
       icon: <Clock size={20} />,
       headline: "Awaiting funding",
-      copy: `Nothing is paid yet. Transfer ${formatNaira(fundedAmount)} to the Anchor account — the chain credits the escrow only after attestation.`,
+      copy: `Nothing is paid yet. Transfer ${formatNaira(fundedAmount)} to the Anchor account. Escrow is credited only after attestation.`,
       tone: "border-warning/25 bg-warning/10 text-warning",
     },
     "escrow-held": {
@@ -49,7 +49,7 @@ export function MoneyState({
     disputed: {
       icon: <Warning size={20} />,
       headline: "Disputed",
-      copy: "Funds are frozen while the dispute is resolved. The UMA assertion decides the single winner — no admin discretion.",
+      copy: "Funds are frozen until the dispute is settled. The UMA vote picks the winner. No admin can override it.",
       tone: "border-negative/25 bg-negative/10 text-negative",
     },
     settled: {
@@ -66,7 +66,7 @@ export function MoneyState({
     },
     cancelled: {
       icon: <Clock size={20} />,
-      headline: "Cancelled — never funded",
+      headline: "Cancelled, never funded",
       copy: "No money moved. The unfunded agreement expired; both parties are released from it.",
       tone: "border-line bg-surface-2/70 text-ink-2",
     },

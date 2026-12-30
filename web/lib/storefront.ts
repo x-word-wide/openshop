@@ -4,14 +4,14 @@
 //
 // The EIP-1577 contenthash encoding (`0xe3 || len || CID bytes`) mirrors
 // `services/ipfs/contenthash.mjs`. With no live pin available we hash the JSON with SHA-256
-// and use those bytes as the (deterministic, offline) CID — the same fallback that module
+// and use those bytes as the (deterministic, offline) CID - the same fallback that module
 // uses, so this remains testable without a running IPFS node.
 
 import { bytesToHex, type Address, type Hex } from "viem";
 import { CONTRACTS, isDeployed, resolverAbi } from "@/lib/contracts";
 import type { Product } from "@/lib/catalog";
 
-/// The minimum wallet-client surface needed to write the contenthash — the wagmi
+/// The minimum wallet-client surface needed to write the contenthash - the wagmi
 /// `useWalletClient()` value satisfies this (its `writeContract` is already bound to the
 /// connected chain).
 type StorefrontWriter = {
@@ -26,7 +26,7 @@ type StorefrontWriter = {
 
 export const STOREFRONT_SCHEMA = "openshop-storefront-v1";
 
-/// A minimal storefront entry — exactly what goes in the pinned JSON. Money stays integer
+/// A minimal storefront entry - exactly what goes in the pinned JSON. Money stays integer
 /// kobo and is serialized as a string so bigint never leaks into JSON.
 export type StorefrontEntry = {
   id: string;
@@ -81,7 +81,7 @@ export type PublishResult = {
 };
 
 /// Publish a storefront to the Resolver. No-ops (returns `skipped`) when the Resolver is not
-/// deployed — the contenthash is still computed so callers can show it.
+/// deployed - the contenthash is still computed so callers can show it.
 export async function publishStorefront(opts: {
   handle: string;
   entries: StorefrontEntry[];

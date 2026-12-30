@@ -13,7 +13,7 @@ export type DisputeState = {
   postDisputeOpen: boolean;
   /// Who raised the post-completion dispute (lowercased), or null.
   postDisputeRaiser: string | null;
-  /// Whether the deal resolved in the buyer's favour (REFUNDED) — only when resolved.
+  /// Whether the deal resolved in the buyer's favour (REFUNDED) - only when resolved.
   buyerWins: boolean | null;
   /// Post-completion ruling: 0 = uphold (holdback clawed back), 1 = malicious (raiser
   /// sanctioned), 2 = inconclusive (holdback to seller). Null when not resolved.
@@ -29,10 +29,10 @@ export type DisputeState = {
   holdbackKobo: string;
 };
 
-/// DisputePanel — dispute resolution display (BuyChat 3.0 plan P2 §7).
+/// DisputePanel - dispute resolution display (BuyChat 3.0 plan P2 §7).
 ///
 /// Disputes are on-chain: raising one mints a UMA assertion (the claim), and the
-/// oracle resolves it — no admin discretion. This panel shows the dispute state,
+/// oracle resolves it - no admin discretion. This panel shows the dispute state,
 /// the bond at stake, and the resolution. Filing happens from the deal page's
 /// action buttons; this panel is the read-only record + resolution display.
 ///
@@ -58,13 +58,13 @@ export function DisputePanel({
     holdbackKobo,
   } = state;
 
-  // No dispute at all — the deal is clean.
+  // No dispute at all - the deal is clean.
   if (!mainDisputeOpen && !postDisputeOpen && buyerWins === null && postRuling === null) {
     return (
       <Card className="p-5">
         <CardHeader title="Dispute" />
         <p className="mt-3 flex items-center gap-1.5 text-sm text-ink-2">
-          <CheckCircle size={15} className="text-positive" /> No dispute — this deal is clean.
+          <CheckCircle size={15} className="text-positive" /> No dispute on this deal.
         </p>
       </Card>
     );
@@ -80,7 +80,7 @@ export function DisputePanel({
             Dispute open
           </StatusPill>
           <p className="text-sm text-ink-2">
-            Funds are frozen. A UMA assertion has been posted — the oracle decides the
+            Funds are frozen. A UMA vote is open, and the oracle decides the
             winner, not an admin. The assertion is the claim on-chain; supporting
             evidence is shared out-of-band between the parties.
           </p>
@@ -139,7 +139,7 @@ export function DisputePanel({
     );
   }
 
-  // Resolved — main dispute.
+  // Resolved - main dispute.
   if (buyerWins !== null) {
     const won = role === "buyer" ? buyerWins : !buyerWins;
     return (
@@ -156,22 +156,22 @@ export function DisputePanel({
               <XCircle size={16} className="text-negative" />
             )}
             {buyerWins
-              ? "The oracle ruled in the buyer's favour — funds refunded."
-              : "The oracle ruled in the seller's favour — funds released."}
+              ? "The oracle ruled for the buyer. Funds were refunded."
+              : "The oracle ruled for the seller. Funds were released."}
           </p>
         </div>
       </Card>
     );
   }
 
-  // Resolved — post-completion dispute.
+  // Resolved - post-completion dispute.
   if (postRuling !== null) {
     const rulingLabel =
       postRuling === 0
-        ? "Upheld — holdback clawed back"
+        ? "Upheld, holdback clawed back"
         : postRuling === 1
-          ? "Malicious — raiser sanctioned, holdback to seller"
-          : "Inconclusive — holdback to seller";
+          ? "Malicious, raiser sanctioned, holdback to seller"
+          : "Inconclusive, holdback to seller";
     return (
       <Card className="p-5">
         <CardHeader title="Dispute" />
@@ -190,7 +190,7 @@ export function DisputePanel({
           )}
           {holdbackForfeited && (
             <p className="text-xs text-ink-2">
-              The holdback was clawed back — it is not paid to the seller.
+              The holdback was clawed back, so it is not paid to the seller.
             </p>
           )}
         </div>

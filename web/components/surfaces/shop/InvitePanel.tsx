@@ -33,7 +33,7 @@ function loadInvites(): InviteRecord[] {
 /// Invite to a deal (UI §5.5). Lookup is consent-based: a handle resolves to a verified
 /// identity via the Resolver; generic name search returns no identity data. Sending an
 /// invite records a local invite receipt (off-chain invite transport is not deployed yet)
-/// — no funds are held or moved by an invite.
+/// - no funds are held or moved by an invite.
 export default function InvitePanel() {
   const { publicClient } = useChain();
   const [handle, setHandle] = useState("");
@@ -54,7 +54,7 @@ export default function InvitePanel() {
     setError(null);
     setFound(null);
     if (!publicClient || !deployed) {
-      setError("Resolver is not deployed on this network — handle lookup is unavailable.");
+      setError("The resolver isn&rsquo;t deployed on this network, so handle lookup is unavailable.");
       return;
     }
     if (!/^[a-z0-9_]{2,32}$/.test(normalized)) {
@@ -117,7 +117,7 @@ export default function InvitePanel() {
   }
 
   async function copyInvite(record: InviteRecord) {
-    const text = `BuyChat invite: @${record.handle} (${record.account}) — review terms at ${window.location.origin}/deal/new`;
+    const text = `BuyChat invite: @${record.handle} (${record.account}). Review the terms at ${window.location.origin}/deal/new`;
     try {
       await navigator.clipboard.writeText(text);
       toast.success("Invite text copied");
@@ -139,7 +139,7 @@ export default function InvitePanel() {
         }
       />
       <p className="mt-1 text-sm leading-relaxed text-ink-2">
-        Lookup is consent-based — a handle resolves to a verified identity; generic name
+        Lookup is opt-in. A handle resolves to a verified identity, but generic names
         search returns nothing.
       </p>
       <div className="mt-4 flex flex-wrap items-end gap-2">
@@ -164,7 +164,7 @@ export default function InvitePanel() {
 
       {!deployed && (
         <p className="mt-2 text-xs text-warning">
-          Resolver is not deployed — handle lookup is disabled until NEXT_PUBLIC_RESOLVER is set.
+          The resolver isn&rsquo;t deployed here. Handle lookup stays off until NEXT_PUBLIC_RESOLVER is set.
         </p>
       )}
       {error && <p role="alert" className="mt-2 text-sm text-negative">{error}</p>}

@@ -6,7 +6,7 @@ import NewDealFromAgentImpl from "@/components/NewDealFromAgent";
 
 // Standalone landing page for an agent-issued sign link (`docs/AGENT.md`). Public deal 
 // terms live in the URL hash; signing happens in the user's own wallet. 
-// ssr:false — RainbowKit/WalletConnect touch indexedDB at module init and crash the 
+// ssr:false - RainbowKit/WalletConnect touch indexedDB at module init and crash the 
 // prerenderer; this page is pure client anyway (hash-parsed payload). 
 const NewDealFromAgent = dynamic(() => Promise.resolve(NewDealFromAgentImpl as ComponentType), { ssr: false });
 

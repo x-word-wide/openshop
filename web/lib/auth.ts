@@ -2,7 +2,7 @@
 //
 // Talks to the auth server (`services/auth/http.mjs`, run with `npm run auth:http` in
 // services/). Every method verifies an external identity and returns an opaque session
-// token — a key to the Smart Account, not the account itself. Binding that identity to an
+// token - a key to the Smart Account, not the account itself. Binding that identity to an
 // account session key (via PolicyAdapter) is the account SDK's job and depends on a
 // deployed factory + bundler (deploy gate #1, see docs/GAPS.md).
 //
@@ -25,7 +25,7 @@ export type AuthSession = {
 const SESSION_KEY = "openshop.auth.session";
 
 /// Probe the auth server for which providers are configured. Returns null when the
-/// server is unreachable (offline / not deployed) — the UI then shows a clear
+/// server is unreachable (offline / not deployed) - the UI then shows a clear
 /// "auth server offline" state instead of dead buttons.
 export async function probeAuth(): Promise<AuthProviders | null> {
   try {

@@ -35,7 +35,7 @@ function statusMeta(status: number): { label: string; icon: StatusIcon; tone: "p
 }
 
 /// Deal detail page (BuyChat 3.0 plan P0 §2): the order lifecycle, derived entirely
-/// from on-chain state. Timeline, handover code, and actions all read the chain —
+/// from on-chain state. Timeline, handover code, and actions all read the chain -
 /// nothing here is optimistic, and nothing is ever labelled "paid" before the chain says so.
 export default function DealPage() {
   const params = useParams<{ id: string }>();
@@ -106,7 +106,7 @@ export default function DealPage() {
         postDisputed,
       });
 
-      // Dispute state (BuyChat 3.0 plan P2 §7) — read alongside the deal snapshot.
+      // Dispute state (BuyChat 3.0 plan P2 §7) - read alongside the deal snapshot.
       const [postDisputeRaiser, holdbackForfeited, disputeBond, postDisputeFee, paidDisputeFee, postRuling] =
         await Promise.all([
           publicClient.readContract({ address: CONTRACTS.escrow, abi: escrowAbi, functionName: "postDisputeRaiser", args: [id as Hex] }) as Promise<string>,
@@ -146,7 +146,7 @@ export default function DealPage() {
     }
   }, [publicClient, id, validId]);
 
-  // Poll while the page is open — the chain is the source of truth, so the UI follows it.
+  // Poll while the page is open - the chain is the source of truth, so the UI follows it.
   useEffect(() => {
     load();
     const t = setInterval(load, POLL_MS);
@@ -178,7 +178,7 @@ export default function DealPage() {
 
   async function write(functionName: string, args: unknown[], label: string) {
     if (!ready || !account || !walletClient || !publicClient) {
-      const msg = "Connect a wallet first.";
+      const msg = "Sign in first.";
       setError(msg);
       toast.error(msg);
       return;
@@ -223,7 +223,7 @@ export default function DealPage() {
     return (
       <main className="mx-auto min-h-[100dvh] w-full max-w-2xl px-4 py-8 sm:py-12">
         <Card className="p-6 text-center">
-          <p className="text-sm text-ink-2">Invalid deal id — expected a 32-byte hex agreement id.</p>
+          <p className="text-sm text-ink-2">Invalid deal id. Expected a 32-byte hex agreement id.</p>
         </Card>
       </main>
     );
@@ -241,7 +241,7 @@ export default function DealPage() {
 
   const meta = statusMeta(snap.status);
   // Status 4 books the refundable credit on-chain; it isn't "refunded" until
-  // the buyer actually claims it — label it honestly while a claim is pending.
+  // the buyer actually claims it - label it honestly while a claim is pending.
   if (snap.status === 4 && refundable > 0n) meta.label = "Refund due";
   const seq = nextMilestoneSeq();
   const nextMilestone = snap.milestones[seq];
@@ -347,7 +347,7 @@ export default function DealPage() {
             <div className="mt-4 flex flex-wrap gap-2">
               {actions.includes("approve-milestone") && nextMilestone && (
                 <Button variant="positive" size="sm" onClick={() => setConfirmOpen(true)} disabled={busy}>
-                  Confirm receipt — milestone {seq + 1}
+                  Confirm receipt of milestone {seq + 1}
                 </Button>
               )}
               {actions.includes("auto-release") && (
@@ -425,7 +425,7 @@ export default function DealPage() {
             )}
             {!isConnected && (
               <p className="mt-3 flex items-center gap-1.5 text-xs text-ink-2">
-                <Warning size={13} /> Connect a wallet to act on this deal.
+                <Warning size={13} /> Sign in to act on this deal.
               </p>
             )}
           </Card>

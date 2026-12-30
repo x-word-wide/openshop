@@ -10,7 +10,7 @@ import {
 
 /// Passkey (WebAuthn / P-256) client for `OpenShopAccount`'s Daimo-style signer.
 ///
-/// The account stores a P-256 public key as `(passkeyX, passkeyY)` — full 32-byte
+/// The account stores a P-256 public key as `(passkeyX, passkeyY)` - full 32-byte
 /// coordinates (see `OpenShopAccount.setPasskey` + `test/OpenShopAccount.t.sol`). A
 /// passkey-signed UserOperation carries `0x01 || abi.encode(PasskeySignature)` where
 /// `PasskeySignature = { authenticatorData, clientDataJSON, challengeLocation,
@@ -38,7 +38,7 @@ export async function createPasskey(name = "OpenShop"): Promise<PasskeyCredentia
   // `webauthn-p256` types `response` as the base AuthenticatorResponse; the concrete
   // creation response is AuthenticatorAttestationResponse, which carries getPublicKey().
   // TS lib.dom now types getPublicKey() as Uint8Array<ArrayBuffer>; webauthn-p256 wants
-  // ArrayBuffer (same bytes) — go through unknown to dodge the narrowed-never intersection.
+  // ArrayBuffer (same bytes) - go through unknown to dodge the narrowed-never intersection.
   const pubKey = (credential.raw.response as AuthenticatorAttestationResponse).getPublicKey() as unknown;
   const buf = pubKey instanceof Uint8Array
     ? pubKey.slice().buffer

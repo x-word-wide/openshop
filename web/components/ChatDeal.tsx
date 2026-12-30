@@ -8,9 +8,9 @@ import { parseDeal } from "@/lib/deal-parser";
 import { formatNaira } from "@/lib/money-format";
 import { Textarea } from "@/components/ui/Input";
 
-/// OpenShop Chat tab — natural-language deal description parsed into a structured
+/// OpenShop Chat tab - natural-language deal description parsed into a structured
 /// agreement (build plan §4.28). The parser is the deterministic core; it only prepares
-/// terms for review — nothing is created or funded until the user signs on-chain.
+/// terms for review - nothing is created or funded until the user signs on-chain.
 export default function ChatDeal() {
   const [text, setText] = useState("");
   const deal = useMemo(() => (text.trim() ? parseDeal(text) : null), [text]);
@@ -26,7 +26,7 @@ export default function ChatDeal() {
         </span>
         <div>
           <p className="text-sm font-semibold tracking-tight text-ink">Describe it in plain words</p>
-          <p className="text-[11px] text-ink-2">Deterministic parser — preview terms before creating anything.</p>
+          <p className="text-[11px] text-ink-2">Check the terms below before creating anything.</p>
         </div>
       </div>
       <Textarea

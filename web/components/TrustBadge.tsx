@@ -4,15 +4,15 @@ import { ShieldWarning, ShieldCheck, ChartLineUp } from "@phosphor-icons/react";
 import type { TrustResult } from "@/lib/useTrust";
 import { trustLabel, formatDepositMultiplier } from "@/lib/useTrust";
 
-/// TrustBadge — off-chain behavioral trust score display (BuyChat 3.0 plan P1 §3).
+/// TrustBadge - off-chain behavioral trust score display (BuyChat 3.0 plan P1 §3).
 ///
 /// Read-only: this never moves money and never replaces the on-chain ReputationStake
 /// bond. It shows the four scoring dimensions and the gate outcomes (instant-checkout
-/// eligibility, deposit multiplier). Status is never colour-only — every state has an
+/// eligibility, deposit multiplier). Status is never colour-only - every state has an
 /// icon and a text label.
 ///
 /// Renders a neutral "no history" state when there is no trust data (service down,
-/// address unseen) — the app still renders without the indexer running.
+/// address unseen) - the app still renders without the indexer running.
 export function TrustBadge({ result, compact = false }: { result: TrustResult | null; compact?: boolean }) {
   if (!result) {
     return (
@@ -84,7 +84,7 @@ export function TrustBadge({ result, compact = false }: { result: TrustResult | 
 }
 
 function Dimension({ label, value }: { label: string; value: number }) {
-  // Bar is never the only signal — the numeric value is always shown.
+  // Bar is never the only signal - the numeric value is always shown.
   const barTone = value >= 60 ? "bg-positive" : value >= 40 ? "bg-warning" : "bg-negative";
   return (
     <div>

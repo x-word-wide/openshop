@@ -23,10 +23,10 @@ import { StatusPill } from "@/components/ui/StatusPill";
 const COLLATERAL_DECIMALS = 6; // USDC
 
 const METRICS = [
-  { value: "0", label: "0 — Repayment rate" },
-  { value: "1", label: "1 — Dispute rate" },
-  { value: "2", label: "2 — Volume" },
-  { value: "3", label: "3 — Custom" },
+  { value: "0", label: "0: Repayment rate" },
+  { value: "1", label: "1: Dispute rate" },
+  { value: "2", label: "2: Volume" },
+  { value: "3", label: "3: Custom" },
 ];
 
 type MarketView = {
@@ -94,7 +94,7 @@ export default function StakeSurface() {
   }, [subject, handle, metric, threshold, periodDays, resolveDays]);
 
   const createError = !isConnected
-    ? "Connect a wallet to create a market."
+    ? "Sign in to create a market."
     : !deploy.factory
       ? "StakeMarketFactory is not deployed on this network."
       : !parsed.subjectAddr
@@ -127,7 +127,7 @@ export default function StakeSurface() {
 
   function requireWallet(what: string): boolean {
     if (!ready || !account || !walletClient || !publicClient) {
-      fail(`Connect a wallet to ${what}.`);
+      fail(`Sign in to ${what}.`);
       return false;
     }
     return true;
@@ -298,7 +298,7 @@ export default function StakeSurface() {
       setCommitted({ direction: blindDirection === "yes", amount: blindKobo, salt });
       await loadMarket(marketId);
       toast.success("Blind commitment confirmed on-chain", {
-        description: "Keep this tab open — the salt is only held here for reveal.",
+        description: "Keep this tab open. The salt only lives here for reveal.",
       });
     } catch (e) {
       fail(errorText(e, "commit failed"));
@@ -309,7 +309,7 @@ export default function StakeSurface() {
 
   async function reveal() {
     if (!marketId || !committed) {
-      fail("Commit a position first — the reveal salt is only held in this tab.");
+      fail("Commit a position first. The reveal salt only lives in this tab.");
       return;
     }
     if (!requireWallet("reveal your commitment")) return;
@@ -415,7 +415,7 @@ export default function StakeSurface() {
 
       {!deploy.factory && (
         <p className="rounded-xl border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-sm text-warning">
-          StakeMarketFactory is not deployed — set NEXT_PUBLIC_STAKEFACTORY to enable this surface.
+          StakeMarketFactory isn&rsquo;t deployed on this network. Set NEXT_PUBLIC_STAKEFACTORY to turn this on.
         </p>
       )}
 
@@ -543,7 +543,7 @@ export default function StakeSurface() {
                     <Lock size={13} /> Blind commit
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-ink-2">
-                    Direction stays hidden until the reveal window — access-control based, not
+                    Direction stays hidden until the reveal window. That&rsquo;s enforced by access control, not
                     cryptographic secrecy. The salt lives only in this tab.
                   </p>
                   <div className="mt-3 flex flex-wrap items-end gap-2">
@@ -568,7 +568,7 @@ export default function StakeSurface() {
                     )}
                     {committed && !inRevealWindow && (
                       <span className="inline-flex items-center gap-1 self-center text-xs text-warning">
-                        <Timer size={13} /> Committed — reveal opens at the period end.
+                        <Timer size={13} /> Committed. Reveal opens at the end of the period.
                       </span>
                     )}
                   </div>

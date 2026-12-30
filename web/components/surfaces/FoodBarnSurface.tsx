@@ -21,7 +21,7 @@ function errText(e: unknown, fallback: string) {
 }
 
 /// FoodBarn surface (UI §7): wallet balance, group pot, Ajo circle, and slot trading.
-/// The market-card grid is a designed preview — card state comes from the FoodBarnVault
+/// The market-card grid is a designed preview - card state comes from the FoodBarnVault
 /// once the on-chain card registry is indexed.
 export default function FoodBarnSurface() {
   const { account, isConnected, walletClient, publicClient, ready } = useChain();
@@ -68,8 +68,8 @@ export default function FoodBarnSurface() {
 
   async function withWrite(label: string, fn: () => Promise<void>) {
     if (!ready) {
-      fail("Connect a wallet first.");
-      throw new Error("Connect a wallet first.");
+      fail("Sign in first.");
+      throw new Error("Sign in first.");
     }
     setBusy(true);
     setError(null);
@@ -87,11 +87,11 @@ export default function FoodBarnSurface() {
 
   function requireWalletForLoad(what: string): boolean {
     if (!isConnected || !account) {
-      toast.error("Connect a wallet to load your " + what + ".");
+      toast.error("Sign in to load your " + what + ".");
       return false;
     }
     if (!publicClient) {
-      toast.error("No RPC connection — check NEXT_PUBLIC_RPC_URL.");
+      toast.error("No RPC connection. Check NEXT_PUBLIC_RPC_URL.");
       return false;
     }
     return true;
@@ -126,10 +126,10 @@ export default function FoodBarnSurface() {
   }
 
   async function refundFoodBarn() {
-    if (!isConnected || !account) return fail("Connect a wallet first.");
+    if (!isConnected || !account) return fail("Sign in first.");
     if (!fb) return fail("Load your FoodBarn balance first so you know what refundable cash exists.");
     if (fb.available + fb.foodPool + fb.pendingFee === 0n) {
-      return fail("Nothing to refund — only cash-equivalent buckets are returned (food-only credit stays food-only).");
+      return fail("Nothing to refund. Only cash-equivalent buckets come back; food credit stays food credit.");
     }
     setBusy(true); setError(null);
     try {
@@ -247,7 +247,7 @@ export default function FoodBarnSurface() {
   }
 
   async function slotAction(fn: string, label: string, after?: () => Promise<void>) {
-    if (!ready) return fail("Connect a wallet first.");
+    if (!ready) return fail("Sign in first.");
     if (parsedSlotId === null) return fail("Enter a numeric slot # first.");
     setBusy(true); setError(null);
     try {
@@ -299,13 +299,13 @@ export default function FoodBarnSurface() {
       setBidSalt(salt);
       await loadBidCircle();
       toast.success("Bid commitment confirmed on-chain", {
-        description: "Keep this tab open — the salt is needed to reveal after the commit window.",
+        description: "Keep this tab open. You need the salt to reveal after the commit window.",
       });
     } catch (e: any) { fail(errText(e, "commit failed")); } finally { setBusy(false); }
   }
 
   async function revealBidCircle() {
-    if (!bidSalt) return fail("Commit a bid first — the reveal salt is only held in this tab.");
+    if (!bidSalt) return fail("Commit a bid first. The reveal salt only lives in this tab.");
     if (bidDiscountKobo === null) return fail("Enter the same discount you committed.");
     setBusy(true); setError(null);
     try {
@@ -338,7 +338,7 @@ export default function FoodBarnSurface() {
       <Card className="p-5">
         <CardHeader
           title="Wallet"
-          subtitle="FoodBarnVault buckets — food-only credit is never withdrawable as cash"
+          subtitle="FoodBarnVault buckets. Food credit can&rsquo;t be withdrawn as cash"
           action={<Button size="sm" variant="secondary" onClick={loadFoodBarn} disabled={loading === "fb" || busy}>{loading === "fb" ? "Loading…" : "Load"}</Button>}
         />
         {fb ? (
@@ -350,7 +350,7 @@ export default function FoodBarnSurface() {
           </dl>
         ) : (
           <p className="mt-3 text-sm text-ink-2">
-            {isConnected ? "Load your FoodBarn balance to see each bucket." : "Connect a wallet and load your FoodBarn balance."}
+            {isConnected ? "Load your FoodBarn balance to see each bucket." : "Sign in and load your FoodBarn balance."}
           </p>
         )}
         <div className="mt-4 flex flex-wrap items-end gap-2">
@@ -389,7 +389,7 @@ export default function FoodBarnSurface() {
       <Card className="p-5">
         <CardHeader
           title="Circle (Ajo)"
-          subtitle="Rotating savings — longest waiter takes the pot"
+          subtitle="Rotating savings. The longest waiter takes the pot"
           action={<Button size="sm" variant="secondary" onClick={loadCircle} disabled={loading === "circle" || busy}>{loading === "circle" ? "Loading…" : "Load"}</Button>}
         />
         <div className="mt-4 flex flex-wrap gap-2">
@@ -458,12 +458,12 @@ export default function FoodBarnSurface() {
             <Input value={bidDiscount} onChange={(e) => setBidDiscount(e.target.value)} inputMode="decimal" />
           </Field>
           <Button onClick={commitBidCircle} disabled={busy || !isConnected || bidDiscountKobo === null}>Commit bid</Button>
-          <Button variant="positive" onClick={revealBidCircle} disabled={busy || !bidSalt || bidDiscountKobo === null} title={!bidSalt ? "Commit first — the salt lives only in this tab" : undefined}>Reveal</Button>
+          <Button variant="positive" onClick={revealBidCircle} disabled={busy || !bidSalt || bidDiscountKobo === null} title={!bidSalt ? "Commit first. The salt only lives in this tab" : undefined}>Reveal</Button>
           <Button variant="secondary" onClick={settleBidCircle} disabled={busy || !isConnected}>Settle</Button>
         </div>
         {!bidSalt && (
           <p className="mt-2 text-xs text-ink-2">
-            Reveal becomes available after you commit in this tab — the salt is never sent to a server.
+            Reveal opens after you commit in this tab. The salt is never sent to a server.
           </p>
         )}
         {bidCircle && (
@@ -477,7 +477,7 @@ export default function FoodBarnSurface() {
       </Card>
 
       <Card className="p-5">
-        <CardHeader title="Market cards" subtitle="Designed preview — live card state requires the indexed registry" />
+        <CardHeader title="Market cards" subtitle="Design preview. Live card state needs the indexed registry" />
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <MarketCardBox state="partial" amount={50000n} target={100000n}>
             <p className="mt-2 text-xs text-ink-2">KADI · Full household</p>

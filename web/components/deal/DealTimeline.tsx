@@ -9,7 +9,7 @@ const STATE_STYLES: Record<TimelineStep["state"], { dot: string; label: string }
   blocked: { dot: "bg-negative/40", label: "text-ink-2" },
 };
 
-/// DealTimeline — vertical timeline of a deal's lifecycle. Every step is derived from
+/// DealTimeline - vertical timeline of a deal's lifecycle. Every step is derived from
 /// on-chain state (see lib/deal-timeline.ts); nothing here is optimistic.
 export function DealTimeline({ steps }: { steps: TimelineStep[] }) {
   return (

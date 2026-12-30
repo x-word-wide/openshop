@@ -123,10 +123,10 @@ export function verifyPayload(payload: SignPayload): VerifyResult {
 
   const expectedHash = termsHashOfDraft(draft);
   if (String(args.termsHash).toLowerCase() !== expectedHash.toLowerCase()) {
-    return { ok: false, reason: "Terms hash does not match the draft — the link was altered." };
+    return { ok: false, reason: "The terms hash doesn&rsquo;t match the draft. This link was altered." };
   }
   if (String(request.termsHash).toLowerCase() !== expectedHash.toLowerCase()) {
-    return { ok: false, reason: "Request hash does not match the draft — the link was altered." };
+    return { ok: false, reason: "The request hash doesn&rsquo;t match the draft. This link was altered." };
   }
 
   const buyer = draft.buyerAddress;

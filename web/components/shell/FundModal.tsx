@@ -40,8 +40,8 @@ export function FundModal({
       {!isConnected ? (
         <div className="space-y-3">
           <p className="text-sm leading-relaxed text-ink-2">
-            Sign in to view your NGN balance and fund escrow. Your login is a key
-            to your account — no seed phrase, no custody by BuyChat.
+            Sign in to see your NGN balance and fund escrow. You keep your own keys,
+            and we never hold your money.
           </p>
           <Button
             className="w-full"
@@ -84,7 +84,7 @@ export function FundModal({
             </dl>
             {!balance && (
               <p className="mt-2 text-xs text-ink-2">
-                No indexed balance yet — balances appear after funding is credited on-chain.
+                No balance recorded yet. It shows up once your funding is credited.
                 If the indexer is offline, check the wallet page for the on-chain read.
               </p>
             )}
@@ -100,7 +100,7 @@ export function FundModal({
             <Route
               icon={<ArrowDown size={17} />}
               title="Withdraw to bank"
-              sub="Moves all cash-equivalent balance (never food-only credit) via FoodBarnVault.refund."
+              sub="Returns all cash-equivalent balance through FoodBarnVault.refund. Food credit stays put."
               href="/wallet"
               cta="Open wallet"
               onNavigate={onClose}
@@ -131,7 +131,7 @@ export function FundModal({
             <Copy size={16} /> Copy wallet address
           </Button>
           <p className="text-center text-[11px] leading-relaxed text-ink-2">
-            OpenShop is unaudited and not deployed to mainnet. Never send funds you cannot
+            OpenShop hasn&rsquo;t been audited and isn&rsquo;t on mainnet. Don&rsquo;t send money you can&rsquo;t
             afford to lose.
           </p>
         </div>

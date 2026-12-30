@@ -26,7 +26,7 @@ const TABS: { id: ShopTab; label: string }[] = [
   { id: "subscriptions", label: "Subscriptions" },
 ];
 
-/// Shop surface (UI §5) — segmented into the storefront browser (Browse, default) and the
+/// Shop surface (UI §5) - segmented into the storefront browser (Browse, default) and the
 /// deal kinds: escrow deals, rentals, swaps and tasks. Each sub-surface reads its own vault.
 export default function ShopSurface({
   tab: controlledTab,

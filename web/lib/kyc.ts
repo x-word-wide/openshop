@@ -1,4 +1,4 @@
-// OpenShop KYC client — initiates BVN verification via Anchor.
+// OpenShop KYC client - initiates BVN verification via Anchor.
 //
 // Flow:
 //   1. User submits BVN + date of birth + gender

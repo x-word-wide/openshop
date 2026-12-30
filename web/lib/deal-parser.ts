@@ -1,4 +1,4 @@
-// OpenShop Chat deal parser — natural language → structured agreement (TypeScript port of
+// OpenShop Chat deal parser - natural language → structured agreement (TypeScript port of
 // `services/chat/agent.mjs`, build plan §4.28). Extracts buyer/seller handles, the amount
 // (₦/NGN/naira, "k" suffix), a milestone split ("50/50" or percentages), and a fee bps.
 // Kobo integers throughout (§4.32).

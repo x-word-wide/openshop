@@ -8,7 +8,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 
 /// In-app "bring your own AI" card. OpenShop ships no model: the user connects Claude,
 /// ChatGPT or a local model over MCP. Copy the config, then the assistant can draft,
-/// validate and *prepare* agreements — the user still signs every money action.
+/// validate and *prepare* agreements - the user still signs every money action.
 export default function AgentConnect() {
   const [copied, setCopied] = useState<"local" | "remote" | null>(null);
   const endpoint = process.env.NEXT_PUBLIC_MCP_URL || "http://localhost:3011/mcp";
@@ -38,7 +38,7 @@ export default function AgentConnect() {
       toast.success(which === "local" ? "Desktop MCP config copied" : "Remote MCP config copied");
       setTimeout(() => setCopied(null), 1600);
     } catch {
-      toast.error("Clipboard blocked — select and copy the config manually.");
+      toast.error("Couldn&rsquo;t copy to the clipboard. Select and copy the config yourself.");
     }
   }
 
@@ -55,7 +55,7 @@ export default function AgentConnect() {
       />
       <p className="mt-2 text-sm leading-relaxed text-ink-2">
         Bring Claude, ChatGPT or a local model. It connects over MCP and can draft, validate
-        and prepare agreements in kobo. Confirming returns a verified sign link — the buyer or
+        and prepare agreements in kobo. Confirming gives you a verified sign link. The buyer or
         seller wallet signs. It never holds keys or moves money.
       </p>
 

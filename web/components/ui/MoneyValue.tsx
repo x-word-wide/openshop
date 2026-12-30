@@ -10,7 +10,7 @@ const toneClass: Record<Tone, string> = {
   negative: "text-negative",
 };
 
-/// MoneyValue — mono, exact, always shows the unit; optional secondary line for the
+/// MoneyValue - mono, exact, always shows the unit; optional secondary line for the
 /// rail/chain state (build plan UI §4.1). Amounts come from integer kobo, never floats.
 export function MoneyValue({
   kobo,

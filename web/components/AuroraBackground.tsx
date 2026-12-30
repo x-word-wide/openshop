@@ -9,7 +9,7 @@ const ThreeBackground = dynamic(() => import("@/components/ThreeBackground"), {
 
 /// Ambient brand atmosphere behind the app: warm CSS light wash plus a client-only
 /// Three.js scene (pointer-reactive rings, floating kobo and dust in terracotta and
-/// Naija gold). Purely decorative — pointer-events none, aria-hidden, renders a single
+/// Naija gold). Purely decorative - pointer-events none, aria-hidden, renders a single
 /// static frame when the visitor prefers reduced motion, and degrades to the CSS wash
 /// if WebGL is unavailable.
 export function AuroraBackground() {

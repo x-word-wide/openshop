@@ -55,7 +55,7 @@ export default function SubscriptionsSurface() {
   }), [seller, perCycle, cycles, feeBps, windowDays]);
 
   const formError = !isConnected
-    ? "Connect a wallet to create a subscription."
+    ? "Sign in to create a subscription."
     : !parsed.sellerAddr
       ? "Enter a valid seller address."
       : account && parsed.sellerAddr.toLowerCase() === account.toLowerCase()
@@ -79,8 +79,8 @@ export default function SubscriptionsSurface() {
 
   function need(): boolean {
     if (!ready) {
-      setError("Connect a wallet first.");
-      toast.error("Connect a wallet first.");
+      setError("Sign in first.");
+      toast.error("Sign in first.");
       return false;
     }
     return true;
@@ -151,12 +151,12 @@ export default function SubscriptionsSurface() {
 
       {!deployed && (
         <p className="rounded-xl border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-sm text-warning">
-          SubscriptionVault is not deployed — set NEXT_PUBLIC_SUBSCRIPTION to enable this surface.
+          SubscriptionVault isn&rsquo;t deployed on this network. Set NEXT_PUBLIC_SUBSCRIPTION to turn this on.
         </p>
       )}
 
       <Card className="p-5">
-        <CardHeader title="New subscription" subtitle="N-cycle upfront funding · per-cycle fulfil → release · single-cycle dispute isolation" />
+        <CardHeader title="New subscription" subtitle="Fund all cycles up front. Each cycle releases as it&rsquo;s delivered." />
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Seller address">
             <Input aria-label="Seller address" value={seller} onChange={(e) => setSeller(e.target.value)} placeholder="0x…" spellCheck={false} />

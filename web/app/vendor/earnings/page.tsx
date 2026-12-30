@@ -14,7 +14,7 @@ import { ConnectPrompt } from "@/components/ui/ConnectPrompt";
 /// feed behind it, and a path to withdraw.
 ///
 /// Revenue is what the chain has actually released to the seller (from the vendor
-/// projection) — never an optimistic figure. Transactions come from the indexer's
+/// projection) - never an optimistic figure. Transactions come from the indexer's
 /// per-address activity feed. Withdrawal itself lives on the wallet page (an on-chain
 /// FoodBarnVault.refund transaction); this page links to it rather than duplicating it.
 export default function VendorEarningsPage() {
@@ -48,7 +48,7 @@ export default function VendorEarningsPage() {
         <ConnectPrompt
           icon={<Coins size={26} />}
           title="No wallet connected"
-          description="Connect a wallet to view the revenue the chain has released to you."
+          description="Sign in to see the earnings released to you."
           backHref={null}
         />
       ) : (
@@ -63,12 +63,12 @@ export default function VendorEarningsPage() {
                 </p>
                 <p className="mt-1 text-xs text-ink-2">
                   Released to you across {summary.orders} order{summary.orders === 1 ? "" : "s"}.
-                  The chain is the source of truth.
+                  What&rsquo;s on the chain is what counts.
                 </p>
               </>
             ) : (
               <p className="mt-3 text-sm text-ink-2">
-                {live ? "Loading…" : "Earnings unavailable — the indexer is offline."}
+                {live ? "Loading…" : "Earnings are unavailable right now. The indexer is offline."}
               </p>
             )}
             <div className="mt-4">

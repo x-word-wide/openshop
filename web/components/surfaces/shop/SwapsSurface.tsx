@@ -55,19 +55,19 @@ export default function SwapsSurface() {
   const parsedCounterparty = useMemo(() => parseAddress(counterparty), [counterparty]);
 
   const formError = !isConnected
-    ? "Connect a wallet to propose a swap."
+    ? "Sign in to propose a swap."
     : !parsedCounterparty
       ? "Enter a valid counterparty address."
       : account && parsedCounterparty.toLowerCase() === account.toLowerCase()
         ? "Counterparty cannot be your own address."
         : !itemA.trim() || !wantsA.trim() || !itemB.trim() || !wantsB.trim()
-          ? "Describe both sides — what each party has and wants."
+          ? "Describe both sides: what each person has and what they want."
           : null;
 
   function need(): boolean {
     if (!ready) {
-      setError("Connect a wallet first.");
-      toast.error("Connect a wallet first.");
+      setError("Sign in first.");
+      toast.error("Sign in first.");
       return false;
     }
     return true;
@@ -135,14 +135,14 @@ export default function SwapsSurface() {
 
       {!deployed && (
         <p className="rounded-xl border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-sm text-warning">
-          SwapVault is not deployed — set NEXT_PUBLIC_SWAP to enable this surface.
+          SwapVault isn&rsquo;t deployed on this network. Set NEXT_PUBLIC_SWAP to turn this on.
         </p>
       )}
 
       <Card className="p-5">
-        <CardHeader title="Propose a swap" subtitle="Two-way barter · equal protection fees · no item price" />
+        <CardHeader title="Propose a swap" subtitle="Trade item for item. Both sides pay the same protection fee." />
         <p className="mt-1 text-sm leading-relaxed text-ink-2">
-          I have [A] for [B]. Each party pays an equal protection fee — protection, not payment.
+          I have [A] for [B]. Each side pays the same protection fee. It protects the deal, it isn&rsquo;t a payment.
         </p>
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Counterparty address">

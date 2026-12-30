@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { formatNaira, type Kobo } from "@/lib/money-format";
 
 /// Cancellation sheet (UI §5.6): before confirming, show a table of exactly what is
-/// refunded, paid and penalised — not prose. Used for `cancelUnfunded` (sweeps a
+/// refunded, paid and penalised - not prose. Used for `cancelUnfunded` (sweeps a
 /// never-funded agreement after its TTL; nothing moves) and as a disclosure preview for
 /// funded deals where unilateral cancel is not available on-chain.
 export function CancellationSheet({

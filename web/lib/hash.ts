@@ -12,7 +12,7 @@ import {
 // Privacy/commitment helpers for the deal-kind surfaces. Titles, item descriptions and
 // pickup/return codes are stored on-chain as hashes (blind before, transparent after).
 
-/** keccak256 of a UTF-8 string — item/terms/title/description hashes. */
+/** keccak256 of a UTF-8 string - item/terms/title/description hashes. */
 export function hashText(text: string): Hex {
   return keccak256(toHex(text));
 }
@@ -27,7 +27,7 @@ export function hashCode(code: string): Hex {
   return keccak256(codeToBytes32(code));
 }
 
-/// Stake blind-commitment hash — matches StakeMarketFactory.commitmentHash's
+/// Stake blind-commitment hash - matches StakeMarketFactory.commitmentHash's
 /// keccak256(abi.encodePacked(marketId, direction, amount, salt, kycNullifier)).
 export function commitmentHash(
   marketId: Hex,

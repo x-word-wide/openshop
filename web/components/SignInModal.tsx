@@ -39,11 +39,11 @@ import {
 } from "@/lib/restore";
 
 /// Telegram Login Widget bot username (public, e.g. "OpenShopBot"). When unset the
-/// Telegram button is marked "soon — not configured".
+/// Telegram button is marked "Not configured yet".
 const TELEGRAM_BOT = process.env.NEXT_PUBLIC_TELEGRAM_BOT ?? "";
 
 /// Sign-in / onboarding (UI §3.2): arrive with anything. Six familiar methods, no
-/// password field, no seed phrase. Each method opens the same Smart Account — the login
+/// password field, no seed phrase. Each method opens the same Smart Account - the login
 /// is a key to the account, not the account itself.
 export default function SignInModal({
   open,
@@ -110,7 +110,7 @@ export default function SignInModal({
   );
 
   // On open (and when the connected wallet changes), resume recovery state
-  // from the stored phone session — e.g. after connecting a wallet mid-flow.
+  // from the stored phone session - e.g. after connecting a wallet mid-flow.
   useEffect(() => {
     if (!open) return;
     const s = getSession();
@@ -121,7 +121,7 @@ export default function SignInModal({
         if (!cancelled) applyRestoreMe(me);
       })
       .catch(() => {
-        /* restore offline — sign-in still works */
+        /* restore offline - sign-in still works */
       });
     return () => {
       cancelled = true;
@@ -180,7 +180,7 @@ export default function SignInModal({
       await startGoogleSignIn(); // navigates away on success
     });
 
-  // Telegram Login Widget callback (global — the widget script calls it by name).
+  // Telegram Login Widget callback (global - the widget script calls it by name).
   const telegramWidgetRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     (window as unknown as Record<string, unknown>).onOpenShopTelegramAuth = async (
@@ -239,11 +239,11 @@ export default function SignInModal({
       const session = await verifyOtp(challengeId, code.trim());
       storeSession(session);
       // Returning BuyChat user? Keep the modal open for the restore step
-      // instead of closing — the profile card offers the wallet link.
+      // instead of closing - the profile card offers the wallet link.
       if (otpChannel === "phone") {
         const me = await restoreMe(session.token, address ?? undefined).catch(() => null);
         if (me && applyRestoreMe(me)) {
-          // Phone verified + wallet already connected: connect immediately —
+          // Phone verified + wallet already connected: connect immediately -
           // sign the challenge and bind, no extra clicks.
           if (address && me.found && !me.bound) {
             const ch = await restoreChallenge(session.token, address);
@@ -252,13 +252,13 @@ export default function SignInModal({
               const res = await claimRestore(session.token, ch.nonce, signature);
               persistRestoredProfile(res.profile);
               setRestoreCard({ kind: "bound", profile: res.profile });
-              toast.success(`Connected — @${res.profile.username ?? res.profile.displayName ?? "BuyChat"} is now linked to your wallet`);
+              toast.success(`Connected as @${res.profile.username ?? res.profile.displayName ?? "BuyChat"} is now linked to your wallet`);
               return;
             }
           }
           toast.success(
             me.bound && me.boundToYou
-              ? "Welcome back — your BuyChat profile is linked to this wallet"
+              ? "Welcome back, your BuyChat profile is linked to this wallet."
               : "We found your BuyChat profile",
           );
           return;
@@ -269,7 +269,7 @@ export default function SignInModal({
     });
 
   // When a wallet connects while a phone-verified "available" profile waits,
-  // claim automatically — sign + bind, nothing else for the user to do.
+  // claim automatically - sign + bind, nothing else for the user to do.
   const onClaimRestoreRef = useRef<() => void>(() => {});
   useEffect(() => {
     if (!open || !address) return;
@@ -282,7 +282,7 @@ export default function SignInModal({
     run("restore-claim", async () => {
       const s = getSession();
       if (!s) throw new Error("verify your phone number first");
-      if (!address) throw new Error("connect a wallet first");
+      if (!address) throw new Error("sign in first");
       const ch = await restoreChallenge(s.token, address);
       if ("alreadyBound" in ch) {
         persistRestoredProfile(ch.profile);
@@ -294,7 +294,7 @@ export default function SignInModal({
       persistRestoredProfile(res.profile);
       setRestoreCard({ kind: "bound", profile: res.profile });
       toast.success(
-        `Welcome back${res.profile.displayName ? `, ${res.profile.displayName.split(" ")[0]}` : ""} — BuyChat profile restored`,
+        `Welcome back${res.profile.displayName ? `, ${res.profile.displayName.split(" ")[0]}` : ""}. Your BuyChat profile is restored.`,
       );
     });
   onClaimRestoreRef.current = onClaimRestore;
@@ -312,14 +312,14 @@ export default function SignInModal({
       label: "Passkey",
       icon: Fingerprint,
       wired: false,
-      note: "soon — needs account factory + bundler",
+      note: "Not configured yet",
     },
     {
       id: "google",
       label: "Google",
       icon: GoogleLogo,
       wired: providers?.google ?? false,
-      note: providers && !providers.google ? "soon — not configured" : undefined,
+      note: providers && !providers.google ? "Not configured yet" : undefined,
       onClick: onGoogle,
     },
     {
@@ -327,14 +327,14 @@ export default function SignInModal({
       label: "Telegram",
       icon: PaperPlaneTilt,
       wired: providers?.telegram ?? false,
-      note: providers && !providers.telegram ? "soon — not configured" : undefined,
+      note: providers && !providers.telegram ? "Not configured yet" : undefined,
     },
     {
       id: "email",
       label: "Email",
       icon: EnvelopeSimple,
       wired: providers?.otp ?? false,
-      note: providers && !providers.otp ? "soon — not configured" : undefined,
+      note: providers && !providers.otp ? "Not configured yet" : undefined,
       onClick: () => {
         resetOtp();
         setOtpChannel("email");
@@ -345,7 +345,7 @@ export default function SignInModal({
       label: "Phone",
       icon: DeviceMobile,
       wired: providers?.otp ?? false,
-      note: providers && !providers.otp ? "soon — not configured" : undefined,
+      note: providers && !providers.otp ? "Not configured yet" : undefined,
       onClick: () => {
         resetOtp();
         setOtpChannel("phone");
@@ -356,28 +356,28 @@ export default function SignInModal({
   const serverOffline = !probing && providers === null;
 
   return (
-    <Modal open={open} onClose={onClose} title="Sign in to BuyChat" eyebrow="Welcome" size="md">
+    <Modal open={open} onClose={onClose} title="Sign in to BuyChat" eyebrow="Welcome back" size="md">
       <div className="flex items-center gap-3 rounded-2xl border border-line bg-gradient-to-br from-accent/10 via-surface to-gold/10 p-3.5">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-accent to-gold text-accent-ink shadow-[var(--glow-accent)]">
           <BoundingBox size={24} weight="bold" />
         </span>
         <div>
-          <p className="text-sm font-semibold tracking-tight text-ink">One account, many keys</p>
+          <p className="text-sm font-semibold tracking-tight text-ink">Your account, your keys</p>
           <p className="mt-0.5 text-xs leading-relaxed text-ink-2">
-            No seed phrase. No password. No custody by BuyChat.
+            No seed phrase, no password, and we never hold your money.
           </p>
         </div>
       </div>
 
       {serverOffline && (
         <p className="mt-3 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs leading-relaxed text-warning">
-          Auth server offline — wallet sign-in still works. Start it with{" "}
+          Sign-in server is offline. You can still use a wallet. Start it with{" "}
           <span className="font-mono">npm run auth:http</span> in{" "}
           <span className="font-mono">services/</span>.
         </p>
       )}
 
-      {/* Featured: MetaMask directly — other wallets hide behind More. */}
+      {/* Featured: MetaMask directly - other wallets hide behind More. */}
       <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-accent/45 bg-accent/10 px-3 py-2 text-left text-sm font-medium text-ink transition-all hover:bg-accent/15">
         <button
           type="button"
@@ -488,7 +488,7 @@ export default function SignInModal({
               {otpChannel === "email" ? "Email code" : "Phone code"}
             </p>
             <span className="inline-flex items-center gap-1 text-[11px] text-ink-2">
-              <ShieldCheck size={12} /> single-use code
+              <ShieldCheck size={12} /> one-time code
             </span>
           </div>
           {!challengeId ? (
@@ -512,7 +512,7 @@ export default function SignInModal({
               />
             </Field>
           ) : (
-            <Field label="Code sent — enter the 6-digit code">
+            <Field label="Enter the 6-digit code">
               <Input
                 inputMode="numeric"
                 maxLength={6}
@@ -606,8 +606,7 @@ export default function SignInModal({
               <p className="mt-3 text-xs leading-relaxed text-ink-2">
                 Link your {restoreCard.profile.phoneMask ?? "BuyChat"} phone number to
                 {isConnected && address ? " this wallet" : " your wallet"} to restore your
-                profile. You&rsquo;ll sign one message to prove the wallet — no payment,
-                nothing moves on-chain.
+                profile. You&rsquo;ll sign one message to prove it&rsquo;s your wallet. No payment, no money moves.
               </p>
               {isConnected ? (
                 <Button
@@ -634,12 +633,12 @@ export default function SignInModal({
           )}
           {restoreCard.kind === "bound" && (
             <Button size="sm" className="mt-3 w-full" onClick={onClose}>
-              Done — continue
+              Done
             </Button>
           )}
           {restoreCard.kind === "claimedElsewhere" && (
             <p className="mt-3 text-xs leading-relaxed text-ink-2">
-              This profile is already linked to a wallet. Connect that wallet and it will
+              This profile is already linked to a wallet. Sign in with that wallet and it will
               restore here automatically.
             </p>
           )}
@@ -667,7 +666,7 @@ export default function SignInModal({
       </div>
 
       <p className="mt-3 text-center text-xs leading-relaxed text-ink-2">
-        Your login is a key to your account, not the account itself.
+        Sign in with any method you like. Your money stays in your own wallet.
       </p>
 
       <div className="mt-3 text-center">

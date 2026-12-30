@@ -20,7 +20,7 @@ const SHOP_TABS: readonly ShopTab[] = [
 /// Tabs live in the URL hash (`#/stake`, `#/shop/deals`) so a refresh keeps your
 /// place, the back button walks surfaces, and every tab is linkable/shareable.
 /// Hash (not search params) avoids a Suspense boundary and works identically
-/// for the desktop pill nav and the mobile bottom nav — both call `goTab`.
+/// for the desktop pill nav and the mobile bottom nav - both call `goTab`.
 function parseHash(): { tab: TabId; shop: ShopTab } {
   const parts = window.location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   const surface = parts[0] as TabId | undefined;

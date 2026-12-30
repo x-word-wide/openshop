@@ -1,4 +1,4 @@
-/// Instant loading state for route navigation — mirrors the app shell shape
+/// Instant loading state for route navigation - mirrors the app shell shape
 /// (header, wallet strip, surface tabs, cards) so the swap-in doesn't jump.
 export default function Loading() {
   return (

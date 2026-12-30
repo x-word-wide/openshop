@@ -14,7 +14,7 @@ import { StatusPill, type StatusIcon } from "@/components/ui/StatusPill";
 ///
 /// All figures come from the indexer's vendor projection, which is derived from
 /// on-chain escrow events. Revenue is what the chain has actually released to the
-/// seller — never an optimistic figure. Degrades to an empty state when the indexer
+/// seller - never an optimistic figure. Degrades to an empty state when the indexer
 /// isn't running or the wallet has no seller history.
 export default function VendorPage() {
   const { isConnected } = useAccount();
@@ -34,7 +34,7 @@ export default function VendorPage() {
           <p className="eyebrow">Vendor</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em]">Vendor dashboard</h1>
           <p className="mt-1 text-sm text-ink-2">
-            Your sales, derived from on-chain escrow events. The chain is the source of truth.
+            Your sales, based on escrow events recorded on-chain.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -55,13 +55,13 @@ export default function VendorPage() {
         <ConnectPrompt
           icon={<Storefront size={26} />}
           title="No wallet connected"
-          description="Connect a wallet to view your vendor dashboard and on-chain sales."
+          description="Sign in to see your shop and sales."
           backHref={null}
         />
       ) : !summary ? (
         <Card className="p-6 text-center">
           <p className="text-sm text-ink-2">
-            {live ? "Loading vendor data…" : "Vendor data unavailable — the indexer is offline."}
+            {live ? "Loading vendor data…" : "Vendor data is unavailable right now. The indexer is offline."}
           </p>
         </Card>
       ) : summary.orders === 0 ? (
@@ -154,8 +154,8 @@ const STATUS_META: Record<
   none: { label: "Pending", icon: "clock", tone: "neutral" },
   funded: { label: "Escrow held", icon: "lock", tone: "positive" },
   disputed: { label: "Disputed", icon: "warning", tone: "negative" },
-  "resolved-seller": { label: "Resolved — you", icon: "verified", tone: "positive" },
-  "resolved-buyer": { label: "Resolved — buyer", icon: "warning", tone: "warning" },
+  "resolved-seller": { label: "Resolved, you", icon: "verified", tone: "positive" },
+  "resolved-buyer": { label: "Resolved, buyer", icon: "warning", tone: "warning" },
   "refund-due": { label: "Refund due to buyer", icon: "warning", tone: "warning" },
   refunded: { label: "Refunded to buyer", icon: "warning", tone: "warning" },
   cancelled: { label: "Cancelled (unfunded)", icon: "clock", tone: "neutral" },

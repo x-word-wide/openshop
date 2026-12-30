@@ -21,7 +21,7 @@ import { WithdrawModal } from "@/components/wallet/WithdrawModal";
 
 /// Wallet page (BuyChat 3.0 plan P1 §5): balance, transactions, withdrawal.
 ///
-/// The balance is read on-chain from FoodBarnVault — the source of truth. The
+/// The balance is read on-chain from FoodBarnVault - the source of truth. The
 /// transaction history comes from the indexer and degrades gracefully when it isn't
 /// running. Withdrawal is an on-chain transaction (FoodBarnVault.refund); nothing is
 /// ever labelled "withdrawn" before the chain confirms it.
@@ -45,7 +45,7 @@ export default function WalletPage() {
         <p className="eyebrow">Balance</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em]">Wallet</h1>
         <p className="mt-1 text-sm text-ink-2">
-          Your on-chain balance and withdrawal. The chain is the source of truth.
+          Your balance and withdrawals, straight from the chain.
         </p>
       </div>
 
@@ -53,16 +53,16 @@ export default function WalletPage() {
         <ConnectPrompt
           icon={<Wallet size={26} />}
           title="No wallet connected"
-          description="Connect a wallet to view your on-chain balance and withdraw."
+          description="Sign in to see your balance and withdraw."
           backHref={null}
         />
       ) : (
         <div className="space-y-5">
-          {/* Balance — on-chain, the source of truth */}
+          {/* Balance - on-chain, the source of truth */}
           <Card className="p-5">
             <CardHeader
               title="Balance"
-              subtitle="FoodBarnVault buckets read live from the chain"
+              subtitle="Your FoodBarnVault buckets, read live from the chain"
               action={
                 <Button
                   size="sm"
@@ -89,7 +89,7 @@ export default function WalletPage() {
                     {formatNaira(withdrawableKobo)}
                   </p>
                   <p className="mt-1 text-xs text-ink-2">
-                    Available + food pool + pending fee. Food-only credit is never returned as cash.
+                    Available balance, food pool, and pending fees. Food credit can&rsquo;t be withdrawn as cash.
                   </p>
                 </div>
                 <dl className="mt-4 grid grid-cols-2 gap-4 border-t border-line pt-4 sm:grid-cols-4">
@@ -123,7 +123,7 @@ export default function WalletPage() {
                   </Button>
                   {withdrawableKobo === 0n && (
                     <span className="text-xs text-ink-2">
-                      Nothing to withdraw yet — food-only credit stays food-only.
+                      Nothing to withdraw yet. Food credit can only be spent on food.
                     </span>
                   )}
                 </div>
@@ -136,7 +136,7 @@ export default function WalletPage() {
             )}
           </Card>
 
-          {/* Transactions — from the indexer, degrades gracefully */}
+          {/* Transactions - from the indexer, degrades gracefully */}
           <Card className="p-5">
             <CardHeader
               title="Transactions"

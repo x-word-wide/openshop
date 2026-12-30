@@ -25,7 +25,7 @@ import {
 
 /// Page target of an agent-issued `signUrl`. It verifies the link against the canonical
 /// draft, shows the exact on-chain values, and lets the buyer or seller sign
-/// `createAgreement` with their own wallet. It never funds the deal — funding arrives
+/// `createAgreement` with their own wallet. It never funds the deal - funding arrives
 /// later through the receipt mirror when a payment lands.
 export default function NewDealFromAgent() {
   const { account, isConnected, walletClient, publicClient, ready } = useChain();

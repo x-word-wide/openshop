@@ -1,12 +1,12 @@
-// Minimal QR encoder — byte mode, ECC level L, versions 1–9 (single RS block each;
+// Minimal QR encoder - byte mode, ECC level L, versions 1–9 (single RS block each;
 // enough for handover codes and short URLs). Deterministic, dependency-free.
 //
 // Extracted from components/deal/HandoverCode.tsx so it can be tested with plain
-// node (type-stripping) — the component stays a thin renderer.
+// node (type-stripping) - the component stays a thin renderer.
 
 /// Data codeword capacity (ECC level L) per version, v1..v9.
 export const DATA_CAPACITY_L = [0, 19, 34, 55, 80, 108, 136, 156, 194, 232];
-/// EC codewords per version (ECC level L), v1..v9 — single block for all of these.
+/// EC codewords per version (ECC level L), v1..v9 - single block for all of these.
 export const EC_CODEWORDS_L = [0, 7, 10, 15, 20, 26, 18, 20, 24];
 
 /// Alignment-pattern centre coordinates per version (v1 has none).

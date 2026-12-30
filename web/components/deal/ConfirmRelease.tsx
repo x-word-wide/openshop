@@ -6,7 +6,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { formatNaira, type Kobo } from "@/lib/money-format";
 
-/// ConfirmRelease — two-step release (arm → confirm), the on-chain analogue of
+/// ConfirmRelease - two-step release (arm → confirm), the on-chain analogue of
 /// BuyChat's confirm-receipt flow. Step 1 arms the release (shows exactly what moves
 /// and what stays held); step 2 requires an explicit typed confirmation before the
 /// wallet signs. The chain is the source of truth: nothing is "paid" until the
@@ -83,7 +83,7 @@ export function ConfirmRelease({
       {!armed ? (
         <div className="space-y-3 text-sm">
           <p>
-            You are confirming receipt of milestone {milestoneNumber} —{" "}
+            You are confirming receipt of milestone {milestoneNumber}.{" "}
             <span className="font-mono tabular-nums font-medium">
               {formatNaira(releaseAmount)}
             </span>

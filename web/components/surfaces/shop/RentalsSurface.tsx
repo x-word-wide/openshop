@@ -78,7 +78,7 @@ export default function RentalsSurface() {
   }, [renter, feeNaira, depositNaira, lateNaira, days, inspectDamage]);
 
   const formError = !isConnected
-    ? "Connect a wallet to create a booking."
+    ? "Sign in to create a booking."
     : !parsed.renterAddr
       ? "Enter a valid renter address."
       : account && parsed.renterAddr.toLowerCase() === account.toLowerCase()
@@ -103,8 +103,8 @@ export default function RentalsSurface() {
 
   function need(): boolean {
     if (!ready) {
-      setError("Connect a wallet first.");
-      toast.error("Connect a wallet first.");
+      setError("Sign in first.");
+      toast.error("Sign in first.");
       return false;
     }
     return true;
@@ -157,7 +157,7 @@ export default function RentalsSurface() {
         setBookingId(created);
         await loadBooking(created);
         toast.success("Booking created on-chain", {
-          description: "No money has moved yet — funding is a separate step.",
+          description: "No money has moved yet. Funding happens separately.",
         });
       }
     } catch (e: any) {
@@ -195,12 +195,12 @@ export default function RentalsSurface() {
 
       {!deployed && (
         <p className="rounded-xl border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-sm text-warning">
-          RentalVault is not deployed — set NEXT_PUBLIC_RENTAL to enable this surface.
+          RentalVault isn&rsquo;t deployed on this network. Set NEXT_PUBLIC_RENTAL to turn this on.
         </p>
       )}
 
       <Card className="p-5">
-        <CardHeader title="New booking" subtitle="Two-code pickup/return · refundable deposit · inspection split" />
+        <CardHeader title="New booking" subtitle="Two pickup codes, a refundable deposit, and an inspection hold" />
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Renter address">
             <Input aria-label="Renter address" value={renter} onChange={(e) => setRenter(e.target.value)} placeholder="0x…" spellCheck={false} />

@@ -7,12 +7,12 @@ import { Button } from "@/components/ui/Button";
 import { formatNaira } from "@/lib/money-format";
 import type { WithdrawState } from "@/lib/useWallet";
 
-/// WithdrawModal — the on-chain withdrawal flow (BuyChat 3.0 plan P1 §5).
+/// WithdrawModal - the on-chain withdrawal flow (BuyChat 3.0 plan P1 §5).
 ///
 /// Three phases, mirroring the transaction lifecycle:
-///   1. Request — review what will be withdrawn (arm step, two-step pattern).
-///   2. Pending — the transaction is signed and waiting for on-chain confirmation.
-///   3. Confirmed / Failed — the chain has spoken; the balance only changed because
+///   1. Request - review what will be withdrawn (arm step, two-step pattern).
+///   2. Pending - the transaction is signed and waiting for on-chain confirmation.
+///   3. Confirmed / Failed - the chain has spoken; the balance only changed because
 ///      the Refunded event landed.
 ///
 /// Withdrawal is FoodBarnVault.refund(): it returns the full spendable balance
@@ -155,7 +155,7 @@ export function WithdrawModal({
             from your OpenShop wallet.
           </p>
           <p className="text-ink-2">
-            Withdrawal is an on-chain transaction — it returns your spendable balance to you.
+            Withdrawing sends your spendable balance back to your wallet as an on-chain transaction.
             Nothing is marked &ldquo;withdrawn&rdquo; until the chain confirms it.
           </p>
           {withdrawableKobo === 0n && (

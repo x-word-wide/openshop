@@ -21,7 +21,7 @@ import { koboToNaira } from "@/lib/money-format";
 import { parseNairaKobo } from "@/lib/validate";
 
 /// Settings modal: theme, agent spend limit, pause switch and shortcuts to the
-/// secondary pages. Every control writes immediately (with feedback) — no dead buttons.
+/// secondary pages. Every control writes immediately (with feedback) - no dead buttons.
 export function SettingsModal({
   open,
   onClose,
@@ -44,7 +44,7 @@ export function SettingsModal({
   }, [open]);
 
   function saveLimit() {
-    // Strict string-arithmetic parser: null on malformed or zero — never a silent ₦0.
+    // Strict string-arithmetic parser: null on malformed or zero - never a silent ₦0.
     const kobo = parseNairaKobo(limitInput);
     if (kobo == null) {
       setLimitError("Enter a Naira amount greater than zero, e.g. 5000 or 2500.50");
@@ -60,7 +60,7 @@ export function SettingsModal({
       open={open}
       onClose={onClose}
       title="Settings"
-      eyebrow="Workspace"
+      eyebrow="Your space"
       icon={<Gear size={20} />}
       size="md"
       footer={
@@ -166,10 +166,10 @@ export function SettingsModal({
         </div>
 
         <div className="grid gap-2 sm:grid-cols-2">
-          <ShortcutLink href="/wallet" icon={<Wallet size={17} />} title="Wallet" sub="Balances & withdraw" onNavigate={onClose} />
-          <ShortcutLink href="/vendor" icon={<Storefront size={17} />} title="Vendor" sub="Storefront & earnings" onNavigate={onClose} />
-          <ShortcutLink href="/notifications/preferences" icon={<Bell size={17} />} title="Notifications" sub="Channels & preferences" onNavigate={onClose} />
-          <ShortcutLink href="/deal/new" icon={<Robot size={17} />} title="New deal" sub="Describe or connect agent" onNavigate={onClose} />
+          <ShortcutLink href="/wallet" icon={<Wallet size={17} />} title="Wallet" sub="Balances and withdrawals" onNavigate={onClose} />
+          <ShortcutLink href="/vendor" icon={<Storefront size={17} />} title="Vendor" sub="Your shop and earnings" onNavigate={onClose} />
+          <ShortcutLink href="/notifications/preferences" icon={<Bell size={17} />} title="Notifications" sub="Alerts and settings" onNavigate={onClose} />
+          <ShortcutLink href="/deal/new" icon={<Robot size={17} />} title="New deal" sub="Describe it or use an agent" onNavigate={onClose} />
         </div>
       </div>
     </Modal>

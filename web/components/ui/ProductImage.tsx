@@ -6,7 +6,7 @@ import { ImageSquare, ImageBroken } from "@phosphor-icons/react";
 type Status = "loading" | "loaded" | "error" | "empty";
 
 /// ProductImage (build plan §4.7): a product photo with loading / error / empty states
-/// that match the final layout (same box, no circular spinners). Fills its parent — the
+/// that match the final layout (same box, no circular spinners). Fills its parent - the
 /// caller sets the box dimensions (e.g. `aspect-[16/10]`).
 export function ProductImage({
   src,

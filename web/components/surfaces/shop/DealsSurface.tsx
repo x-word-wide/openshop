@@ -42,7 +42,7 @@ function statusMeta(status: number): { label: string; icon: StatusIcon; tone: "p
     case 2: return { label: "Disputed", icon: "warning", tone: "negative" };
     case 3: return { label: "Settled", icon: "verified", tone: "positive" };
     case 4: return { label: "Refunded", icon: "clock", tone: "neutral" };
-    case 5: return { label: "Cancelled — never funded", icon: "clock", tone: "neutral" };
+    case 5: return { label: "Cancelled, never funded", icon: "clock", tone: "neutral" };
     default: return { label: "Awaiting funding", icon: "clock", tone: "warning" };
   }
 }
@@ -55,7 +55,7 @@ function formatCountdown(sec: bigint): string {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
 }
 
-/// Shop surface (UI §5). Money state comes from on-chain events — no optimistic updates.
+/// Shop surface (UI §5). Money state comes from on-chain events - no optimistic updates.
 export default function DealsSurface() {
   const { account, isConnected, walletClient, publicClient, ready } = useChain();
   const [error, setError] = useState<string | null>(null);
@@ -97,7 +97,7 @@ export default function DealsSurface() {
   }, [seller, amountNaira, feeBps, windowDays, commissionBps]);
 
   const formError = !isConnected
-    ? "Connect a wallet to create a deal."
+    ? "Sign in to create a deal."
     : !parsed.sellerAddr
       ? "Enter a valid seller wallet address."
       : account && parsed.sellerAddr.toLowerCase() === account.toLowerCase()
@@ -116,8 +116,8 @@ export default function DealsSurface() {
 
   function requireReady(): boolean {
     if (!ready) {
-      setError("Connect a wallet first.");
-      toast.error("Connect a wallet first.");
+      setError("Sign in first.");
+      toast.error("Sign in first.");
       return false;
     }
     return true;
@@ -163,7 +163,7 @@ export default function DealsSurface() {
         setAgreementId(created);
         await loadAgreement(created);
         toast.success("Agreement created on-chain", {
-          description: "No money has moved yet — fund the escrow milestone to begin.",
+          description: "No money has moved yet. Fund the escrow milestone to begin.",
         });
       } else {
         toast.success("Transaction confirmed");
@@ -287,7 +287,7 @@ export default function DealsSurface() {
         <CardHeader title="Create a deal" />
         <p className="mt-1 text-sm text-ink-2">
           Describe a deal in plain language, or fill the terms below. Creating an agreement
-          never moves money — funding is a separate on-chain step.
+          never moves money. Funding is a separate on-chain step.
         </p>
         <div className="mt-4">
           <ChatDeal />
@@ -370,7 +370,7 @@ export default function DealsSurface() {
                 />
               )}
               <p className="text-xs text-ink-2">
-                Preview — the AI writes the commission into the DealSheet at creation; the
+                Preview: the agent writes the commission into the DealSheet at creation. The
                 attribution code is locked at deal creation.
               </p>
             </div>
@@ -485,7 +485,7 @@ export default function DealsSurface() {
             )}
             {agreement.status === 1 && (
               <span className="inline-flex items-center gap-1.5 self-center text-xs text-ink-2">
-                <ShieldCheck size={14} /> Funded escrow cannot be cancelled unilaterally — raise a dispute.
+                <ShieldCheck size={14} /> Funded escrow can&rsquo;t be cancelled on your own. Raise a dispute instead.
               </span>
             )}
           </div>
@@ -494,13 +494,13 @@ export default function DealsSurface() {
               {unfundedTtl === 0n
                 ? "Unfunded expiry is disabled by admin."
                 : unfundedEligible
-                  ? "The unfunded expiry window has passed — either party can sweep this agreement at no cost."
+                  ? "The unfunded expiry window has passed. Either side can close this agreement at no cost."
                   : `No money has moved. Either party can cancel after the ${Number(unfundedTtl / 86400n)}-day unfunded window (${formatCountdown(unfundedRemaining)} remaining).`}
             </p>
           )}
           {agreement.status === 1 && !isBuyer && (
             <p className="mt-2 text-xs text-ink-2">
-              Connected as seller or observer — only the buyer (or a policy-bound agent) can approve
+              Connected as seller or observer. Only the buyer, or an agent with permission, can approve
               the release.
             </p>
           )}
@@ -522,7 +522,7 @@ export default function DealsSurface() {
             <p className="font-medium">Review runs at funding</p>
             <p className="mt-1 leading-relaxed text-ink-2">
               When this deal is funded, the guardian checks both parties, that milestones
-              sum to the amount, and the dispute window — and recommends{" "}
+              add up to the amount, and the dispute window. It recommends{" "}
               <span className="font-medium text-ink">proceed</span>,{" "}
               <span className="font-medium text-warning">review</span>, or{" "}
               <span className="font-medium text-negative">block</span>. A{" "}
@@ -551,7 +551,7 @@ export default function DealsSurface() {
         returned={0n}
         fee={0n}
         compensation={0n}
-        reputation="Unfunded agreement cancelled — no funds moved"
+        reputation="Unfunded agreement cancelled, no funds moved"
         onConfirm={cancelUnfunded}
         confirmDisabled={busy}
         note={
@@ -559,7 +559,7 @@ export default function DealsSurface() {
             ? "cancelUnfunded only sweeps an agreement that was never funded. No money moves."
             : unfundedTtl === 0n
               ? "Unfunded expiry is disabled by admin, so cancelUnfunded would revert."
-              : `The unfunded expiry window has not passed yet (${formatCountdown(unfundedRemaining)} remaining). Confirming now will revert on-chain — no funds move.`
+              : `The unfunded expiry window is still open (${formatCountdown(unfundedRemaining)} left). Confirming now will fail on-chain, and no funds will move.`
         }
       />
     </div>

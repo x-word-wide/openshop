@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, type KeyboardEvent } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
-/// Segmented control — sub-navigation within a surface. One active segment; labels never
+/// Segmented control - sub-navigation within a surface. One active segment; labels never
 /// wrap. Horizontally scrolls on narrow screens instead of breaking the layout.
 /// Keyboard: roving tabindex with ←/→/Home/End (automatic activation, per the tabs pattern),
 /// and the active segment is scrolled into view inside the rail on small screens.

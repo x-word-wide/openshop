@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 /// Client hooks for the OpenShop trust engine (off-chain behavioral scoring).
 /// These poll the indexer HTTP API's /api/v1/trust endpoint and degrade gracefully
-/// when it isn't running — the UI falls back to a neutral "no history" state, so the
+/// when it isn't running - the UI falls back to a neutral "no history" state, so the
 /// app still builds and renders without the service up.
 ///
 /// Trust is read-only: it never moves money and never replaces the on-chain
@@ -45,7 +45,7 @@ export type TrustResult = {
 const INDEXER_URL = process.env.NEXT_PUBLIC_INDEXER_URL ?? "";
 
 /// Fetch the trust profile for an address (seller role by default).
-/// Returns null when the service isn't configured or the request fails — callers
+/// Returns null when the service isn't configured or the request fails - callers
 /// must treat null as "no trust data" and render a neutral state.
 export function useTrust(address: string | undefined, role: "buyer" | "seller" = "seller") {
   const [result, setResult] = useState<TrustResult | null>(null);
@@ -88,7 +88,7 @@ export function formatDepositMultiplier(bps: number): string {
 }
 
 /// Map an overall score (0–100) to a label + tone for display.
-/// Never colour-only — the label is always present.
+/// Never colour-only - the label is always present.
 export function trustLabel(score: number): { label: string; tone: "positive" | "warning" | "negative" | "neutral" } {
   if (score >= 80) return { label: "Trusted", tone: "positive" };
   if (score >= 60) return { label: "Established", tone: "positive" };

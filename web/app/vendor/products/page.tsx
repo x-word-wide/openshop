@@ -31,7 +31,7 @@ import { StatusPill } from "@/components/ui/StatusPill";
 ///
 /// Products are off-chain storefront content: edits are local drafts (localStorage), and
 /// "publish" computes the storefront contenthash and writes it to the Resolver when one is
-/// deployed and a wallet is connected. Money stays integer kobo — the price field is NGN
+/// deployed and a wallet is connected. Money stays integer kobo - the price field is NGN
 /// and is converted to kobo only at the storefront boundary with string arithmetic.
 ///
 /// The catalog below is the in-repo sample seed (clearly labelled); production listings
@@ -107,7 +107,7 @@ export default function VendorProductsPage() {
     saveDrafts(drafts);
     setEditing(null);
     toast.success("Draft saved locally", {
-      description: "Stored in this browser — publish to write the storefront contenthash on-chain.",
+      description: "Kept in this browser. Publish to save your storefront on-chain.",
     });
   }
 
@@ -126,14 +126,14 @@ export default function VendorProductsPage() {
     saveDrafts({});
     setEditing(null);
     setPublishResult(null);
-    toast.success("Local drafts cleared — back to the sample catalog.");
+    toast.success("Local drafts cleared. Back to the sample catalog.");
   }
 
   async function publish() {
     setError(null);
     setPublishResult(null);
     if (!isConnected || !account) {
-      const msg = "Connect a wallet to publish.";
+      const msg = "Sign in to publish.";
       setError(msg);
       toast.error(msg);
       return;
@@ -171,7 +171,7 @@ export default function VendorProductsPage() {
       setPublishResult(result);
       if (result.skipped) {
         toast("Storefront contenthash computed", {
-          description: "Resolver not deployed — contenthash computed locally, nothing written on-chain.",
+          description: "The resolver isn&rsquo;t deployed here, so your storefront hash was computed locally and nothing was written on-chain.",
         });
       } else {
         toast.success("Storefront published on-chain", {
@@ -319,12 +319,12 @@ export default function VendorProductsPage() {
       <Card className="mt-6 p-5">
         <CardHeader
           title="Publish storefront"
-          subtitle="Computes the storefront contenthash from your catalog and writes it to the Resolver."
+          subtitle="Computes your storefront hash from your catalog and writes it to the Resolver."
         />
         <div className="mt-4 space-y-3">
           {!isConnected && (
             <p className="rounded-xl border border-line bg-surface-2/60 px-3 py-2 text-xs text-ink-2">
-              Connect a wallet to publish — drafts stay local until you do.
+              Sign in to publish. Until then your drafts stay in this browser.
             </p>
           )}
           <div className="flex flex-wrap items-center gap-2">
@@ -360,7 +360,7 @@ export default function VendorProductsPage() {
             >
               <p className={publishResult.skipped ? "text-warning" : "text-positive"}>
                 {publishResult.skipped
-                  ? "Resolver not deployed — contenthash computed but not written on-chain."
+                  ? "The resolver isn&rsquo;t deployed here. The hash was computed but nothing was written on-chain."
                   : "Storefront published on-chain."}
               </p>
               <div className="mt-1.5 flex flex-wrap items-center gap-2">

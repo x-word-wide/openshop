@@ -54,7 +54,7 @@ export const paymasterAbi = paymasterAbiJson as Abi;
 export const reputationStakeAbi = reputationStakeAbiJson as Abi;
 export const adminRegistryAbi = adminRegistryAbiJson as Abi;
 
-// Chain — default to local Anvil (31337); override for Base Sepolia (84532) via env.
+// Chain - default to local Anvil (31337); override for Base Sepolia (84532) via env.
 export const CHAIN_ID = Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? 31337);
 export const RPC_URL =
   process.env.NEXT_PUBLIC_RPC_URL ?? "http://localhost:8545";

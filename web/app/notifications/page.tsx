@@ -51,7 +51,7 @@ export default function NotificationsPage() {
 
   async function handleMarkAllRead() {
     if (!address) {
-      toast.error("Connect your wallet first.");
+      toast.error("Sign in first.");
       return;
     }
     setMarkingRead(true);
@@ -86,7 +86,7 @@ export default function NotificationsPage() {
               ? unreadCount > 0
                 ? `${unreadCount} unread notification${unreadCount === 1 ? "" : "s"}`
                 : "You are all caught up."
-              : "Connect your wallet to see notifications."}
+              : "Sign in to see notifications."}
           </p>
         </div>
         {address && (
@@ -119,7 +119,7 @@ export default function NotificationsPage() {
         <ConnectPrompt
           icon={<BellSlash size={26} />}
           title="No wallet connected"
-          description="Connect your wallet to view notifications for your address."
+          description="Sign in to see notifications for your address."
           backHref={null}
         />
       ) : !configured ? (

@@ -3,7 +3,7 @@
 // A returning BuyChat user proves their phone number with the existing OTP
 // sign-in (auth service), then signs a server-issued challenge with their
 // connected wallet. The auth service binds the legacy profile to that wallet
-// permanently — see services/restore/store.mjs. Profile data returned here is
+// permanently - see services/restore/store.mjs. Profile data returned here is
 // the privacy-minimized import (no balances, bank details, or raw contacts).
 
 import { AUTH_URL } from "./auth";
@@ -62,7 +62,7 @@ function authHeaders(token: string) {
   return { authorization: `Bearer ${token}` };
 }
 
-/// Pre-OTP lookup: "do we have a BuyChat profile for this number?" — masked
+/// Pre-OTP lookup: "do we have a BuyChat profile for this number?" - masked
 /// response only (first-name initial + masked phone), rate-limited server-side.
 export async function restoreLookup(phone: string): Promise<{
   found: boolean;
@@ -96,7 +96,7 @@ export async function fetchRestoredByWallet(
     );
     return res.bound ? res.profile : null;
   } catch {
-    return null; // restore service offline / not configured — chip just hides
+    return null; // restore service offline / not configured - chip just hides
   }
 }
 

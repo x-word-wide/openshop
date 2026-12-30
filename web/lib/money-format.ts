@@ -1,7 +1,7 @@
 // Integer kobo formatter (build plan UI §4.1 / §2.1).
 //
 // Money is stored on-chain as an integer number of kobo and is rendered from that integer
-// — never rounded, never paraphrased, never converted through floating point. Display
+// - never rounded, never paraphrased, never converted through floating point. Display
 // divides by 100; the unit is always shown.
 
 export type Kobo = bigint | number | string;
@@ -9,7 +9,7 @@ export type Kobo = bigint | number | string;
 function toBigInt(v: Kobo): bigint {
   if (typeof v === "bigint") return v;
   // Indexer/API payloads sometimes carry JSON numbers; BigInt(1.5) throws and
-  // would crash the render. Truncate toward zero — display only, never settlement.
+  // would crash the render. Truncate toward zero - display only, never settlement.
   if (typeof v === "number") return Number.isFinite(v) ? BigInt(Math.trunc(v)) : 0n;
   const s = String(v).trim().replace(/,/g, "");
   if (/^-?\d+$/.test(s)) return BigInt(s);
@@ -44,7 +44,7 @@ export function formatNaira(v: Kobo): string {
 }
 
 /** Parse a human-typed naira amount into integer kobo ("1842.5" -> 184250n).
- *  Pure string arithmetic — no floating point. Returns 0n when malformed. */
+ *  Pure string arithmetic - no floating point. Returns 0n when malformed. */
 export function nairaToKobo(naira: string): bigint {
   const s = naira.trim().replace(/,/g, "");
   if (!/^\d+(\.\d{1,2})?$/.test(s)) return 0n;

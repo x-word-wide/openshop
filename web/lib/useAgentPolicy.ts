@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 /// enforces real limits once the account factory is deployed). Persisted in
 /// localStorage so the agent rail, settings modal and header pill agree.
 ///
-/// Money is integer kobo as a decimal string — never float.
+/// Money is integer kobo as a decimal string - never float.
 
 export type AgentPolicy = {
   dailyLimitKobo: string;

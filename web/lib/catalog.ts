@@ -2,7 +2,7 @@
 //
 // This is a demo/seed catalog that renders with no backend. Production listings come from
 // published storefronts (IPFS contenthash on the Resolver) and are ranked by the indexer on
-// KYC tier, staked bonds and settled-escrow volume — never from this in-repo array.
+// KYC tier, staked bonds and settled-escrow volume - never from this in-repo array.
 //
 // Money is integer kobo (NEVER float); render via `formatNaira` / `koboToNaira`.
 
@@ -27,13 +27,13 @@ export type Product = {
   id: string;
   handle: string; // normalized @handle (lowercase a-z 0-9 _), no leading "@"
   name: string;
-  priceKobo: Kobo; // integer kobo — NEVER float, NEVER rounded
+  priceKobo: Kobo; // integer kobo - NEVER float, NEVER rounded
   currency: "NGN";
   category: ProductCategory;
   state: string; // Nigerian state (geo filter), e.g. "Lagos"
   images: string[]; // gateway/remote URLs; empty array -> empty image state
   description: string;
-  // TrustPanel fields (§4.3) — no invented ratings.
+  // TrustPanel fields (§4.3) - no invented ratings.
   kycTier: KYC_TIER;
   countryCode: string; // e.g. "NG"
   settledEscrows: number;
@@ -50,7 +50,7 @@ export const CATEGORY_LABELS: Record<ProductCategory, string> = {
   services: "Services",
 };
 
-// Sample seed data — demo only, clearly not a live catalog. Images are representative
+// Sample seed data - demo only, clearly not a live catalog. Images are representative
 // remote photos; `ui/ProductImage` degrades gracefully (skeleton -> image / error / empty).
 export const SAMPLE_CATALOG: Product[] = [
   {

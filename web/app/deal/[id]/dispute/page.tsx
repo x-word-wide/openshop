@@ -19,7 +19,7 @@ const POLL_MS = 10_000;
 /// Dispute page (BuyChat 3.0 plan P2 §7): dispute filing + resolution display.
 ///
 /// Disputes are on-chain: raising one mints a UMA assertion (the claim is the
-/// agreement id), and the oracle resolves it — no admin discretion. This page reads
+/// agreement id), and the oracle resolves it - no admin discretion. This page reads
 /// the dispute state from the chain, shows the DisputePanel, and lets a party file a
 /// dispute when the deal state allows it.
 export default function DisputePage() {
@@ -111,7 +111,7 @@ export default function DisputePage() {
 
   async function raiseDispute() {
     if (!ready || !account || !walletClient || !publicClient) {
-      const msg = "Connect a wallet first.";
+      const msg = "Sign in first.";
       setError(msg);
       toast.error(msg);
       return;
@@ -151,7 +151,7 @@ export default function DisputePage() {
     return (
       <main className="mx-auto min-h-[100dvh] w-full max-w-2xl px-4 py-8 sm:py-12">
         <Card className="p-6 text-center">
-          <p className="text-sm text-ink-2">Invalid deal id — expected a 32-byte hex agreement id.</p>
+          <p className="text-sm text-ink-2">Invalid deal id. Expected a 32-byte hex agreement id.</p>
         </Card>
       </main>
     );
@@ -198,7 +198,7 @@ export default function DisputePage() {
             <div className="mt-3 space-y-3">
               <p className="text-sm text-ink-2">
                 {status === 1
-                  ? "Raise a dispute while the deal is funded. This freezes the funds and posts a UMA assertion — the oracle decides the winner."
+                  ? "Raise a dispute while the deal is funded. This freezes the funds and opens a UMA vote. The oracle decides who wins."
                   : "Raise a post-completion dispute within the window. This freezes the holdback while the oracle rules."}
               </p>
               <p className="text-xs text-ink-2">
@@ -219,7 +219,7 @@ export default function DisputePage() {
                     : "Raise post-completion dispute"}
               </Button>
               {!isConnected && (
-                <p className="text-xs text-ink-2">Connect a wallet to file a dispute.</p>
+                <p className="text-xs text-ink-2">Sign in to file a dispute.</p>
               )}
             </div>
           </Card>

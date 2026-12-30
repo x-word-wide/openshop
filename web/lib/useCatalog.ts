@@ -63,7 +63,7 @@ function toProductCategory(p: MigratedProduct): Product["category"] {
 }
 
 /// Convert a BuyChat listing to the in-repo Product shape. Trust fields are
-/// honest zeros — migrated listings earn trust when escrow deals settle.
+/// honest zeros - migrated listings earn trust when escrow deals settle.
 export function toProduct(p: MigratedProduct, shop: CatalogShop | null): Product {
   return {
     id: p.id,
@@ -84,7 +84,7 @@ export function toProduct(p: MigratedProduct, shop: CatalogShop | null): Product
   };
 }
 
-/// The connected wallet's own BuyChat business — only returned when the
+/// The connected wallet's own BuyChat business - only returned when the
 /// wallet claimed a legacy profile by OTP. Anonymous visitors see nothing
 /// migrated; the front shows the sample catalog until verified.
 export function useCatalog(wallet?: string | null) {

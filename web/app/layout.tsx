@@ -7,7 +7,7 @@ import { AuroraBackground } from "@/components/AuroraBackground";
 
 export const metadata: Metadata = {
   title: "BuyChat",
-  description: "Programmable multi-milestone escrow on Base — by OpenShop",
+  description: "Buy and sell with escrow on Base. Built by OpenShop.",
 };
 
 // Set the theme before hydration to avoid a flash of the wrong palette. Defaults to the

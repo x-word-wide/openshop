@@ -70,7 +70,7 @@ export function useWalletBalance() {
           setActivity(data.activity ?? []);
         }
       } catch {
-        /* indexer down — keep last known value */
+        /* indexer down - keep last known value */
       }
     };
     tick();
@@ -124,7 +124,7 @@ export type OnChainBalance = {
   pendingFee: bigint; // fee held pending dispatch (kobo)
 };
 
-/// Read the user's on-chain FoodBarnVault balance — the source of truth for what they
+/// Read the user's on-chain FoodBarnVault balance - the source of truth for what they
 /// actually hold. Returns null when no wallet is connected or the read fails.
 export function useOnChainBalance() {
   const { account, isConnected, publicClient } = useChain();
@@ -185,7 +185,7 @@ export function useWithdraw() {
 
   const withdraw = useCallback(async () => {
     if (!ready) {
-      setState({ phase: "failed", hash: null, message: "Connect a wallet first." });
+      setState({ phase: "failed", hash: null, message: "Sign in first." });
       return;
     }
     if (!balance || withdrawableKobo === 0n) {

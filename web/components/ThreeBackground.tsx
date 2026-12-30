@@ -90,7 +90,7 @@ export default function ThreeBackground() {
         particles.material.color.copy(palette.gold);
       }
 
-      // ---- soft glow sprites (canvas textures — no external assets) ------------------
+      // ---- soft glow sprites (canvas textures - no external assets) ------------------
       function radialTexture(inner: string, outer: string) {
         const size = 256;
         const c = document.createElement("canvas");

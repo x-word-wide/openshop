@@ -18,7 +18,7 @@ function pct(bps: number): string {
 
 /// TrustPanel (build plan §4.3): KYC tier, country badge, settled escrow count, upheld
 /// disputes, active bonds and the Stake ticker with exact price. No invented ratings.
-/// Status is never colour-only — every item has an icon or a text label.
+/// Status is never colour-only - every item has an icon or a text label.
 export function TrustPanel({
   handle,
   kycTier,

@@ -8,11 +8,11 @@ import { Toaster } from "@/components/ui/Toaster";
 
 // WalletConnect/RainbowKit touch indexedDB + localStorage at module init (via pino/idb-keyval), 
 // which crashes Next's SSR prerender ("indexedDB is not defined"). Load the whole wallet 
-// stack client-side only — every page that uses it is a client component anyway. 
+// stack client-side only - every page that uses it is a client component anyway. 
 const WalletProviders = dynamic(() => import("./wallet-providers"), { ssr: false });
 
 export function Providers({ children }: { children: ReactNode }) {
-  // One QueryClient per mount — creating it in the render body dropped the
+  // One QueryClient per mount - creating it in the render body dropped the
   // whole cache (and refetched everything) on every Providers re-render.
   const [queryClient] = useState(() => new QueryClient());
   return (

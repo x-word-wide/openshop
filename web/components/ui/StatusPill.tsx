@@ -27,7 +27,7 @@ const iconFor: Record<StatusIcon, ReactNode> = {
   pause: <Pause size={13} weight="bold" />,
 };
 
-/// StatusPill — status is never colour-only: icon + text + token colour (UI §4.2).
+/// StatusPill - status is never colour-only: icon + text + token colour (UI §4.2).
 export function StatusPill({
   icon,
   tone = "neutral",

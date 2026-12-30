@@ -5,12 +5,12 @@ import { Copy, Check } from "@phosphor-icons/react";
 import { handoverCode } from "@/lib/deal-timeline";
 import { qrMatrix } from "@/lib/qr";
 
-/// HandoverCode — short, deterministic code for physical handover (BuyChat 3.0 plan
+/// HandoverCode - short, deterministic code for physical handover (BuyChat 3.0 plan
 /// P0 §2). The buyer shows this code; the seller reads it back to confirm they are
 /// handing over to the right person. Display-only: the chain remains the source of
-/// truth for release — this code never moves money by itself.
+/// truth for release - this code never moves money by itself.
 ///
-/// The QR encodes the same code as text (no external QR service — offline-first).
+/// The QR encodes the same code as text (no external QR service - offline-first).
 export function HandoverCode({ agreementId }: { agreementId: string }) {
   const code = useMemo(() => handoverCode(agreementId), [agreementId]);
   const [copied, setCopied] = useState(false);
@@ -43,7 +43,7 @@ export function HandoverCode({ agreementId }: { agreementId: string }) {
         <p className="text-xs uppercase tracking-wide text-ink-2">Handover code</p>
         <p className="mt-1 font-mono text-2xl font-semibold tracking-widest">{code}</p>
         <p className="mt-1 text-xs text-ink-2">
-          Show this to the other party at handover. It identifies this deal — it never moves money.
+          Show this to the other party at handover. It identifies the deal and never moves money.
         </p>
         <button
           onClick={copy}

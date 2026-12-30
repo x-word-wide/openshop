@@ -1,7 +1,7 @@
 // Post-completion dispute ruling reader (BuyChat 3.0 plan P2 §7).
 //
 // The ruling (0 = uphold, 1 = malicious, 2 = inconclusive) is NOT stored in readable
-// contract state — `resolvePostCompletionDispute` sets `postDisputed = false` and only
+// contract state - `resolvePostCompletionDispute` sets `postDisputed = false` and only
 // emits `PostDisputeResolved(agreementId, ruling, raiser)`. Inferring it from
 // `holdbackForfeited` misreports rulings 1 and 2, so we read the event instead.
 //
@@ -13,7 +13,7 @@ import { escrowAbi, CONTRACTS } from "@/lib/contracts";
 
 export type PostRuling = 0 | 1 | 2;
 
-// topic0 for PostDisputeResolved(bytes32,uint8,address) — computed from the canonical
+// topic0 for PostDisputeResolved(bytes32,uint8,address) - computed from the canonical
 // signature so we never depend on ABI-array narrowing quirks.
 const POST_DISPUTE_RESOLVED_TOPIC = keccak256(
   toHex("PostDisputeResolved(bytes32,uint8,address)"),

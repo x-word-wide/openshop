@@ -4,7 +4,7 @@ import { useState } from "react";
 import { CaretDown, Tag } from "@phosphor-icons/react";
 import { formatNaira, type Kobo } from "@/lib/money-format";
 
-/// Commissions panel (UI §5.10) — compact by design: the AI writes the plan into the
+/// Commissions panel (UI §5.10) - compact by design: the AI writes the plan into the
 /// DealSheet, the UI shows one line with an expandable exact split. No commission is shown
 /// on cancelled/refunded deals; a reversed payout shows the exact clawback.
 export function CommissionPanel({

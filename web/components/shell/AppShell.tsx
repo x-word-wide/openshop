@@ -45,7 +45,7 @@ const TABS: { id: TabId; label: string; icon: typeof Storefront }[] = [
 ];
 
 /// App shell (UI §3): glass sticky header with animated surface tabs, wallet status strip,
-/// agent rail (wide screens) and a mobile bottom nav. Every control is wired — settings,
+/// agent rail (wide screens) and a mobile bottom nav. Every control is wired - settings,
 /// funding, notifications, agent review and pause all open real dialogs or route.
 export default function AppShell({
   active,
@@ -141,13 +141,13 @@ export default function AppShell({
             <button
               type="button"
               onClick={() => setReviewOpen(true)}
-              aria-label={paused ? "Picks agent is paused — review agent activity" : "Picks agent is live — review agent activity"}
+              aria-label={paused ? "Picks agent is paused. Review agent activity" : "Picks agent is live. Review agent activity"}
               className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-semibold transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:inline-flex ${
                 paused
                   ? "border-warning/30 bg-warning/10 text-warning"
                   : "border-positive/30 bg-positive/10 text-positive"
               }`}
-              title={paused ? "Picks agent is paused — tap to review" : "Picks agent is live — tap to review"}
+              title={paused ? "Picks agent is paused. Tap to review" : "Picks agent is live. Tap to review"}
             >
               <Robot size={14} weight="duotone" />
               {paused ? "Agent paused" : "Agent live"}
@@ -468,8 +468,7 @@ function ReviewModal({
           </span>
         </div>
         <p className="text-sm leading-relaxed text-ink-2">
-          The picks agent proposes deals within your daily limit. Nothing is funded or paid
-          without your explicit approval — every money move still requires a wallet signature.
+          The picks agent proposes deals within your daily limit. It never funds or pays for anything on its own. You review each deal and sign for every money move.
         </p>
         {activity.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-line bg-surface-2/40 px-4 py-8 text-center">

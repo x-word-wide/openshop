@@ -50,7 +50,7 @@ type ManagedInfo = { registered: boolean; roleWhitelisted: boolean };
 
 /// Admin surface: manage roles on managed contracts via AdminRegistry.
 /// Shows registry introspection (managed contracts, whitelisted roles, role holders)
-/// and admin actions (grant/revoke via registry). The chain is the source of truth —
+/// and admin actions (grant/revoke via registry). The chain is the source of truth -
 /// the table only updates after the transaction receipt lands.
 export default function AdminSurface() {
   const { account, isConnected, walletClient, publicClient, ready } = useChain();
@@ -147,7 +147,7 @@ export default function AdminSurface() {
   }, [selectedMeta, isSuperAdmin]);
 
   function validate(): string | null {
-    if (!isConnected || !account) return "Connect a wallet first.";
+    if (!isConnected || !account) return "Sign in first.";
     if (!selectedContract || !selectedMeta) return "Select a managed contract.";
     if (!selectedInfo?.registered) return "That contract is not registered in AdminRegistry.";
     if (!selectedRole) return "Select a role.";
@@ -207,7 +207,7 @@ export default function AdminSurface() {
       <Card className="p-5">
         <CardHeader
           title="Admin registry"
-          subtitle="Grant and revoke roles on managed contracts. Every change is an on-chain transaction."
+          subtitle="Grant and revoke roles on managed contracts. Each change is an on-chain transaction."
           action={
             <span className="inline-flex items-center gap-1.5 text-xs text-ink-2">
               <ShieldCheck size={15} /> AdminRegistry
@@ -227,13 +227,13 @@ export default function AdminSurface() {
 
       {!deployed && (
         <p className="rounded-xl border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-sm text-warning">
-          AdminRegistry is not deployed — set NEXT_PUBLIC_ADMIN_REGISTRY to enable this surface.
+          AdminRegistry isn&rsquo;t deployed on this network. Set NEXT_PUBLIC_ADMIN_REGISTRY to turn this on.
         </p>
       )}
 
       {deployed && !isConnected && (
         <Card className="p-5">
-          <p className="text-sm text-ink-2">Connect a wallet to inspect your roles and manage access.</p>
+          <p className="text-sm text-ink-2">Sign in to inspect your roles and manage access.</p>
         </Card>
       )}
 
@@ -409,7 +409,7 @@ export default function AdminSurface() {
 
                 {!selectedMeta?.role && selectedContract && selectedInfo?.registered && !isSuperAdmin && (
                   <p className="text-xs text-warning">
-                    This contract has no whitelisted role for admins — only a super admin can assign roles here.
+                    This contract has no admin role to assign. Only a super admin can give roles here.
                   </p>
                 )}
 

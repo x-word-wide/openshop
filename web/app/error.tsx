@@ -25,7 +25,7 @@ export default function Error({
         We hit a snag on this page
       </h1>
       <p className="mt-4 max-w-md text-sm leading-relaxed text-ink-2 sm:text-base">
-        The page failed to load, but nothing on-chain has moved — your deals,
+        This page failed to load, but no money has moved. Your deals,
         balance and wallet are untouched. Try again, or head back to the shop.
       </p>
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">

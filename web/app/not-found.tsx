@@ -15,7 +15,7 @@ export default function NotFound() {
       </h1>
       <p className="mt-4 max-w-md text-sm leading-relaxed text-ink-2 sm:text-base">
         The page you&rsquo;re looking for doesn&rsquo;t exist or has moved. Your
-        deals and wallet are safe — head back to the shop to pick up where you
+        Your deals and wallet are fine. Head back to the shop to pick up where you
         left off.
       </p>
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">

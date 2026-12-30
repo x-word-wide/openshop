@@ -67,7 +67,7 @@ export default function NotificationPreferencesPage() {
         <ConnectPrompt
           icon={<BellSlash size={26} />}
           title="No wallet connected"
-          description="Connect your wallet to manage notification preferences."
+          description="Sign in to manage your notification settings."
           backHref={null}
         />
       ) : (

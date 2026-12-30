@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 /// Client hooks for the OpenShop notification service. These poll the notification
-/// HTTP API and degrade gracefully when it isn't running — the UI falls back to
+/// HTTP API and degrade gracefully when it isn't running - the UI falls back to
 /// placeholders, so the app still builds and renders without the service up.
 
 export type Notification = {

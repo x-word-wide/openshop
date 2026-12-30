@@ -11,7 +11,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { Field, Input, Select } from "@/components/ui/Input";
 import { StatusPill } from "@/components/ui/StatusPill";
 
-/// KYC initiation form — collects BVN + date of birth + gender, submits to Anchor.
+/// KYC initiation form - collects BVN + date of birth + gender, submits to Anchor.
 /// Submitting only starts verification: the account is not labelled verified until the
 /// KYCRegistry records it on-chain. The raw BVN is sent to the KYC service and only a
 /// hash/commitment is written on-chain.
@@ -28,7 +28,7 @@ export default function KycForm() {
   const minDob = "1900-01-01";
 
   const validation = !isConnected
-    ? "Connect your wallet to submit KYC."
+    ? "Sign in to submit KYC."
     : !/^\d{11}$/.test(bvn)
       ? "Enter your 11-digit BVN."
       : !dateOfBirth
@@ -40,7 +40,7 @@ export default function KycForm() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!account) {
-      const msg = "Connect your wallet first.";
+      const msg = "Sign in first.";
       setError(msg);
       toast.error(msg);
       return;
@@ -62,7 +62,7 @@ export default function KycForm() {
         gender,
         account,
       });
-      const message = result.message ?? "KYC submitted — verification is pending with Anchor.";
+      const message = result.message ?? "KYC submitted. Anchor is reviewing it now.";
       setSuccess(message);
       toast.success("KYC submitted", {
         description: "Verification stays pending until the KYC registry records it on-chain.",
@@ -85,7 +85,7 @@ export default function KycForm() {
         action={<StatusPill icon="clock" tone="neutral">Not verified on-chain</StatusPill>}
       />
       <p className="mt-1 text-sm leading-relaxed text-ink-2">
-        Submit your BVN for KYC verification. The raw number never touches the blockchain —
+        Submit your BVN for KYC verification. The raw number never touches the blockchain.
         the KYC service hashes/commits it, and the registry records the result on-chain.
       </p>
 
@@ -152,7 +152,7 @@ export default function KycForm() {
             {busy ? "Submitting…" : "Submit for verification"}
           </Button>
           {!isConnected && (
-            <span className="text-xs text-ink-2">Connect your wallet to submit KYC.</span>
+            <span className="text-xs text-ink-2">Sign in to submit KYC.</span>
           )}
         </div>
       </form>

@@ -6,7 +6,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { errorText } from "@/lib/validate";
 
-/// ApprovalModal (UI §4.6) — the UX mirror of the on-chain PolicyAdapter, not the gate
+/// ApprovalModal (UI §4.6) - the UX mirror of the on-chain PolicyAdapter, not the gate
 /// itself. Every agent action shows who asked, which policy allows it, the chain effect
 /// and the rail state. The approve button waits for the callback and surfaces errors
 /// without closing, so a failed or rejected wallet signature is never mistaken for done.
@@ -96,7 +96,7 @@ export function ApprovalModal({
         </p>
       )}
       <p className="mt-3 text-xs leading-relaxed text-ink-2">
-        Approving signs the transaction from your wallet. The chain is the source of truth —
+        Approving signs the transaction from your wallet. What happens next depends on the chain,
         the UI updates only after confirmation.
       </p>
     </Modal>

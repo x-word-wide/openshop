@@ -1,7 +1,7 @@
 import { isAddress, type Address } from "viem";
 
 /// Shared form validation for money and chain inputs. Money is parsed to integer kobo
-/// with string arithmetic — never floating point.
+/// with string arithmetic - never floating point.
 
 /// "1842.5" -> 184250n. Returns null when invalid or zero/negative.
 export function parseNairaKobo(raw: string): bigint | null {

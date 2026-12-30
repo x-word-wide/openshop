@@ -3,7 +3,7 @@ import { formatNaira, type Kobo } from "@/lib/money-format";
 
 export type MarketCardState = "open" | "partial" | "paid" | "gifted" | "food_only" | "paused";
 
-/// MarketCardBox (UI §4.5): a FoodBarn market card. State is never colour-only — each
+/// MarketCardBox (UI §4.5): a FoodBarn market card. State is never colour-only - each
 /// state has a distinct fill + icon + label. Card state comes from the FoodBarnVault once
 /// its card registry is indexed; this component renders the design.
 export function MarketCardBox({
@@ -73,7 +73,7 @@ export function MarketCardBox({
         )}
         {state === "paused" && (
           <span className="flex items-center gap-1 text-[11px] font-semibold text-ink-2">
-            <Pause size={13} /> Paused — no debt
+            <Pause size={13} /> Paused, no debt
           </span>
         )}
       </div>
