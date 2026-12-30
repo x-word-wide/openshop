@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
 /// Segmented control - sub-navigation within a surface. One active segment; labels never
@@ -22,8 +22,22 @@ export function SegmentedControl<T extends string>({
   const reduce = useReducedMotion();
   const railRef = useRef<HTMLDivElement>(null);
   const btnRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [fadeRight, setFadeRight] = useState(false);
 
   const activeIndex = options.findIndex((o) => o.id === value);
+
+  // Show a soft edge cue when more tabs sit off-screen on a narrow viewport.
+  const measure = useCallback(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+    setFadeRight(rail.scrollWidth - rail.scrollLeft - rail.clientWidth > 4);
+  }, []);
+
+  useEffect(() => {
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [measure]);
 
   // Keep the active segment visible when the rail scrolls (mobile, deep links,
   // back-button). Scrolls only the rail itself, never the page.
@@ -50,10 +64,12 @@ export function SegmentedControl<T extends string>({
   }
 
   return (
+    <div className="relative inline-flex max-w-full">
     <div
       ref={railRef}
       role="tablist"
       aria-label="Section"
+      onScroll={measure}
       className={`no-scrollbar inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl border border-line bg-surface/75 p-1 shadow-[var(--shadow-card)] backdrop-blur-xl ${className}`}
     >
       {options.map((o, idx) => {
@@ -89,6 +105,13 @@ export function SegmentedControl<T extends string>({
           </button>
         );
       })}
+    </div>
+      {fadeRight && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-1 right-1 w-8 rounded-r-xl bg-gradient-to-l from-surface to-transparent"
+        />
+      )}
     </div>
   );
 }
