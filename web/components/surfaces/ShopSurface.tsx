@@ -1,13 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import BrowseSurface from "./shop/BrowseSurface";
-import DealsSurface from "./shop/DealsSurface";
-import RentalsSurface from "./shop/RentalsSurface";
-import SwapsSurface from "./shop/SwapsSurface";
-import TasksSurface from "./shop/TasksSurface";
-import SubscriptionsSurface from "./shop/SubscriptionsSurface";
+
+// Only the default (Browse) surface ships in the first paint. Every other tab
+// loads its own chunk when clicked, so the initial page stays light.
+const DealsSurface = dynamic(() => import("./shop/DealsSurface"));
+const RentalsSurface = dynamic(() => import("./shop/RentalsSurface"));
+const SwapsSurface = dynamic(() => import("./shop/SwapsSurface"));
+const TasksSurface = dynamic(() => import("./shop/TasksSurface"));
+const SubscriptionsSurface = dynamic(() => import("./shop/SubscriptionsSurface"));
 
 export type ShopTab =
   | "browse"

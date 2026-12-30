@@ -4,6 +4,12 @@ const require = createRequire(import.meta.url);
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  compress: true,
+  experimental: {
+    // Tree-shake barrel imports so only the icons/animations actually used
+    // reach the browser bundle.
+    optimizePackageImports: ["@phosphor-icons/react", "framer-motion"],
+  },
   webpack: (config) => {
     // RainbowKit's Coinbase connector pulls @coinbase/cdp-sdk, which optionally imports
     // the x402 payment packages we don't use. Stub them out so they don't break the build.

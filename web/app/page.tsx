@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import AppShell, { type TabId } from "@/components/shell/AppShell";
 import ShopSurface, { type ShopTab } from "@/components/surfaces/ShopSurface";
-import StakeSurface from "@/components/surfaces/StakeSurface";
-import FoodBarnSurface from "@/components/surfaces/FoodBarnSurface";
+
+// Non-default surfaces ship in their own chunks, loaded only when opened.
+const StakeSurface = dynamic(() => import("@/components/surfaces/StakeSurface"));
+const FoodBarnSurface = dynamic(() => import("@/components/surfaces/FoodBarnSurface"));
 
 const SURFACES: readonly TabId[] = ["shop", "stake", "foodbarn"];
 const SHOP_TABS: readonly ShopTab[] = [

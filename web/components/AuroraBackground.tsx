@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 
 const ThreeBackground = dynamic(() => import("@/components/ThreeBackground"), {
@@ -13,6 +14,14 @@ const ThreeBackground = dynamic(() => import("@/components/ThreeBackground"), {
 /// static frame when the visitor prefers reduced motion, and degrades to the CSS wash
 /// if WebGL is unavailable.
 export function AuroraBackground() {
+  // Purely decorative: hold the Three.js chunk until after first paint so it
+  // never competes with the initial JS download.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setReady(true), 1500);
+    return () => window.clearTimeout(id);
+  }, []);
+
   return (
     <div
       aria-hidden="true"
@@ -23,7 +32,7 @@ export function AuroraBackground() {
       <div className="aurora-blob aurora-blob-2" />
       <div className="aurora-blob aurora-blob-3" />
       <div className="ambient-grain" />
-      <ThreeBackground />
+      {ready && <ThreeBackground />}
     </div>
   );
 }
