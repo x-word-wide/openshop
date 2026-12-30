@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   Warning,
 } from "@phosphor-icons/react";
-import { ConnectButton } from "@rainbow-me/rainbowkit";
+import { useSignIn } from "@/components/shell/AppShell";
 import { escrowAbi, CONTRACTS } from "@/lib/contracts";
 import { useChain } from "@/lib/useChain";
 import { formatNaira, truncateAddress, truncateHash } from "@/lib/money-format";
@@ -29,6 +29,7 @@ import {
 /// later through the receipt mirror when a payment lands.
 export default function NewDealFromAgent() {
   const { account, isConnected, walletClient, publicClient, ready } = useChain();
+  const { openSignIn } = useSignIn();
   const [payload, setPayload] = useState<SignPayload | null>(null);
   const [parseError, setParseError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -248,7 +249,7 @@ export default function NewDealFromAgent() {
                 </p>
                 <div className="mt-4 flex flex-wrap items-center gap-3">
                   {!isConnected ? (
-                    <ConnectButton />
+                    <Button onClick={openSignIn}>Sign in</Button>
                   ) : (
                     <Button onClick={sign} disabled={busy || !ready || !isParty}>
                       {busy ? "Signing…" : "Sign & create agreement"}

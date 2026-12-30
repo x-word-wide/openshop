@@ -60,4 +60,36 @@ export function fetchActivity(limit = 25): Promise<{ activity: ActivityItem[] }>
   return getJson<{ activity: ActivityItem[] }>(`/api/v1/activity?limit=${limit}`);
 }
 
-export default { fetchHealth, fetchWallet, fetchActivity };
+export interface CatalogShop {
+  id: string;
+  name: string | null;
+  slug: string | null;
+  ownerHandle: string | null;
+  city: string | null;
+  state: string | null;
+}
+
+export interface CatalogProduct {
+  id: string;
+  shopId: string | null;
+  title: string | null;
+  description: string | null;
+  priceKobo: string;
+  images: string[];
+  city: string | null;
+  state: string | null;
+}
+
+/// Real BuyChat listings and shops from the catalog API. No sample products.
+export async function fetchCatalog(): Promise<{
+  products: CatalogProduct[];
+  shops: CatalogShop[];
+}> {
+  const [p, s] = await Promise.all([
+    getJson<{ products: CatalogProduct[] }>('/api/v1/products'),
+    getJson<{ shops: CatalogShop[] }>('/api/v1/shops'),
+  ]);
+  return { products: p.products ?? [], shops: s.shops ?? [] };
+}
+
+export default { fetchHealth, fetchWallet, fetchActivity, fetchCatalog };

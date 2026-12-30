@@ -15,7 +15,7 @@ import {
   GlobeHemisphereWest,
 } from "@phosphor-icons/react";
 import {
-  SAMPLE_CATALOG,
+
   CATEGORY_LABELS,
   type Product,
   type ProductCategory,
@@ -45,13 +45,12 @@ export default function BrowseSurface() {
   const { account, isConnected, walletClient } = useChain();
   const catalog = useCatalog(account);
   const shopById = useMemo(() => new Map(catalog.shops.map((s) => [s.id, s])), [catalog.shops]);
-  // Real users' products from the indexer; sample catalog only if the indexer
-  // is offline. When a wallet claims by OTP, only its own business shows.
-  const liveProducts = useMemo(
+  // Real listings from the BuyChat catalog API. When a wallet claims by OTP,
+  // only its own business shows. No sample products are ever substituted.
+  const source = useMemo(
     () => catalog.products.map((p) => toProduct(p, p.shopId ? shopById.get(p.shopId) ?? null : null)),
     [catalog.products, shopById],
   );
-  const source = catalog.live && liveProducts.length > 0 ? liveProducts : SAMPLE_CATALOG;
 
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<"all" | ProductCategory>(ALL);
@@ -225,7 +224,7 @@ export default function BrowseSurface() {
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-ink">{catalog.shop.name ?? "Your shop"}</p>
               <p className="mt-0.5 text-xs text-ink-2">
-                {catalog.shop.ownerHandle ? `@${catalog.shop.ownerHandle}` : ""}{catalog.shop.state ? ` · ${catalog.shop.state}` : ""} · {liveProducts.length} live listing{liveProducts.length === 1 ? "" : "s"}, linked to your wallet
+                {catalog.shop.ownerHandle ? `@${catalog.shop.ownerHandle}` : ""}{catalog.shop.state ? ` · ${catalog.shop.state}` : ""} · {source.length} live listing{source.length === 1 ? "" : "s"}, linked to your wallet
               </p>
               {catalog.shop.verificationStatus && catalog.shop.verificationStatus !== "unverified" && (
                 <p className="mt-1 inline-flex items-center gap-1 text-xs text-positive">
@@ -240,8 +239,14 @@ export default function BrowseSurface() {
       {filtered.length === 0 ? (
         <Card className="flex flex-col items-center p-8 text-center">
           <MagnifyingGlass size={26} className="text-ink-2" />
-          <p className="mt-2 text-sm font-medium text-ink">No listings match your filters</p>
-          <p className="mt-1 text-sm text-ink-2">Clear the search or pick another category.</p>
+          <p className="mt-2 text-sm font-medium text-ink">
+            {catalog.live ? "No listings match your filters" : "Listings are unavailable right now"}
+          </p>
+          <p className="mt-1 text-sm text-ink-2">
+            {catalog.live
+              ? "Clear the search or pick another category."
+              : "The catalog service is offline. Try again in a moment."}
+          </p>
           <Button
             size="sm"
             variant="secondary"

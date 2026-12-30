@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import {
@@ -34,6 +34,12 @@ import { truncateAddress, formatNaira, koboToNaira, truncateHash, safeKobo } fro
 import { useWalletBalance, useAgentActivity, type ActivityItem } from "@/lib/useWallet";
 import { useAgentPolicy } from "@/lib/useAgentPolicy";
 import { fetchRestoredByWallet, type RestoredProfile } from "@/lib/restore";
+
+const SignInContext = createContext<{ openSignIn: () => void }>({ openSignIn: () => {} });
+
+export function useSignIn() {
+  return useContext(SignInContext);
+}
 
 export type TabId = "shop" | "stake" | "foodbarn";
 
@@ -85,6 +91,7 @@ export default function AppShell({
   const paused = policy.paused;
 
   return (
+    <SignInContext.Provider value={{ openSignIn: () => setSignInOpen(true) }}>
     <div className="min-h-[100dvh] pb-24 md:pb-0">
       <header className="glass-bar sticky top-0 z-30 border-b border-line">
         <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-4 px-4 sm:px-6">
@@ -326,6 +333,7 @@ export default function AppShell({
         }}
       />
     </div>
+    </SignInContext.Provider>
   );
 }
 

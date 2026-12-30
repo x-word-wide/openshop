@@ -30,9 +30,9 @@ export const RPC_URL = process.env.EXPO_PUBLIC_RPC_URL || "https://sepolia.base.
 
 // Service endpoints. `EXPO_PUBLIC_*` values are inlined at build time and are public.
 // On a physical device `localhost` is the phone itself - use your machine's LAN IP.
-export const INDEXER_URL = process.env.EXPO_PUBLIC_INDEXER_URL || "http://localhost:3007";
-export const MCP_URL = process.env.EXPO_PUBLIC_MCP_URL || "http://localhost:3011/mcp";
-export const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL || "https://openshop.ng";
+export const INDEXER_URL = process.env.EXPO_PUBLIC_INDEXER_URL || "https://buychat.ng";
+export const MCP_URL = process.env.EXPO_PUBLIC_MCP_URL || "https://buychat.ng/mcp";
+export const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL || "https://buychat.ng";
 export const APP_SCHEME = "openshop";
 
 // Deployed addresses. Defaults below = Base Sepolia; scripts/sync-local-addresses.mjs rewrites 

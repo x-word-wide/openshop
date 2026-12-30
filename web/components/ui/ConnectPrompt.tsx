@@ -2,12 +2,13 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { ArrowLeft } from "@phosphor-icons/react";
+import { useSignIn } from "@/components/shell/AppShell";
+import { Button } from "./Button";
 import { Card } from "./Card";
 
-/// Shared connect prompt for standalone pages (wallet, vendor) that live outside the
-/// AppShell header. Shows the branded RainbowKit connect button plus a way home.
+/// Shared sign-in prompt for standalone pages (wallet, vendor) that live outside the
+/// AppShell header. Opens the same sign-in list as the header button.
 export function ConnectPrompt({
   icon,
   title,
@@ -21,6 +22,8 @@ export function ConnectPrompt({
   backHref?: string | null;
   backLabel?: string;
 }) {
+  const { openSignIn } = useSignIn();
+
   return (
     <Card className="p-8 text-center">
       <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-line bg-surface-2/70 text-ink-2">
@@ -29,7 +32,7 @@ export function ConnectPrompt({
       <h1 className="mt-4 text-lg font-semibold tracking-[-0.01em] text-ink">{title}</h1>
       <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-ink-2">{description}</p>
       <div className="mt-5 flex justify-center">
-        <ConnectButton />
+        <Button onClick={openSignIn}>Sign in</Button>
       </div>
       {backHref && (
         <Link

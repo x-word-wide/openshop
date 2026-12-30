@@ -1,10 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
+  Image,
   View,
   Text,
   ScrollView,
   TextInput,
   Pressable,
+  RefreshControl,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -22,30 +24,51 @@ import { StatusDot } from "../../components/ui/StatusDot";
 import { AuroraBackground } from "../../components/AuroraBackground";
 import { GradientButton } from "../../components/GradientButton";
 import { useWallet } from "../../lib/wallet";
-import { nairaToKobo, shortAddress } from "../../contracts";
+import { fetchCatalog, type CatalogProduct, type CatalogShop } from "../../indexer";
+import { shortAddress } from "../../contracts";
 import { type as typeTokens } from "../../lib/design-tokens";
 import { usePalette } from "../../lib/theme";
 import { gridCell, TAB_BAR_HEIGHT, useLayout } from "../../lib/layout";
 import { EmptyState } from "../../components/ui/EmptyState";
 
-type Product = {
-  id: string;
+type Product = CatalogProduct & { seller: string };
+
+const SORTS = ["Newest", "Price: low to high", "Price: high to low", "A to Z"];
+
+function ProductPhoto({
+  uri,
+  title,
+  height,
+  radius,
+  iconSize,
+}: {
+  uri?: string;
   title: string;
-  price: number;
-  seller: string;
-  trust: number;
-};
-
-const PRODUCTS: Product[] = [
-  { id: "1", title: "iPhone 13 Pro", price: 450000, seller: "@techstore", trust: 87 },
-  { id: "2", title: "MacBook Air M2", price: 850000, seller: "@laptopdeals", trust: 92 },
-  { id: "3", title: "Sony WH-1000XM5", price: 180000, seller: "@audiohub", trust: 78 },
-  { id: "4", title: "Samsung Galaxy S24", price: 620000, seller: "@mobilesng", trust: 84 },
-  { id: "5", title: "Anker 737 Power Bank", price: 95000, seller: "@powerlab", trust: 81 },
-  { id: "6", title: "iPad Air 11-inch", price: 720000, seller: "@tabletco", trust: 90 },
-];
-
-const SORTS = ["Newest", "Price: low to high", "Price: high to low", "Most trusted"];
+  height: number;
+  radius: number;
+  iconSize: number;
+}) {
+  if (!uri) {
+    return <ProductHero title={title} height={height} radius={radius} iconSize={iconSize} />;
+  }
+  return (
+    <View
+      style={{
+        height,
+        borderRadius: radius,
+        overflow: "hidden",
+        backgroundColor: "#EDEAE4",
+      }}
+    >
+      <Image
+        source={{ uri }}
+        style={{ width: "100%", height: "100%" }}
+        resizeMode="cover"
+        accessibilityLabel={title}
+      />
+    </View>
+  );
+}
 
 export default function BrowseScreen() {
   const palette = usePalette();
@@ -55,21 +78,79 @@ export default function BrowseScreen() {
   const layout = useLayout();
   const cell = gridCell(layout);
 
+  const [catalog, setCatalog] = useState<{ products: CatalogProduct[]; shops: CatalogShop[] }>({
+    products: [],
+    shops: [],
+  });
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState(SORTS[0]);
   const [filterOpen, setFilterOpen] = useState(false);
   const [selected, setSelected] = useState<Product | null>(null);
 
+  async function load(refresh = false) {
+    if (refresh) setRefreshing(true);
+    else setLoading(true);
+    try {
+      const data = await fetchCatalog();
+      setCatalog(data);
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchCatalog()
+      .then((data) => {
+        if (cancelled) return;
+        setCatalog(data);
+        setFailed(false);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const products = useMemo(() => {
+    const shops = new Map(catalog.shops.map((s) => [s.id, s]));
     const q = query.trim().toLowerCase();
-    let list = PRODUCTS.filter(
-      (p) => !q || p.title.toLowerCase().includes(q) || p.seller.toLowerCase().includes(q),
-    );
-    if (sort === "Price: low to high") list = [...list].sort((a, b) => a.price - b.price);
-    if (sort === "Price: high to low") list = [...list].sort((a, b) => b.price - a.price);
-    if (sort === "Most trusted") list = [...list].sort((a, b) => b.trust - a.trust);
+    let list: Product[] = catalog.products.map((p) => {
+      const shop = p.shopId ? shops.get(p.shopId) : null;
+      return {
+        ...p,
+        seller: shop?.ownerHandle ? `@${shop.ownerHandle}` : shop?.name ?? "BuyChat seller",
+      };
+    });
+    if (q) {
+      list = list.filter(
+        (p) =>
+          (p.title ?? "").toLowerCase().includes(q) ||
+          p.seller.toLowerCase().includes(q) ||
+          (p.description ?? "").toLowerCase().includes(q),
+      );
+    }
+    if (sort === "Price: low to high") {
+      list = [...list].sort((a, b) => Number(BigInt(a.priceKobo) - BigInt(b.priceKobo)));
+    } else if (sort === "Price: high to low") {
+      list = [...list].sort((a, b) => Number(BigInt(b.priceKobo) - BigInt(a.priceKobo)));
+    } else if (sort === "A to Z") {
+      list = [...list].sort((a, b) => (a.title ?? "").localeCompare(b.title ?? ""));
+    }
     return list;
-  }, [query, sort]);
+  }, [catalog, query, sort]);
 
   return (
     <SafeAreaView className="flex-1" style={{ backgroundColor: palette.canvas }} edges={["top"]}>
@@ -87,7 +168,7 @@ export default function BrowseScreen() {
           Browse
         </Text>
         <Text style={{ marginTop: 4, fontSize: 13, color: palette.ink2 }}>
-          Shop with escrow protection
+          Real listings, with escrow protection
         </Text>
 
         {/* Search */}
@@ -107,7 +188,7 @@ export default function BrowseScreen() {
             <TextInput
               value={query}
               onChangeText={setQuery}
-              placeholder="Search products"
+              placeholder="Search products or sellers"
               placeholderTextColor={palette.ink3}
               style={{ flex: 1, marginLeft: 10, fontSize: 15, color: palette.ink }}
               returnKeyType="search"
@@ -142,9 +223,12 @@ export default function BrowseScreen() {
           maxWidth: layout.isTablet ? layout.contentWidth + layout.gutter * 2 : undefined,
           alignSelf: "center",
         }}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={palette.accent} />
+        }
       >
         <Text style={{ fontSize: 11, color: palette.ink3, marginBottom: 12 }}>
-          {products.length} items · {sort}
+          {products.length} listing{products.length === 1 ? "" : "s"} · {sort}
         </Text>
 
         <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" }}>
@@ -156,8 +240,9 @@ export default function BrowseScreen() {
               style={{ width: cell, marginBottom: 22 }}
             >
               <View>
-                <ProductHero
-                  title={product.title}
+                <ProductPhoto
+                  uri={product.images?.[0]}
+                  title={product.title ?? "Listing"}
                   height={Math.round(cell * 1.02)}
                   radius={20}
                   iconSize={56}
@@ -172,14 +257,14 @@ export default function BrowseScreen() {
                   }}
                   numberOfLines={2}
                 >
-                  {product.title}
+                  {product.title ?? "Untitled listing"}
                 </Text>
                 <View style={{ marginTop: 6 }}>
-                  <Money value={nairaToKobo(String(product.price))} size="label" weight="600" />
+                  <Money value={product.priceKobo} size="label" weight="600" />
                 </View>
                 <View className="flex-row items-center mt-1">
                   <CheckCircle size={11} color={palette.healthy} weight="fill" />
-                  <Text style={{ marginLeft: 4, fontSize: 11, color: palette.ink2 }}>
+                  <Text style={{ marginLeft: 4, fontSize: 11, color: palette.ink2 }} numberOfLines={1}>
                     {product.seller}
                   </Text>
                 </View>
@@ -188,11 +273,17 @@ export default function BrowseScreen() {
           ))}
         </View>
 
-        {products.length === 0 ? (
+        {!loading && products.length === 0 ? (
           <EmptyState
             icon={<MagnifyingGlass size={44} color={palette.ink3} weight="duotone" />}
-            title={query ? `Nothing matches “${query}”` : "Nothing listed yet"}
-            body={query ? "Try a shorter search." : "New escrow-protected listings land here."}
+            title={query ? `Nothing matches “${query}”` : failed ? "Listings are offline" : "Nothing listed yet"}
+            body={
+              query
+                ? "Try a shorter search."
+                : failed
+                  ? "The catalog service is down. Pull to try again."
+                  : "New listings land here as sellers publish them."
+            }
             action={query ? { label: "Clear search", onPress: () => setQuery("") } : undefined}
           />
         ) : null}
@@ -242,14 +333,16 @@ export default function BrowseScreen() {
       </Sheet>
 
       {/* Product sheet */}
-      <Sheet
-        visible={Boolean(selected)}
-        onClose={() => setSelected(null)}
-        dismissable
-      >
+      <Sheet visible={Boolean(selected)} onClose={() => setSelected(null)} dismissable>
         {selected ? (
           <View style={{ paddingBottom: Math.max(insets.bottom, 4) }}>
-            <ProductHero title={selected.title} height={200} radius={20} iconSize={72} />
+            <ProductPhoto
+              uri={selected.images?.[0]}
+              title={selected.title ?? "Listing"}
+              height={200}
+              radius={20}
+              iconSize={72}
+            />
             <Text
               style={{
                 marginTop: 16,
@@ -258,16 +351,22 @@ export default function BrowseScreen() {
                 color: palette.ink,
               }}
             >
-              {selected.title}
+              {selected.title ?? "Untitled listing"}
             </Text>
             <View className="flex-row items-center mt-1">
               <CheckCircle size={12} color={palette.healthy} weight="fill" />
               <Text style={{ marginLeft: 5, fontSize: 13, color: palette.ink2 }}>
-                {selected.seller} · trust {selected.trust}
+                {selected.seller}
+                {selected.state ? ` · ${selected.state}` : ""}
               </Text>
             </View>
+            {selected.description ? (
+              <Text style={{ marginTop: 10, fontSize: 13, lineHeight: 19, color: palette.ink2 }}>
+                {selected.description}
+              </Text>
+            ) : null}
             <View className="mt-4">
-              <Money value={nairaToKobo(String(selected.price))} size="title" />
+              <Money value={selected.priceKobo} size="title" />
             </View>
 
             <View className="mt-5 mb-6">
