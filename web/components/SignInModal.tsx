@@ -61,7 +61,15 @@ export default function SignInModal({
 
   // MetaMask is featured directly; every other wallet connector hides behind More.
   const metaMaskConnector = connectors.find((c) => c.id === "metaMask" || c.name === "MetaMask");
-  const otherWallets = connectors.filter((c) => c !== metaMaskConnector);
+  // RainbowKit exposes several WalletConnect variants with the same display name.
+  // Show one row per distinct wallet instead of repeating "WalletConnect" three times.
+  const otherWallets = Array.from(
+    new Map(
+      connectors
+        .filter((c) => c !== metaMaskConnector)
+        .map((c) => [c.name.replace(/\s*Wallet$/i, ""), c]),
+    ).values(),
+  );
 
   const onConnectWallet = (connector: (typeof connectors)[number]) =>
     run(`wallet-${connector.id}`, async () => {
@@ -436,8 +444,12 @@ export default function SignInModal({
                 <Wallet size={17} weight="duotone" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block leading-tight">Sign in with {connector.name}</span>
-                <span className="mt-0.5 block truncate text-[10px] font-normal leading-tight text-ink-2">Wallet</span>
+                <span className="block leading-tight">
+                  Sign in with {connector.name.replace(/\s*Wallet$/i, "")}
+                </span>
+                <span className="mt-0.5 block truncate text-[10px] font-normal leading-tight text-ink-2">
+                  Wallet option
+                </span>
               </span>
               <CheckCircle size={15} weight="fill" className="shrink-0 text-positive" />
             </button>
