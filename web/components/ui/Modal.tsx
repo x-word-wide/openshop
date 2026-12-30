@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { X } from "@phosphor-icons/react";
 
@@ -92,7 +93,11 @@ export function Modal({
     xl: "sm:max-w-2xl",
   }[size];
 
-  return (
+  // Portal to body so dialogs sit above the fixed mobile bottom nav (which has
+  // its own root-level stacking context) and are never covered by it.
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
@@ -120,7 +125,7 @@ export function Modal({
                 ? { duration: 0 }
                 : { type: "spring", stiffness: 420, damping: 32, mass: 0.8 }
             }
-            className={`relative z-10 max-h-[92dvh] w-full overflow-y-auto rounded-t-[26px] border border-line bg-surface p-5 text-ink shadow-[var(--shadow-float)] sm:rounded-[22px] sm:p-6 ${maxWidth}`}
+            className={`relative z-10 max-h-[92dvh] w-full overflow-y-auto rounded-t-[26px] border border-line bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink shadow-[var(--shadow-float)] sm:rounded-[22px] sm:p-6 ${maxWidth}`}
           >
             <div
               className={`flex items-start justify-between gap-4 ${
@@ -165,6 +170,7 @@ export function Modal({
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }
