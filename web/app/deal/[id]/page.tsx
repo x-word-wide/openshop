@@ -1,17 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import type { Hex } from "viem";
 import { Warning, ArrowLeft, NotePencil, ArrowDown, Gavel, ArrowClockwise } from "@phosphor-icons/react";
-import Link from "next/link";
 import { toast } from "sonner";
 import { escrowAbi, CONTRACTS } from "@/lib/contracts";
 import { useChain } from "@/lib/useChain";
 import { formatNaira } from "@/lib/money-format";
 import { buildTimeline, availableActions, type DealSnapshot, type DealStatus } from "@/lib/deal-timeline";
 import { Card, CardHeader } from "@/components/ui/Card";
-import { Button } from "@/components/ui/Button";
+import { Button, LinkButton } from "@/components/ui/Button";
 import { StatusPill, type StatusIcon } from "@/components/ui/StatusPill";
 import { MoneyState, phaseOfStatus } from "@/components/ui/MoneyState";
 import { DealTimeline } from "@/components/deal/DealTimeline";
@@ -361,18 +361,14 @@ export default function DealPage() {
                 </Button>
               )}
               {actions.includes("raise-dispute") && (
-                <Link href={`/deal/${id}/dispute`}>
-                  <Button variant="danger" size="sm" disabled={busy}>
+                <LinkButton href={`/deal/${id}/dispute`} variant="danger" size="sm" disabled={busy}>
                     <Gavel size={14} /> Raise dispute
-                  </Button>
-                </Link>
+                  </LinkButton>
               )}
               {snap.status === 2 && (
-                <Link href={`/deal/${id}/dispute`}>
-                  <Button variant="secondary" size="sm">
+                <LinkButton href={`/deal/${id}/dispute`} variant="secondary" size="sm">
                     <Gavel size={14} /> View dispute
-                  </Button>
-                </Link>
+                  </LinkButton>
               )}
               {actions.includes("release-holdback") && (
                 <Button
@@ -385,11 +381,9 @@ export default function DealPage() {
                 </Button>
               )}
               {actions.includes("raise-post-dispute") && (
-                <Link href={`/deal/${id}/dispute`}>
-                  <Button variant="danger" size="sm" disabled={busy}>
+                <LinkButton href={`/deal/${id}/dispute`} variant="danger" size="sm" disabled={busy}>
                     <Gavel size={14} /> Dispute holdback
-                  </Button>
-                </Link>
+                  </LinkButton>
               )}
               {canClaimRefund && (
                 <Button

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import {
@@ -24,7 +24,7 @@ import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useAccount } from "wagmi";
 import { toast } from "sonner";
 import ThemeToggle from "@/components/ThemeToggle";
-import SignInModal from "@/components/SignInModal";
+import { useSignIn } from "@/components/shell/SignInProvider";
 import { NotificationBell } from "@/components/NotificationBell";
 import { SettingsModal } from "@/components/shell/SettingsModal";
 import { FundModal } from "@/components/shell/FundModal";
@@ -34,12 +34,6 @@ import { truncateAddress, formatNaira, koboToNaira, truncateHash, safeKobo } fro
 import { useWalletBalance, useAgentActivity, type ActivityItem } from "@/lib/useWallet";
 import { useAgentPolicy } from "@/lib/useAgentPolicy";
 import { fetchRestoredByWallet, type RestoredProfile } from "@/lib/restore";
-
-const SignInContext = createContext<{ openSignIn: () => void }>({ openSignIn: () => {} });
-
-export function useSignIn() {
-  return useContext(SignInContext);
-}
 
 export type TabId = "shop" | "stake" | "foodbarn";
 
@@ -62,7 +56,7 @@ export default function AppShell({
   children: React.ReactNode;
 }) {
   const { address, isConnected } = useAccount();
-  const [signInOpen, setSignInOpen] = useState(false);
+  const { openSignIn } = useSignIn();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [fundOpen, setFundOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -91,7 +85,6 @@ export default function AppShell({
   const paused = policy.paused;
 
   return (
-    <SignInContext.Provider value={{ openSignIn: () => setSignInOpen(true) }}>
     <div className="min-h-[100dvh] pb-24 md:pb-0">
       <header className="glass-bar sticky top-0 z-30 border-b border-line">
         <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-4 px-4 sm:px-6">
@@ -169,7 +162,7 @@ export default function AppShell({
                 <ConnectButton showBalance={false} accountStatus="avatar" chainStatus="none" />
               </div>
             ) : (
-              <Button size="sm" onClick={() => setSignInOpen(true)}>
+              <Button size="sm" onClick={() => openSignIn()}>
                 Sign in
               </Button>
             )}
@@ -239,7 +232,7 @@ export default function AppShell({
           ) : (
             <button
               type="button"
-              onClick={() => setSignInOpen(true)}
+              onClick={() => openSignIn()}
               className="text-xs text-ink-2 underline decoration-line underline-offset-2 transition-colors hover:text-ink"
             >
               Sign in to see your balance
@@ -284,12 +277,12 @@ export default function AppShell({
         </aside>
       </div>
 
-      {/* Mobile bottom nav: all four surfaces + wallet shortcut */}
+      {/* Mobile bottom nav: three surfaces + wallet shortcut */}
       <nav
         aria-label="Primary"
         className="glass-bar fixed inset-x-0 bottom-0 z-30 border-t border-line pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        <div className="mx-auto flex max-w-lg items-stretch">
+        <div className="mx-auto flex min-h-[58px] max-w-lg items-stretch">
           {TABS.map((t) => {
             const Icon = t.icon;
             const isActive = active === t.id;
@@ -299,26 +292,26 @@ export default function AppShell({
                 type="button"
                 onClick={() => onTab(t.id)}
                 aria-current={isActive ? "page" : undefined}
-                className={`flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[10px] font-semibold transition-colors ${
-                  isActive ? "text-accent" : "text-ink-2"
+                className={`relative flex flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-[11px] font-semibold transition-colors ${
+                  isActive ? "text-accent" : "text-ink-2 hover:text-ink"
                 }`}
               >
-                <Icon size={20} weight={isActive ? "fill" : "regular"} />
+                {isActive && <span className="absolute inset-x-4 top-0 h-0.5 rounded-b-full bg-accent" />}
+                <Icon size={21} weight={isActive ? "fill" : "regular"} />
                 {t.label}
               </button>
             );
           })}
           <Link
             href="/wallet"
-            className="flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[10px] font-semibold text-ink-2 transition-colors hover:text-accent"
+            className="flex flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-[11px] font-semibold text-ink-2 transition-colors hover:text-accent"
           >
-            <Wallet size={20} />
+            <Wallet size={21} />
             Wallet
           </Link>
         </div>
       </nav>
 
-      <SignInModal open={signInOpen} onClose={() => setSignInOpen(false)} />
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <FundModal open={fundOpen} onClose={() => setFundOpen(false)} />
       <ReviewModal
@@ -333,7 +326,6 @@ export default function AppShell({
         }}
       />
     </div>
-    </SignInContext.Provider>
   );
 }
 

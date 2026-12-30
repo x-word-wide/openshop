@@ -163,6 +163,21 @@ export function handle(req, res) {
     return send(res, 200, { product, shop: shop ?? null });
   }
 
+  if (req.method === 'GET' && path === '/api/v1/categories') {
+    const catalog = loadCatalog();
+    const counts = new Map();
+    for (const p of catalog?.products ?? []) {
+      if (!p.categoryName) continue;
+      counts.set(p.categoryName, (counts.get(p.categoryName) ?? 0) + 1);
+    }
+    const categories = Array.from(counts, ([name, count]) => ({
+      name,
+      slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      count,
+    })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+    return send(res, 200, { categories, count: categories.length });
+  }
+
   return send(res, 404, { error: 'not found' });
 }
 

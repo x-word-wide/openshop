@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   Warning,
 } from "@phosphor-icons/react";
-import { useSignIn } from "@/components/shell/AppShell";
+import { useSignIn } from "@/components/shell/SignInProvider";
 import { escrowAbi, CONTRACTS } from "@/lib/contracts";
 import { useChain } from "@/lib/useChain";
 import { formatNaira, truncateAddress, truncateHash } from "@/lib/money-format";

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { AuthRedirectHandler } from "@/components/AuthRedirectHandler";
+import { SignInProvider } from "@/components/shell/SignInProvider";
 import { Toaster } from "@/components/ui/Toaster";
 
 // WalletConnect/RainbowKit touch indexedDB + localStorage at module init (via pino/idb-keyval), 
@@ -18,8 +19,10 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <WalletProviders>
-        <AuthRedirectHandler />
-        {children}
+        <SignInProvider>
+          <AuthRedirectHandler />
+          {children}
+        </SignInProvider>
         <Toaster />
       </WalletProviders>
     </QueryClientProvider>

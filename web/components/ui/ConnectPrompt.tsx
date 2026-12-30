@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "@phosphor-icons/react";
-import { useSignIn } from "@/components/shell/AppShell";
+import { useSignIn } from "@/components/shell/SignInProvider";
 import { Button } from "./Button";
 import { Card } from "./Card";
 

@@ -7,7 +7,7 @@ import { useVendor, useVendorAddress, type VendorDeal } from "@/lib/useVendor";
 import { formatNaira, truncateAddress, truncateHash } from "@/lib/money-format";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { ConnectPrompt } from "@/components/ui/ConnectPrompt";
-import { Button } from "@/components/ui/Button";
+import { Button, LinkButton } from "@/components/ui/Button";
 import { StatusPill, type StatusIcon } from "@/components/ui/StatusPill";
 
 /// Vendor dashboard (BuyChat 3.0 plan P2 §6): revenue, orders, and deal list.
@@ -38,16 +38,12 @@ export default function VendorPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Link href="/vendor/products">
-            <Button variant="secondary" size="sm">
+          <LinkButton href="/vendor/products" variant="secondary" size="sm">
               <Storefront size={14} /> Products
-            </Button>
-          </Link>
-          <Link href="/vendor/earnings">
-            <Button variant="secondary" size="sm">
+            </LinkButton>
+          <LinkButton href="/vendor/earnings" variant="secondary" size="sm">
               <Coins size={14} /> Earnings <ArrowUpRight size={13} />
-            </Button>
-          </Link>
+            </LinkButton>
         </div>
       </div>
 
@@ -130,16 +126,12 @@ export default function VendorPage() {
           </Card>
 
           <div className="flex flex-wrap gap-2">
-            <Link href="/vendor/products">
-              <Button variant="secondary" size="sm">
+            <LinkButton href="/vendor/products" variant="secondary" size="sm">
                 <Storefront size={14} /> Manage products
-              </Button>
-            </Link>
-            <Link href="/vendor/earnings">
-              <Button variant="secondary" size="sm">
+              </LinkButton>
+            <LinkButton href="/vendor/earnings" variant="secondary" size="sm">
                 <Coins size={14} /> Earnings &amp; withdrawals
-              </Button>
-            </Link>
+              </LinkButton>
           </div>
         </div>
       )}

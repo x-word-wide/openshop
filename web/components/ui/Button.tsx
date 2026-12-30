@@ -1,4 +1,5 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import Link from "next/link";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "positive" | "brand" | "gold";
 type Size = "sm" | "md" | "lg";
@@ -51,6 +52,38 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ),
 );
 Button.displayName = "Button";
+
+/// A styled navigation link with Button visuals. Avoids nesting a <button> inside
+/// an <a> (invalid HTML) and honours `disabled` so busy actions cannot navigate.
+export function LinkButton({
+  href,
+  variant = "primary",
+  size = "md",
+  className = "",
+  disabled = false,
+  children,
+  onClick,
+  ...rest
+}: Omit<ButtonProps, "type" | "disabled"> & {
+  href: string;
+  disabled?: boolean;
+  onClick?: React.MouseEventHandler<HTMLAnchorElement>;
+}) {
+  const classes = `inline-flex select-none items-center justify-center whitespace-nowrap font-semibold tracking-[-0.01em] transition-all duration-200 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${variantClasses[variant]} ${sizeClasses[size]} ${disabled ? "pointer-events-none opacity-45" : ""} ${className}`;
+  if (disabled) {
+    return <span aria-disabled="true" className={classes}>{children}</span>;
+  }
+  return (
+    <Link
+      href={href}
+      onClick={onClick}
+      className={classes}
+      {...(rest as React.AnchorHTMLAttributes<HTMLAnchorElement>)}
+    >
+      {children}
+    </Link>
+  );
+}
 
 /// Compact icon-only button with an accessible label. Uses the same focus + press
 /// behaviour as Button so header controls feel consistent.

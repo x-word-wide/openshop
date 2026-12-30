@@ -7,7 +7,7 @@ import { useVendor, useVendorAddress } from "@/lib/useVendor";
 import { useWalletBalance } from "@/lib/useWallet";
 import { formatNaira, truncateHash } from "@/lib/money-format";
 import { Card, CardHeader } from "@/components/ui/Card";
-import { Button } from "@/components/ui/Button";
+import { Button, LinkButton } from "@/components/ui/Button";
 import { ConnectPrompt } from "@/components/ui/ConnectPrompt";
 
 /// Vendor earnings (BuyChat 3.0 plan P2 §6): revenue released on-chain, the transaction
@@ -72,11 +72,9 @@ export default function VendorEarningsPage() {
               </p>
             )}
             <div className="mt-4">
-              <Link href="/wallet">
-                <Button variant="brand" size="sm">
+              <LinkButton href="/wallet" variant="brand" size="sm">
                   <ArrowDown size={15} /> Withdraw on-chain
-                </Button>
-              </Link>
+                </LinkButton>
             </div>
           </Card>
 

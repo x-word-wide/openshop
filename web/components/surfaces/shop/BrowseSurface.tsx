@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import { toast } from "sonner";
 import {
   MagnifyingGlass,
@@ -26,7 +25,7 @@ import { useChain } from "@/lib/useChain";
 import { publishStorefront, toStorefrontEntry } from "@/lib/storefront";
 import { parseNairaKobo, errorText } from "@/lib/validate";
 import { useCatalog, toProduct } from "@/lib/useCatalog";
-import { Button } from "@/components/ui/Button";
+import { Button, LinkButton } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Field, Input, Select } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
@@ -447,11 +446,9 @@ function ProductActionModal({
           <Button variant="secondary" size="sm" onClick={onClose}>
             Close
           </Button>
-          <Link href="/deal/new" onClick={onClose}>
-            <Button size="sm" variant="brand">
+          <LinkButton href="/deal/new" onClick={onClose} size="sm" variant="brand">
               Open deal builder <ArrowRight size={14} />
-            </Button>
-          </Link>
+            </LinkButton>
         </>
       }
     >

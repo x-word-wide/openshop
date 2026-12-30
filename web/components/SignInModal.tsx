@@ -186,6 +186,9 @@ export default function SignInModal({
       await startAppleSignIn(); // navigates away on success
     });
 
+  const onUnavailable = (label: string) =>
+    toast.error(`${label} sign-in isn’t set up on this server yet.`);
+
   // Telegram Login Widget callback (global - the widget script calls it by name).
   const telegramWidgetRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -343,6 +346,7 @@ export default function SignInModal({
       wired: providers?.otp ?? false,
       note: providers && !providers.otp ? "Not configured yet" : undefined,
       onClick: () => {
+        if (!providers?.otp) return onUnavailable("Email");
         resetOtp();
         setOtpChannel("email");
       },
@@ -354,6 +358,7 @@ export default function SignInModal({
       wired: providers?.otp ?? false,
       note: providers && !providers.otp ? "Not configured yet" : undefined,
       onClick: () => {
+        if (!providers?.otp) return onUnavailable("Phone");
         resetOtp();
         setOtpChannel("phone");
       },
@@ -383,6 +388,10 @@ export default function SignInModal({
           <span className="font-mono">services/</span>.
         </p>
       )}
+
+      <p className="mt-4 mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-2">
+        Sign in with a wallet
+      </p>
 
       {/* Featured: MetaMask directly - other wallets hide behind More. */}
       <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-accent/45 bg-accent/10 px-3 py-2 text-left text-sm font-medium text-ink transition-all hover:bg-accent/15">
@@ -436,7 +445,13 @@ export default function SignInModal({
         </div>
       )}
 
-      <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="my-4 flex items-center gap-3 text-[11px] font-medium text-ink-2">
+        <span className="h-px flex-1 bg-line" />
+        <span>or another way</span>
+        <span className="h-px flex-1 bg-line" />
+      </div>
+
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {methods.map((m) => {
           const Icon = m.icon;
           // Telegram: when configured, render the official Login Widget (it renders its
@@ -450,14 +465,18 @@ export default function SignInModal({
               />
             );
           }
-          const disabled = !m.wired || busy !== null;
+          const disabled = busy !== null;
           const active = otpChannel === m.id;
           return (
             <button
               key={m.id}
               type="button"
               disabled={disabled}
-              onClick={m.onClick}
+              onClick={() =>
+                m.onClick
+                  ? m.onClick()
+                  : onUnavailable(m.label)
+              }
               aria-pressed={active || undefined}
               className={`flex min-h-11 items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-sm font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-55 ${
                 active
@@ -477,11 +496,6 @@ export default function SignInModal({
                 )}
               </span>
               {m.wired && <CheckCircle size={15} weight="fill" className="shrink-0 text-positive" />}
-              {!m.wired && (
-                <span className="shrink-0 rounded-full border border-line px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-ink-2">
-                  Soon
-                </span>
-              )}
             </button>
           );
         })}
