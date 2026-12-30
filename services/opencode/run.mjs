@@ -21,7 +21,10 @@ const model = process.env.OPENCODE_MODEL_ID
   ? { id: process.env.OPENCODE_MODEL_ID, providerID: process.env.OPENCODE_PROVIDER_ID ?? "opencode" }
   : undefined;
 
-const host = await createHost({ config: process.env.OPENCODE_CONFIG ? JSON.parse(process.env.OPENCODE_CONFIG) : undefined });
+const host = await createHost({
+  config: process.env.OPENCODE_CONFIG ? JSON.parse(process.env.OPENCODE_CONFIG) : undefined,
+  instructions: [new URL("./instructions.md", import.meta.url).pathname],
+});
 try {
   const session = await createSession(host, { directory: process.env.OPENCODE_DIRECTORY ?? process.cwd(), model });
   console.log("session:", session.id);

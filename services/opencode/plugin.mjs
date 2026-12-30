@@ -5,6 +5,8 @@ import { Plugin } from "@opencode/plugin";
 import { TOOLS, callTool } from "../mcp/server.mjs";
 import { createSecurityGate, createFileAuditLog } from "../mcp/security-gate.mjs";
 import { AgreementSession } from "../chat/tools.mjs";
+import { ListingStore } from "../chat/listings.mjs";
+import { NegotiationStore } from "../chat/offers.mjs";
 import { resolveHandle as defaultResolveHandle } from "../chat/resolve.mjs";
 import { readAgreement as defaultReadAgreement } from "../chat/chain.mjs";
 
@@ -12,11 +14,13 @@ function jsonSafe(value) {
   return JSON.parse(JSON.stringify(value, (_k, v) => (typeof v === "bigint" ? v.toString() : v)));
 }
 
-export function openShopPlugin({ session, gate } = {}) {
+export function openShopPlugin({ session, gate, listings, offers } = {}) {
   const deps = {
     session: session ?? new AgreementSession(),
     resolveHandle: defaultResolveHandle,
     getAgreement: (id) => defaultReadAgreement(id),
+    listings: listings ?? new ListingStore(),
+    offers: offers ?? new NegotiationStore(),
     gate: gate ?? createSecurityGate({ auditLog: createFileAuditLog(process.env.MCP_AUDIT_LOG ?? new URL("../mcp/audit.jsonl", import.meta.url).pathname) }),
   };
   return Plugin.define({

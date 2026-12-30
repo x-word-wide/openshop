@@ -4,10 +4,12 @@
 import { OpenCode } from "@opencode/sdk";
 import { openShopPlugin } from "./plugin.mjs";
 
-export async function createHost({ directory, config, pluginDeps } = {}) {
+export async function createHost({ directory, config, pluginDeps, instructions } = {}) {
+  const cfg = { ...(config ?? {}) };
+  if (instructions) cfg.instructions = instructions;
   return OpenCode.create({
     plugins: [openShopPlugin(pluginDeps)],
-    ...(config ? { config: { content: JSON.stringify(config) } } : {}),
+    ...(Object.keys(cfg).length ? { config: { content: JSON.stringify(cfg) } } : {}),
     log: {
       level: process.env.OPENCODE_LOG_LEVEL ?? "warn",
       emit: (entry) => console.error(entry.message, entry.attributes, entry.cause),

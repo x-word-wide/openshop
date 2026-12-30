@@ -20,6 +20,19 @@ import {
 } from '../chat/tools.mjs';
 import { resolveHandle as defaultResolveHandle } from '../chat/resolve.mjs';
 import { readAgreement as defaultReadAgreement } from '../chat/chain.mjs';
+import { ListingStore } from '../chat/listings.mjs';
+import { NegotiationStore } from '../chat/offers.mjs';
+import {
+  buildRaiseDisputeRequest,
+  buildResolveDisputeRequest,
+  buildClaimRefundRequest,
+  buildReleaseHoldbackRequest,
+  buildCancelUnfundedRequest,
+  buildApproveMilestoneRequest,
+  buildAutoReleaseRequest,
+  buildRaisePostCompletionDisputeRequest,
+  buildResolvePostCompletionDisputeRequest,
+} from '../chat/disputes.mjs';
 
 const TOOLS = [
   {
@@ -125,6 +138,233 @@ const TOOLS = [
       'Read the deterministic agreement limits and money rules the tools enforce (kobo integers, fee ceiling, milestone count, dispute window).',
     inputSchema: { type: 'object', properties: {} },
   },
+  // ---- Listing (seller-controlled, price locked once active) ----
+  {
+    name: 'openshop_create_listing',
+    description:
+      'Create a listing: title, price (kobo, >0), kind, terms. One active listing per (seller, title). Price is locked once active.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sellerHandle: { type: 'string' },
+        title: { type: 'string' },
+        priceKobo: { type: 'string', description: 'Kobo integer string, e.g. "5000000" for ₦50,000' },
+        kind: { type: 'string', enum: DEAL_KINDS },
+        terms: { type: 'string', description: 'Optional listing terms' },
+      },
+      required: ['sellerHandle', 'title', 'priceKobo'],
+    },
+  },
+  {
+    name: 'openshop_list_listings',
+    description: 'List listings, optionally filtered by sellerHandle or status.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sellerHandle: { type: 'string' },
+        status: { type: 'string', enum: ['active', 'unlisted', 'sold'] },
+      },
+    },
+  },
+  {
+    name: 'openshop_get_listing',
+    description: 'Get one listing by id (price, seller, kind, status).',
+    inputSchema: { type: 'object', properties: { listingId: { type: 'string' } }, required: ['listingId'] },
+  },
+  {
+    name: 'openshop_unlist',
+    description: 'Unlist a listing. Only the listing seller; only while active.',
+    inputSchema: {
+      type: 'object',
+      properties: { listingId: { type: 'string' }, sellerHandle: { type: 'string' } },
+      required: ['listingId', 'sellerHandle'],
+    },
+  },
+  // ---- Buying (prepare step: price read from the stored listing, never the model) ----
+  {
+    name: 'openshop_buy_listing',
+    description:
+      'Buy an active listing at its stored price. Returns a single-use confirmToken — NOT a transaction. Show the summary, then call openshop_confirm_agreement.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        listingId: { type: 'string' },
+        buyerHandle: { type: 'string' },
+        addresses: {
+          type: 'object',
+          properties: { buyerAddress: { type: 'string' }, sellerAddress: { type: 'string' } },
+          description: 'Resolve @handles with openshop_resolve_handle if not already known',
+        },
+      },
+      required: ['listingId', 'buyerHandle'],
+    },
+  },
+  // ---- Negotiation (offers, counters, accept/reject) ----
+  {
+    name: 'openshop_propose_offer',
+    description: 'Propose a price on a listing. One pending offer per buyer per listing; price must be >0 and <= listing price.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        listingId: { type: 'string' },
+        buyerHandle: { type: 'string' },
+        sellerHandle: { type: 'string' },
+        priceKobo: { type: 'string', description: 'Kobo integer string' },
+      },
+      required: ['listingId', 'buyerHandle', 'sellerHandle', 'priceKobo'],
+    },
+  },
+  {
+    name: 'openshop_counter_offer',
+    description: 'Counter a pending offer. Only the other party (relative to the last actor), and the price must change and stay <= listing price.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        offerId: { type: 'string' },
+        byHandle: { type: 'string', description: 'The countering party (buyer or seller)' },
+        priceKobo: { type: 'string', description: 'Kobo integer string' },
+        maxPriceKobo: { type: 'string', description: 'Optional ceiling; defaults to the listing price' },
+      },
+      required: ['offerId', 'byHandle', 'priceKobo'],
+    },
+  },
+  {
+    name: 'openshop_accept_offer',
+    description: 'Accept a pending offer (seller only). Prepares an agreement at the negotiated price and returns a confirmToken.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        offerId: { type: 'string' },
+        sellerHandle: { type: 'string' },
+        addresses: {
+          type: 'object',
+          properties: { buyerAddress: { type: 'string' }, sellerAddress: { type: 'string' } },
+        },
+      },
+      required: ['offerId', 'sellerHandle'],
+    },
+  },
+  {
+    name: 'openshop_reject_offer',
+    description: 'Reject a pending offer (seller only).',
+    inputSchema: {
+      type: 'object',
+      properties: { offerId: { type: 'string' }, sellerHandle: { type: 'string' } },
+      required: ['offerId', 'sellerHandle'],
+    },
+  },
+  {
+    name: 'openshop_get_offer',
+    description: 'Get one offer by id (parties, price, status, expiry).',
+    inputSchema: { type: 'object', properties: { offerId: { type: 'string' } }, required: ['offerId'] },
+  },
+  // ---- Disputes (money: confirmed:true required by the gate) ----
+  {
+    name: 'openshop_raise_dispute',
+    description: 'Build the sign-ready raiseDispute call (agreementId + keccak256 reasonHash). Sign with the buyer or seller wallet.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        agreementId: { type: 'string' },
+        reason: { type: 'string', description: 'Dispute reason — hashed with keccak256' },
+        confirmed: { type: 'boolean', description: 'Must be true after explicit human approval' },
+      },
+      required: ['agreementId', 'reason', 'confirmed'],
+    },
+  },
+  {
+    name: 'openshop_resolve_dispute',
+    description: 'Build the sign-ready resolveDispute call (agreementId + buyerWins). Only the UMA oracle callback may resolve.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        agreementId: { type: 'string' },
+        buyerWins: { type: 'boolean' },
+        confirmed: { type: 'boolean' },
+      },
+      required: ['agreementId', 'buyerWins', 'confirmed'],
+    },
+  },
+  {
+    name: 'openshop_claim_refund',
+    description: 'Build the sign-ready claimRefund call. Permissionless relay after a buyer-wins dispute; second call reverts.',
+    inputSchema: {
+      type: 'object',
+      properties: { agreementId: { type: 'string' }, confirmed: { type: 'boolean' } },
+      required: ['agreementId', 'confirmed'],
+    },
+  },
+  {
+    name: 'openshop_release_holdback',
+    description: 'Build the sign-ready releaseHoldback call (post-completion window).',
+    inputSchema: {
+      type: 'object',
+      properties: { agreementId: { type: 'string' }, confirmed: { type: 'boolean' } },
+      required: ['agreementId', 'confirmed'],
+    },
+  },
+  {
+    name: 'openshop_cancel_unfunded',
+    description: 'Build the sign-ready cancelUnfunded call. Sweeps a never-funded agreement past unfundedTtl; terminal CANCELLED.',
+    inputSchema: {
+      type: 'object',
+      properties: { agreementId: { type: 'string' }, confirmed: { type: 'boolean' } },
+      required: ['agreementId', 'confirmed'],
+    },
+  },
+  {
+    name: 'openshop_approve_milestone',
+    description: 'Build the sign-ready approveMilestone call (agreementId, seq, proof bytes). Buyer or policy agent only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        agreementId: { type: 'string' },
+        seq: { type: 'integer', description: 'Milestone index' },
+        proof: { type: 'string', description: 'Proof payload bytes (0x-prefixed), defaults to 0x' },
+        confirmed: { type: 'boolean' },
+      },
+      required: ['agreementId', 'seq', 'confirmed'],
+    },
+  },
+  {
+    name: 'openshop_auto_release',
+    description: 'Build the sign-ready autoReleaseAfterWindow call (agreementId, seq). Only works after autoReleaseAt passes.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        agreementId: { type: 'string' },
+        seq: { type: 'integer' },
+        confirmed: { type: 'boolean' },
+      },
+      required: ['agreementId', 'seq', 'confirmed'],
+    },
+  },
+  {
+    name: 'openshop_raise_post_completion_dispute',
+    description: 'Build the sign-ready raisePostCompletionDispute call (agreementId + reasonHash). Against the holdback only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        agreementId: { type: 'string' },
+        reason: { type: 'string' },
+        confirmed: { type: 'boolean' },
+      },
+      required: ['agreementId', 'reason', 'confirmed'],
+    },
+  },
+  {
+    name: 'openshop_resolve_post_completion_dispute',
+    description: 'Build the sign-ready resolvePostCompletionDispute call (agreementId + ruling uint8 in {0,1,2}). Oracle callback only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        agreementId: { type: 'string' },
+        ruling: { type: 'integer', description: '0=buyer, 1=seller, 2=split' },
+        confirmed: { type: 'boolean' },
+      },
+      required: ['agreementId', 'ruling', 'confirmed'],
+    },
+  },
 ];
 
 function policySummary() {
@@ -140,7 +380,15 @@ function policySummary() {
   };
 }
 
-function callTool(name, args = {}, deps) {
+function callTool(name, args = {}, deps = {}) {
+  deps = {
+    session: defaultSession,
+    resolveHandle: defaultResolveHandle,
+    getAgreement: (id) => defaultReadAgreement(id),
+    listings: new ListingStore(),
+    offers: new NegotiationStore(),
+    ...deps,
+  };
   switch (name) {
     case 'discover_agents':
       return discover(args.query ?? '');
@@ -166,6 +414,105 @@ function callTool(name, args = {}, deps) {
       return Promise.resolve(deps.resolveHandle(args.handle));
     case 'openshop_get_policy':
       return policySummary();
+    // ---- Listing ----
+    case 'openshop_create_listing':
+      return deps.listings.create(args);
+    case 'openshop_list_listings':
+      return deps.listings.list(args);
+    case 'openshop_get_listing':
+      return deps.listings.get(args.listingId);
+    case 'openshop_unlist':
+      return deps.listings.unlist({ id: args.listingId, sellerHandle: args.sellerHandle });
+    // ---- Buying: price read from the stored listing, never from the model ----
+    case 'openshop_buy_listing': {
+      const listing = deps.listings.get(args.listingId);
+      if (listing.status !== 'active') {
+        throw new ToolError('not_active', `listing ${listing.id} is ${listing.status}`, { listingId: listing.id });
+      }
+      const buyer = String(args.buyerHandle ?? '').replace(/^@+/, '').toLowerCase();
+      if (!buyer || buyer === listing.sellerHandle) {
+        throw new ToolError('same_party', 'buyer and seller must be different', { field: 'buyerHandle' });
+      }
+      const prepared = deps.session.prepare({
+        draft: {
+          kind: listing.kind,
+          buyerHandle: buyer,
+          sellerHandle: listing.sellerHandle,
+          amountKobo: listing.priceKobo,
+          milestones: [listing.priceKobo],
+          feeBps: DEFAULT_FEE_BPS,
+          disputeWindowDays: DEFAULT_DISPUTE_WINDOW_DAYS,
+          terms: listing.terms,
+        },
+        addresses: args.addresses ?? {},
+        preparedBy: buyer,
+      });
+      deps.listings.markSold(listing.id);
+      return prepared;
+    }
+    // ---- Negotiation ----
+    case 'openshop_propose_offer': {
+      const listing = deps.listings.get(args.listingId);
+      if (listing.status !== 'active') {
+        throw new ToolError('not_active', `listing ${listing.id} is ${listing.status}`, { listingId: listing.id });
+      }
+      const price = typeof args.priceKobo === 'number' ? String(args.priceKobo) : String(args.priceKobo ?? '');
+      if (/^[0-9]+$/.test(price) && BigInt(price) > BigInt(listing.priceKobo)) {
+        throw new ToolError('above_listing', `offer ${price} exceeds listing price ${listing.priceKobo}`, { field: 'priceKobo' });
+      }
+      return deps.offers.propose({ ...args, sellerHandle: listing.sellerHandle });
+    }
+    case 'openshop_counter_offer': {
+      let maxPriceKobo = args.maxPriceKobo;
+      if (maxPriceKobo == null) {
+        const offer = deps.offers.get(args.offerId);
+        maxPriceKobo = deps.listings.get(offer.listingId)?.priceKobo;
+      }
+      return deps.offers.counter({ ...args, maxPriceKobo });
+    }
+    case 'openshop_accept_offer': {
+      const accepted = deps.offers.accept({ offerId: args.offerId, sellerHandle: args.sellerHandle });
+      const listing = deps.listings.get(accepted.listingId);
+      const prepared = deps.session.prepare({
+        draft: {
+          kind: listing.kind,
+          buyerHandle: accepted.buyerHandle,
+          sellerHandle: accepted.sellerHandle,
+          amountKobo: accepted.priceKobo,
+          milestones: [accepted.priceKobo],
+          feeBps: DEFAULT_FEE_BPS,
+          disputeWindowDays: DEFAULT_DISPUTE_WINDOW_DAYS,
+          terms: listing.terms,
+        },
+        addresses: args.addresses ?? {},
+        preparedBy: accepted.sellerHandle,
+      });
+      if (listing.status === 'active') deps.listings.markSold(listing.id);
+      return prepared;
+    }
+    case 'openshop_reject_offer':
+      return deps.offers.reject({ offerId: args.offerId, sellerHandle: args.sellerHandle });
+    case 'openshop_get_offer':
+      return deps.offers.get(args.offerId);
+    // ---- Disputes ----
+    case 'openshop_raise_dispute':
+      return buildRaiseDisputeRequest(args);
+    case 'openshop_resolve_dispute':
+      return buildResolveDisputeRequest(args);
+    case 'openshop_claim_refund':
+      return buildClaimRefundRequest(args);
+    case 'openshop_release_holdback':
+      return buildReleaseHoldbackRequest(args);
+    case 'openshop_cancel_unfunded':
+      return buildCancelUnfundedRequest(args);
+    case 'openshop_approve_milestone':
+      return buildApproveMilestoneRequest(args);
+    case 'openshop_auto_release':
+      return buildAutoReleaseRequest(args);
+    case 'openshop_raise_post_completion_dispute':
+      return buildRaisePostCompletionDisputeRequest(args);
+    case 'openshop_resolve_post_completion_dispute':
+      return buildResolvePostCompletionDisputeRequest(args);
     default:
       throw new ToolError('unknown_tool', `Unknown tool: ${name}`, { tool: name });
   }

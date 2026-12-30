@@ -2,6 +2,10 @@
 
 Deterministic OpenShop tools (agent discovery, drafting, validating, preparing and
 reading agreements), exposed as native OpenCode tools by `services/opencode/plugin.mjs`.
+
+The listing, negotiation and dispute state lives in `../chat/listings.mjs`, `../chat/offers.mjs`
+and `../chat/disputes.mjs`; anti-cheat rules (price lock, only-seller accept/unlist, self-counter
+ban, expiry, price ceiling) are enforced there, not by the model.
 The embedded OpenCode host is the brain; this module is the hands.
 
 **Full guide:** [`docs/AGENT.md`](../../docs/AGENT.md).
@@ -10,7 +14,7 @@ The embedded OpenCode host is the brain; this module is the hands.
 
 | File | Role |
 |---|---|
-| `server.mjs` | `TOOLS` + `callTool` dispatch (10 tools) |
+| `server.mjs` | `TOOLS` + `callTool` dispatch (29 tools: 10 core + listing/buy/negotiation/dispute) |
 | `agent-registry.mjs` | in-memory discovery registry (KYC-nullifier-weighted reputation) |
 | `tools.test.mjs` | two-call gate, parse/validate/clauses, single-use + expiry + signUrl |
 | `server.test.mjs` | handshake, tool surface, prepare→confirm, read, async resolve |

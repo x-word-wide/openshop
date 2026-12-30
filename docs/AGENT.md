@@ -29,7 +29,7 @@ third-party agent (build plan §2 rule 5, §4.9).
 
 ## 2. What the agent can do today
 
-The OpenShop plugin (`services/opencode/`) exposes ten tools. All money amounts are **integer kobo**
+The OpenShop plugin (`services/opencode/`) exposes twenty-nine tools. All money amounts are **integer kobo**
 as decimal strings (₦1 = 100 kobo), never floats.
 
 | Tool | Purpose |
@@ -42,6 +42,36 @@ as decimal strings (₦1 = 100 kobo), never floats.
 | `openshop_get_agreement` | Read on-chain state after signing — status, funded amount, fee, released, auto-release. Read-only. |
 | `openshop_resolve_handle` | `@handle` → on-chain account address (read-only, via `Resolver.resolve`). |
 | `openshop_get_policy` | The deterministic limits the tools enforce (fee ceiling, milestone count, dispute window). |
+
+### Listing, buying and negotiation
+
+| Tool | What it does |
+|---|---|
+| `openshop_create_listing` | Seller creates a listing: title, kobo price, kind. Price locks once active; one active listing per (seller, title). |
+| `openshop_list_listings` / `openshop_get_listing` | Read active listings. |
+| `openshop_unlist` | Only the seller can unlist. |
+| `openshop_buy_listing` | Buys at the **stored** price — never from the model. Prepare step; then `openshop_confirm_agreement`. |
+| `openshop_propose_offer` | Buyer proposes on an active listing, at or below its price. |
+| `openshop_counter_offer` | Only the other party counters; counter must change price and stay within the listing price. |
+| `openshop_accept_offer` / `openshop_reject_offer` | Only the seller accepts or rejects. Accept prepares at the negotiated price. |
+| `openshop_get_offer` | Read an offer. |
+
+### Dispute handling
+
+All dispute tools are money-class (gate requires `confirmed: true`) and return a
+sign-ready `EscrowVault` request; the user signs with their own wallet.
+
+| Tool | `EscrowVault` call |
+|---|---|
+| `openshop_raise_dispute` | `raiseDispute` (reason hashed with keccak256) |
+| `openshop_resolve_dispute` | `resolveDispute` (UMA oracle only) |
+| `openshop_claim_refund` | `claimRefund` (pull-based) |
+| `openshop_release_holdback` | `releaseHoldback` |
+| `openshop_cancel_unfunded` | `cancelUnfunded` |
+| `openshop_approve_milestone` | `approveMilestone` (buyer or policy agent) |
+| `openshop_auto_release` | `autoReleaseAfterWindow` (permissionless keeper) |
+| `openshop_raise_post_completion_dispute` | `raisePostCompletionDispute` |
+| `openshop_resolve_post_completion_dispute` | `resolvePostCompletionDispute` (ruling 0/1/2) |
 | `discover_agents` | Find OpenShop agents by handle substring or capability. |
 | `get_agent` | Look up a registered agent. |
 
@@ -186,6 +216,9 @@ cd services
 npm test                     # all service tests
 npm run test:mcp             # registry + tools + server
 node mcp/tools.test.mjs      # parse/validate/clauses + gate, single-use, expiry, signUrl
+node chat/listings.test.mjs  # listing anti-cheat: price lock, duplicates, only-seller unlist
+node chat/offers.test.mjs    # negotiation anti-cheat: self-counter, ceiling, expiry
+node chat/disputes.test.mjs  # dispute builders: agreementId, seq, ruling
 node mcp/server.test.mjs     # 10 tools, prepare→confirm, read, resolve
 ```
 

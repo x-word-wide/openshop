@@ -39,16 +39,41 @@ export const TOOL_CLASSES = {
   openshop_validate_deal: 'write',
   openshop_draft_clauses: 'write',
 
+  // Listing views — read-only
+  openshop_list_listings: 'read',
+  openshop_get_listing: 'read',
+  openshop_get_offer: 'read',
+
+  // Listing / negotiation off-chain state — no money moves yet
+  openshop_create_listing: 'write',
+  openshop_unlist: 'write',
+  openshop_propose_offer: 'write',
+  openshop_counter_offer: 'write',
+  openshop_accept_offer: 'write',
+  openshop_reject_offer: 'write',
+
   // Money — the prepare step creates a pending financial obligation (confirm-gated),
   // the confirm step releases it (also confirm-gated; the two-call gate is the control).
   openshop_prepare_agreement: 'money',
   openshop_confirm_agreement: 'money',
+  openshop_buy_listing: 'money',
+
+  // Dispute money actions — single-call, require confirmed:true.
+  openshop_raise_dispute: 'money',
+  openshop_resolve_dispute: 'money',
+  openshop_claim_refund: 'money',
+  openshop_release_holdback: 'money',
+  openshop_cancel_unfunded: 'money',
+  openshop_approve_milestone: 'money',
+  openshop_auto_release: 'money',
+  openshop_raise_post_completion_dispute: 'money',
+  openshop_resolve_post_completion_dispute: 'money',
 };
 
 /// Tools that are part of the two-call confirm gate. A 'money' tool that is NOT in this
 /// set would require confirmation but have no prepare/confirm mechanism — that is a
-/// misconfiguration. Currently only the agreement pair uses the gate.
-export const CONFIRM_GATE_TOOLS = new Set(['openshop_prepare_agreement', 'openshop_confirm_agreement']);
+/// misconfiguration. The agreement pair and openshop_buy_listing use the gate.
+export const CONFIRM_GATE_TOOLS = new Set(['openshop_prepare_agreement', 'openshop_confirm_agreement', 'openshop_buy_listing']);
 
 /// Decision codes returned by `gateTool`.
 export const DECISION = {
@@ -96,7 +121,7 @@ export function gateTool(name, { confirmed = false } = {}) {
   // The prepare step is allowed to *create* the pending obligation (it returns a token,
   // not a transaction). The confirm step requires confirmed:true. Any other money tool
   // (none currently) would be denied without confirmation.
-  if (name === 'openshop_prepare_agreement') {
+  if (name === 'openshop_prepare_agreement' || name === 'openshop_buy_listing') {
     return {
       decision: DECISION.ALLOW,
       reason: 'Prepare step — creates a pending obligation and a single-use token; no money moves.',
