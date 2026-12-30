@@ -121,7 +121,7 @@ export default function FoodBarnSurface() {
       const hash = await walletClient!.writeContract({ address: CONTRACTS.foodbarn, abi: foodbarnAbi, functionName: "markBoxes", account: account as Address, args: [markKobo] });
       await publicClient!.waitForTransactionReceipt({ hash });
       await loadFoodBarn();
-      toast.success("Boxes marked on-chain");
+      toast.success("Boxes marked");
     });
   }
 
@@ -136,7 +136,7 @@ export default function FoodBarnSurface() {
       const hash = await walletClient!.writeContract({ address: CONTRACTS.foodbarn, abi: foodbarnAbi, functionName: "refund", account: account as Address, args: [] });
       await publicClient!.waitForTransactionReceipt({ hash });
       await loadFoodBarn();
-      toast.success("Refund confirmed on-chain");
+      toast.success("Refund done");
     } catch (e: any) { fail(errText(e, "refund failed")); } finally { setBusy(false); }
   }
 
@@ -161,7 +161,7 @@ export default function FoodBarnSurface() {
       const hash = await walletClient!.writeContract({ address: CONTRACTS.foodbarn, abi: foodbarnAbi, functionName: "contributeToPot", account: account as Address, args: [potKobo] });
       await publicClient!.waitForTransactionReceipt({ hash });
       await loadPot();
-      toast.success("Contribution confirmed on-chain");
+      toast.success("Contribution done");
     } catch (e: any) { fail(errText(e, "contribute failed")); } finally { setBusy(false); }
   }
 
@@ -188,7 +188,7 @@ export default function FoodBarnSurface() {
       const hash = await walletClient!.writeContract({ address: CONTRACTS.circle, abi: circleAbi, functionName: "join", account: account as Address, args: [] });
       await publicClient!.waitForTransactionReceipt({ hash });
       await loadCircle();
-      toast.success("Joined circle on-chain");
+      toast.success("Joined the circle");
     } catch (e: any) { fail(errText(e, "join failed")); } finally { setBusy(false); }
   }
 
@@ -224,7 +224,7 @@ export default function FoodBarnSurface() {
   }
 
   async function listSlot() {
-    if (!slotAskKobo) return fail("Enter a valid ask price in NGN.");
+    if (!slotAskKobo) return fail("Enter a valid price in naira.");
     setBusy(true); setError(null);
     try {
       const hash = await walletClient!.writeContract({ address: CONTRACTS.slotTrade, abi: slotTradeAbi, functionName: "listSlot", account: account as Address, args: [slotAskKobo] });
@@ -240,7 +240,7 @@ export default function FoodBarnSurface() {
         setSlotId(listedId);
         toast.success(`Slot #${listedId} listed on-chain`);
       } else {
-        toast.success("Slot listed on-chain");
+        toast.success("Slot listed");
       }
       await loadSlotBalance();
     } catch (e: any) { fail(errText(e, "list failed")); } finally { setBusy(false); }
@@ -284,12 +284,12 @@ export default function FoodBarnSurface() {
       const hash = await walletClient!.writeContract({ address: CONTRACTS.bidCircle, abi: bidCircleAbi, functionName: "join", account: account as Address, args: [] });
       await publicClient!.waitForTransactionReceipt({ hash });
       await loadBidCircle();
-      toast.success("Joined bid circle on-chain");
+      toast.success("Joined the bid circle");
     } catch (e: any) { fail(errText(e, "join failed")); } finally { setBusy(false); }
   }
 
   async function commitBidCircle() {
-    if (bidDiscountKobo === null) return fail("Enter a valid discount in NGN (0 allowed).");
+    if (bidDiscountKobo === null) return fail("Enter a discount in naira. 0 is fine.");
     setBusy(true); setError(null);
     try {
       const salt = randomBytes32();
@@ -298,22 +298,22 @@ export default function FoodBarnSurface() {
       await publicClient!.waitForTransactionReceipt({ hash });
       setBidSalt(salt);
       await loadBidCircle();
-      toast.success("Bid commitment confirmed on-chain", {
-        description: "Keep this tab open. You need the salt to reveal after the commit window.",
+      toast.success("Your choice is locked in", {
+        description: "Keep this tab open. You need the secret code to show your choice later.",
       });
     } catch (e: any) { fail(errText(e, "commit failed")); } finally { setBusy(false); }
   }
 
   async function revealBidCircle() {
-    if (!bidSalt) return fail("Commit a bid first. The reveal salt only lives in this tab.");
-    if (bidDiscountKobo === null) return fail("Enter the same discount you committed.");
+    if (!bidSalt) return fail("Pick a discount first. The secret code only lives in this tab.");
+    if (bidDiscountKobo === null) return fail("Enter the same discount you picked.");
     setBusy(true); setError(null);
     try {
       const hash = await walletClient!.writeContract({ address: CONTRACTS.bidCircle, abi: bidCircleAbi, functionName: "revealBid", account: account as Address, args: [bidDiscountKobo, bidSalt] });
       await publicClient!.waitForTransactionReceipt({ hash });
       setBidSalt(null);
       await loadBidCircle();
-      toast.success("Bid revealed on-chain");
+      toast.success("Your choice is shown");
     } catch (e: any) { fail(errText(e, "reveal failed")); } finally { setBusy(false); }
   }
 
@@ -338,7 +338,7 @@ export default function FoodBarnSurface() {
       <Card className="p-5">
         <CardHeader
           title="Wallet"
-          subtitle="FoodBarnVault buckets. Food credit can’t be withdrawn as cash"
+          subtitle="Food credit can only be spent on food"
           action={<Button size="sm" variant="secondary" onClick={loadFoodBarn} disabled={loading === "fb" || busy}>{loading === "fb" ? "Loading…" : "Load"}</Button>}
         />
         {fb ? (
@@ -389,7 +389,7 @@ export default function FoodBarnSurface() {
       <Card className="p-5">
         <CardHeader
           title="Circle (Ajo)"
-          subtitle="Rotating savings. The longest waiter takes the pot"
+          subtitle="Save together. The longest waiter takes the pot"
           action={<Button size="sm" variant="secondary" onClick={loadCircle} disabled={loading === "circle" || busy}>{loading === "circle" ? "Loading…" : "Load"}</Button>}
         />
         <div className="mt-4 flex flex-wrap gap-2">
@@ -449,16 +449,16 @@ export default function FoodBarnSurface() {
       <Card className="p-5">
         <CardHeader
           title="Bid circle (sealed-bid Ajo)"
-          subtitle="Commit a discount, then reveal with the in-tab salt"
+          subtitle="Pick a discount privately, then show it later"
           action={<Button size="sm" variant="secondary" onClick={loadBidCircle} disabled={loading === "bidCircle" || busy}>{loading === "bidCircle" ? "Loading…" : "Load"}</Button>}
         />
         <div className="mt-4 flex flex-wrap items-end gap-2">
           <Button onClick={joinBidCircle} disabled={busy || !isConnected}>Join</Button>
-          <Field label="Discount (NGN)" hint="0 allowed" error={bidDiscount && bidDiscountKobo === null ? "Invalid amount" : null}>
+          <Field label="Discount (NGN)" hint="0 is fine" error={bidDiscount && bidDiscountKobo === null ? "Invalid amount" : null}>
             <Input value={bidDiscount} onChange={(e) => setBidDiscount(e.target.value)} inputMode="decimal" />
           </Field>
           <Button onClick={commitBidCircle} disabled={busy || !isConnected || bidDiscountKobo === null}>Commit bid</Button>
-          <Button variant="positive" onClick={revealBidCircle} disabled={busy || !bidSalt || bidDiscountKobo === null} title={!bidSalt ? "Commit first. The salt only lives in this tab" : undefined}>Reveal</Button>
+          <Button variant="positive" onClick={revealBidCircle} disabled={busy || !bidSalt || bidDiscountKobo === null} title={!bidSalt ? "Pick a discount first. The secret code only lives in this tab" : undefined}>Reveal</Button>
           <Button variant="secondary" onClick={settleBidCircle} disabled={busy || !isConnected}>Settle</Button>
         </div>
         {!bidSalt && (
@@ -477,7 +477,7 @@ export default function FoodBarnSurface() {
       </Card>
 
       <Card className="p-5">
-        <CardHeader title="Market cards" subtitle="Design preview. Live card state needs the indexed registry" />
+        <CardHeader title="Market cards" subtitle="Preview only. Live cards need the shop list" />
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <MarketCardBox state="partial" amount={50000n} target={100000n}>
             <p className="mt-2 text-xs text-ink-2">KADI · Full household</p>

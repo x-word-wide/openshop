@@ -131,7 +131,7 @@ export default function WalletPage() {
             ) : (
               <div className="mt-4 space-y-2">
                 <div className="skeleton h-9 w-48 rounded-xl" />
-                <p className="text-xs text-ink-2">Reading the chain…</p>
+                <p className="text-xs text-ink-2">Checking your records…</p>
               </div>
             )}
           </Card>

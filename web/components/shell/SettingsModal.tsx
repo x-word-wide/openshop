@@ -47,7 +47,7 @@ export function SettingsModal({
     // Strict string-arithmetic parser: null on malformed or zero - never a silent ₦0.
     const kobo = parseNairaKobo(limitInput);
     if (kobo == null) {
-      setLimitError("Enter a Naira amount greater than zero, e.g. 5000 or 2500.50");
+      setLimitError("Enter an amount like 5000 or 2500.50");
       return;
     }
     update({ dailyLimitKobo: kobo.toString() });
@@ -125,7 +125,7 @@ export function SettingsModal({
               {policy.paused ? "Paused" : "Live"}
             </span>
           </div>
-          <Field label="Daily spend limit (NGN)" hint="per buyer" error={limitError}>
+          <Field label="Daily spend limit (NGN)" hint="per person" error={limitError}>
             <div className="flex gap-2">
               <Input
                 inputMode="decimal"

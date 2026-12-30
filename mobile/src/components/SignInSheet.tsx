@@ -80,7 +80,7 @@ export function SignInSheet() {
             color: palette.ink2,
           }}
         >
-          Your money, protected by escrow.
+          Your money, held safely.
         </Text>
       </View>
 

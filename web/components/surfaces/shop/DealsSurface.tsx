@@ -162,8 +162,8 @@ export default function DealsSurface() {
       if (created) {
         setAgreementId(created);
         await loadAgreement(created);
-        toast.success("Agreement created on-chain", {
-          description: "No money has moved yet. Fund the escrow milestone to begin.",
+        toast.success("Deal created", {
+          description: "No money has moved yet. Add the payment to start.",
         });
       } else {
         toast.success("Transaction confirmed");
@@ -303,7 +303,7 @@ export default function DealsSurface() {
       )}
 
       <Card className="p-5">
-        <CardHeader title="New deal" subtitle="One milestone, exact kobo amounts" />
+        <CardHeader title="New deal" subtitle="One step, exact naira amount" />
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Seller address" hint="0x…">
             <Input
@@ -315,7 +315,7 @@ export default function DealsSurface() {
               autoComplete="off"
             />
           </Field>
-          <Field label="Amount (NGN)" hint="kobo-exact">
+          <Field label="Amount (NGN)" hint="exact amount">
             <Input
               aria-label="Amount (NGN)"
               value={amountNaira}
@@ -324,7 +324,7 @@ export default function DealsSurface() {
               placeholder="5000.00"
             />
           </Field>
-          <Field label="Fee (bps)" hint="100 = 1%">
+          <Field label="Fee (bps)" hint="100 is 1%">
             <Input
               aria-label="Fee (bps)"
               value={feeBps}

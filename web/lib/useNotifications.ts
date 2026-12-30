@@ -144,7 +144,7 @@ export function usePrefs(address: string | undefined) {
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Could not load preferences");
+        setError(err instanceof Error ? err.message : "Could not load settings");
         setPrefs(null);
       })
       .finally(() => {

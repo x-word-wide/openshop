@@ -168,7 +168,7 @@ export default function BrowseScreen() {
           Browse
         </Text>
         <Text style={{ marginTop: 4, fontSize: 13, color: palette.ink2 }}>
-          Real listings, with escrow protection
+          Real listings from BuyChat sellers
         </Text>
 
         {/* Search */}
@@ -370,10 +370,10 @@ export default function BrowseScreen() {
             </View>
 
             <View className="mt-5 mb-6">
-              <StatusDot color={palette.healthy} label="Held in escrow until you approve" />
+              <StatusDot color={palette.healthy} label="Money held safely until you confirm" />
               <StatusDot
                 color={palette.ink3}
-                label="The contract holds the funds, not the seller"
+                label="The app holds the money, not the seller"
                 subtle
               />
             </View>

@@ -174,16 +174,16 @@ export default function StakeSurface() {
         }
       }
       if (receipt.status !== "success") {
-        fail("Transaction reverted on-chain.");
+        fail("The transaction didn’t go through.");
         return;
       }
       if (created) {
         setMarketId(created);
         setMarketIdInput(created);
         await loadMarket(created);
-        toast.success("Market created on-chain", { description: `id ${created.slice(0, 12)}…` });
+        toast.success("Market created", { description: `id ${created.slice(0, 12)}…` });
       } else {
-        toast.success("Market creation confirmed on-chain");
+        toast.success("Market created");
       }
     } catch (e) {
       fail(errorText(e, "createMarket failed"));
@@ -253,7 +253,7 @@ export default function StakeSurface() {
           description: `${usdc(posKobo)} · confirmed on-chain`,
         });
       } else {
-        fail("Transaction reverted on-chain.");
+        fail("The transaction didn’t go through.");
       }
     } catch (e) {
       fail(errorText(e, "takePosition failed"));
@@ -292,13 +292,13 @@ export default function StakeSurface() {
       });
       const receipt = await publicClient!.waitForTransactionReceipt({ hash: txHash });
       if (receipt.status !== "success") {
-        fail("Commit transaction reverted on-chain.");
+        fail("Your private choice didn’t go through.");
         return;
       }
       setCommitted({ direction: blindDirection === "yes", amount: blindKobo, salt });
       await loadMarket(marketId);
-      toast.success("Blind commitment confirmed on-chain", {
-        description: "Keep this tab open. The salt only lives here for reveal.",
+      toast.success("Your choice is locked in", {
+        description: "Keep this tab open. The secret code only lives here.",
       });
     } catch (e) {
       fail(errorText(e, "commit failed"));
@@ -309,7 +309,7 @@ export default function StakeSurface() {
 
   async function reveal() {
     if (!marketId || !committed) {
-      fail("Commit a position first. The reveal salt only lives in this tab.");
+      fail("Pick your choice first. The secret code only lives in this tab.");
       return;
     }
     if (!requireWallet("reveal your commitment")) return;
@@ -327,9 +327,9 @@ export default function StakeSurface() {
       await loadMarket(marketId);
       if (receipt.status === "success") {
         setCommitted(null);
-        toast.success("Position revealed on-chain");
+        toast.success("Your choice is shown");
       } else {
-        fail("Reveal transaction reverted on-chain.");
+        fail("Showing your choice didn’t go through.");
       }
     } catch (e) {
       fail(errorText(e, "reveal failed"));
@@ -367,7 +367,7 @@ export default function StakeSurface() {
       if (receipt.status === "success") {
         toast.success(`Vouch staked for @${clean}`, { description: `${usdc(stakeKobo)} confirmed on-chain` });
       } else {
-        fail("Stake transaction reverted on-chain.");
+        fail("Your stake didn’t go through.");
       }
     } catch (e) {
       fail(errorText(e, "stake failed"));
@@ -384,9 +384,9 @@ export default function StakeSurface() {
     ? market.status !== 0
       ? "Resolved"
       : now < market.periodEnd
-        ? "Commit window open"
+        ? "Pick your choice"
         : inRevealWindow
-          ? "Reveal window open"
+          ? "Show your choice"
           : "Awaiting resolution"
     : null;
 
@@ -395,7 +395,7 @@ export default function StakeSurface() {
       <Card className="p-5">
         <CardHeader
           title="Reputation markets"
-          subtitle="Blind commit → reveal · subject-YES-only · resolved by the oracle"
+          subtitle="Pick privately, then show your answer together"
           action={
             <span className="inline-flex items-center gap-1.5 text-xs text-ink-2">
               <ChartLineUp size={15} /> Stake
@@ -420,7 +420,7 @@ export default function StakeSurface() {
       )}
 
       <Card className="p-5">
-        <CardHeader title="Create a market" subtitle="Terms are fixed at creation and hashed on-chain" />
+        <CardHeader title="Create a market" subtitle="The details can’t be changed once saved" />
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field
             label="Subject address"
@@ -435,7 +435,7 @@ export default function StakeSurface() {
               autoComplete="off"
             />
           </Field>
-          <Field label="Subject handle" hint="hashed on-chain">
+          <Field label="Subject handle" hint="kept private">
             <Input value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="@kemi" />
           </Field>
           <Field label="Metric">
@@ -458,7 +458,7 @@ export default function StakeSurface() {
           <Field label="Period (days)">
             <Input value={periodDays} onChange={(e) => setPeriodDays(e.target.value)} inputMode="numeric" />
           </Field>
-          <Field label="Resolve after (days)" hint="≥ period">
+          <Field label="Resolve after (days)" hint="at least one day">
             <Input value={resolveDays} onChange={(e) => setResolveDays(e.target.value)} inputMode="numeric" />
           </Field>
         </div>
@@ -582,7 +582,7 @@ export default function StakeSurface() {
       <Card className="p-5">
         <CardHeader
           title="Reputation vouch"
-          subtitle="Stake behind a handle's performance. Slashed on a lost dispute."
+          subtitle="Back a seller. You lose part of it if you back a bad dispute."
         />
         {!deploy.reputation && (
           <p className="mt-2 text-xs text-warning">ReputationStake is not deployed on this network.</p>

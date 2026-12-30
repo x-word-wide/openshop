@@ -139,7 +139,7 @@ export default function NewDealScreen() {
             New deal
           </Text>
           <Text style={{ marginTop: 6, fontSize: 14, color: palette.ink2 }}>
-            You’re the buyer. Your money stays in escrow until you release it.
+            You’re the buyer. Your money is held safely until you confirm delivery.
           </Text>
 
           <Field label="Who is the deal with" hint="A @handle, or a 0x address">
@@ -253,8 +253,8 @@ export default function NewDealScreen() {
             }}
           >
             {isConnected && address
-              ? `Signing as ${shortAddress(address)}. Nothing moves until you fund it.`
-              : "Only your wallet can sign. Nobody else can move the money."}
+              ? `Signing as ${shortAddress(address)}. No money moves yet.`
+              : "Only you can approve. Nobody else can move your money."}
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>

@@ -65,7 +65,7 @@ export default function KycForm() {
       const message = result.message ?? "KYC submitted. Anchor is reviewing it now.";
       setSuccess(message);
       toast.success("KYC submitted", {
-        description: "Verification stays pending until the KYC registry records it on-chain.",
+        description: "We’ll let you know once your ID check is done.",
       });
       setBvn("");
       setDateOfBirth("");

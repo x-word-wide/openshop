@@ -175,11 +175,11 @@ export default function VendorProductsPage() {
       const result = await publishStorefront({ handle, entries, account, walletClient });
       setPublishResult(result);
       if (result.skipped) {
-        toast("Storefront contenthash computed", {
-          description: "The resolver isn’t deployed here, so your storefront hash was computed locally and nothing was written on-chain.",
+        toast("Shop details prepared", {
+          description: "Shop saving isn’t available here yet. Nothing was saved.",
         });
       } else {
-        toast.success("Storefront published on-chain", {
+        toast.success("Shop saved", {
           description: `contenthash ${result.contenthash.slice(0, 14)}…`,
         });
       }
@@ -306,10 +306,10 @@ export default function VendorProductsPage() {
                     </Field>
                     <Field
                       label="Price (NGN)"
-                      hint="integer kobo on-chain"
+                      hint="exact amount"
                       error={
                         draft.priceNaira.trim() && !parseNairaKobo(draft.priceNaira)
-                          ? "Enter a valid NGN amount, e.g. 12000 or 2500.50."
+                          ? "Enter a valid amount like 12000 or 2500.50."
                           : null
                       }
                     >
@@ -357,7 +357,7 @@ export default function VendorProductsPage() {
         <Card className="mt-6 p-5">
           <CardHeader
             title="Publish storefront"
-            subtitle="Computes your storefront hash from your listings and writes it to the Resolver."
+            subtitle="Saves your shop details."
           />
           <div className="mt-4 space-y-3">
             {!isConnected && (
@@ -398,8 +398,8 @@ export default function VendorProductsPage() {
               >
                 <p className={publishResult.skipped ? "text-warning" : "text-positive"}>
                   {publishResult.skipped
-                    ? "The resolver isn’t deployed here. The hash was computed but nothing was written on-chain."
-                    : "Storefront published on-chain."}
+                    ? "Shop saving isn’t available here yet. Nothing was saved."
+                    : "Shop saved."}
                 </p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2">
                   <code className="break-all font-mono text-[11px] text-ink-2">
@@ -411,7 +411,7 @@ export default function VendorProductsPage() {
                     onClick={async () => {
                       try {
                         await navigator.clipboard.writeText(publishResult.contenthash);
-                        toast.success("Contenthash copied");
+                        toast.success("Shop details copied");
                       } catch {
                         toast.error("Clipboard blocked");
                       }
@@ -432,7 +432,7 @@ export default function VendorProductsPage() {
 function draftError(d: Draft | undefined): string | null {
   if (!d) return null;
   if (!d.name.trim()) return "Name is required.";
-  if (!parseNairaKobo(d.priceNaira)) return "Enter a price in NGN (e.g. 12000 or 2500.50).";
+  if (!parseNairaKobo(d.priceNaira)) return "Enter a price like 12000 or 2500.50.";
   if (!d.description.trim()) return "Description is required.";
   return null;
 }

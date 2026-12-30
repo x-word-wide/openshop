@@ -49,7 +49,7 @@ export function MoneyState({
     disputed: {
       icon: <Warning size={20} />,
       headline: "Disputed",
-      copy: "Funds are frozen until the dispute is settled. The UMA vote picks the winner. No admin can override it.",
+      copy: "The money is held safely until the problem is settled. An independent vote decides. Nobody can change the result.",
       tone: "border-negative/25 bg-negative/10 text-negative",
     },
     settled: {

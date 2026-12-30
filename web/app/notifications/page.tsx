@@ -125,7 +125,7 @@ export default function NotificationsPage() {
       ) : !configured ? (
         <Card className="p-6 text-center">
           <Warning size={26} className="mx-auto text-warning" />
-          <p className="mt-2 text-sm font-medium text-ink">Notification service not configured</p>
+          <p className="mt-2 text-sm font-medium text-ink">Notifications aren’t available yet</p>
           <p className="mt-1 text-xs text-ink-2">
             Set NEXT_PUBLIC_NOTIFY_URL to load notifications for this address.
           </p>

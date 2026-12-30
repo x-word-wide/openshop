@@ -130,11 +130,11 @@ export default function DisputePage() {
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
       await load();
       if (receipt.status === "success") {
-        toast.success(isPost ? "Post-completion dispute raised" : "Dispute raised on-chain", {
-          description: "Funds are frozen until the oracle rules.",
+        toast.success(isPost ? "Problem reported after delivery" : "Problem reported", {
+          description: "The money is held safely until a decision is made.",
         });
       } else {
-        const msg = "Transaction reverted on-chain.";
+        const msg = "The transaction didn’t go through.";
         setError(msg);
         toast.error("Dispute failed", { description: msg });
       }
@@ -151,7 +151,7 @@ export default function DisputePage() {
     return (
       <main className="mx-auto min-h-[100dvh] w-full max-w-2xl px-4 py-8 sm:py-12">
         <Card className="p-6 text-center">
-          <p className="text-sm text-ink-2">Invalid deal id. Expected a 32-byte hex agreement id.</p>
+          <p className="text-sm text-ink-2">That deal link isn’t valid. Please check it.</p>
         </Card>
       </main>
     );
@@ -188,7 +188,7 @@ export default function DisputePage() {
           <DisputePanel state={state} role={role} />
         ) : (
           <Card className="p-6 text-center">
-            <p className="text-sm text-ink-2">{error ?? "Reading the chain…"}</p>
+            <p className="text-sm text-ink-2">{error ?? "Checking your records…"}</p>
           </Card>
         )}
 
@@ -198,8 +198,8 @@ export default function DisputePage() {
             <div className="mt-3 space-y-3">
               <p className="text-sm text-ink-2">
                 {status === 1
-                  ? "Raise a dispute while the deal is funded. This freezes the funds and opens a UMA vote. The oracle decides who wins."
-                  : "Raise a post-completion dispute within the window. This freezes the holdback while the oracle rules."}
+                  ? "Report a problem now. The money is held safely while an independent vote decides what happens."
+                  : "Report a problem within the time limit. The remaining money is held safely while an independent vote decides."}
               </p>
               <p className="text-xs text-ink-2">
                 The on-chain claim is the agreement id. Share supporting evidence with the

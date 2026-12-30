@@ -200,7 +200,7 @@ export default function DealPage() {
           description: `tx ${hash.slice(0, 14)}…`,
         });
       } else {
-        const msg = "Transaction reverted on-chain.";
+        const msg = "The transaction didn’t go through.";
         setError(msg);
         toast.error(`${label} reverted`, { description: msg });
       }
@@ -223,7 +223,7 @@ export default function DealPage() {
     return (
       <main className="mx-auto min-h-[100dvh] w-full max-w-2xl px-4 py-8 sm:py-12">
         <Card className="p-6 text-center">
-          <p className="text-sm text-ink-2">Invalid deal id. Expected a 32-byte hex agreement id.</p>
+          <p className="text-sm text-ink-2">That deal link isn’t valid. Please check it.</p>
         </Card>
       </main>
     );
@@ -233,7 +233,7 @@ export default function DealPage() {
     return (
       <main className="mx-auto min-h-[100dvh] w-full max-w-2xl px-4 py-8 sm:py-12">
         <Card className="p-6 text-center">
-          <p className="text-sm text-ink-2">{error ?? "Reading the chain…"}</p>
+          <p className="text-sm text-ink-2">{error ?? "Checking your records…"}</p>
         </Card>
       </main>
     );
@@ -343,7 +343,7 @@ export default function DealPage() {
 
         {(actions.length > 0 || canCancelUnfunded || canClaimRefund || snap.status === 2) && (
           <Card className="p-5">
-            <CardHeader title="Actions" subtitle={busy ? "Waiting for wallet / chain confirmation…" : "Actions are sent on-chain and only update after confirmation"} />
+            <CardHeader title="Actions" subtitle={busy ? "Waiting for confirmation…" : "Actions appear once they finish"} />
             <div className="mt-4 flex flex-wrap gap-2">
               {actions.includes("approve-milestone") && nextMilestone && (
                 <Button variant="positive" size="sm" onClick={() => setConfirmOpen(true)} disabled={busy}>

@@ -98,7 +98,7 @@ export default function RentalsSurface() {
                     : pickCode.trim() === returnCode.trim()
                       ? "Pickup and return codes must differ."
                       : !assetId.trim()
-                        ? "Give the asset a label (hashed on-chain)."
+                        ? "Give the item a short name. Only you can see it."
                         : null;
 
   function need(): boolean {
@@ -156,7 +156,7 @@ export default function RentalsSurface() {
       if (created) {
         setBookingId(created);
         await loadBooking(created);
-        toast.success("Booking created on-chain", {
+        toast.success("Booking created", {
           description: "No money has moved yet. Funding happens separately.",
         });
       }
@@ -200,12 +200,12 @@ export default function RentalsSurface() {
       )}
 
       <Card className="p-5">
-        <CardHeader title="New booking" subtitle="Two pickup codes, a refundable deposit, and an inspection hold" />
+        <CardHeader title="New booking" subtitle="Two pickup codes and a deposit you get back" />
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Renter address">
             <Input aria-label="Renter address" value={renter} onChange={(e) => setRenter(e.target.value)} placeholder="0x…" spellCheck={false} />
           </Field>
-          <Field label="Asset (hashed on-chain)">
+          <Field label="Asset">
             <Input value={assetId} onChange={(e) => setAssetId(e.target.value)} placeholder="camera-a7m3" />
           </Field>
           <Field label="Category">
@@ -224,16 +224,16 @@ export default function RentalsSurface() {
           <Field label="Deposit (NGN)" hint="refundable">
             <Input aria-label="Deposit (NGN)" value={depositNaira} onChange={(e) => setDepositNaira(e.target.value)} inputMode="decimal" placeholder="40000" />
           </Field>
-          <Field label="Late fee (NGN)" hint="0 allowed">
+          <Field label="Late fee (NGN)" hint="0 is fine">
             <Input aria-label="Late fee (NGN)" value={lateNaira} onChange={(e) => setLateNaira(e.target.value)} inputMode="decimal" placeholder="2000" />
           </Field>
           <Field label="Duration (days)">
             <Input aria-label="Duration (days)" value={days} onChange={(e) => setDays(e.target.value)} inputMode="numeric" />
           </Field>
-          <Field label="Pickup code" hint="hashed on-chain">
+          <Field label="Pickup code" hint="kept private">
             <Input value={pickCode} onChange={(e) => setPickCode(e.target.value)} placeholder="PICK-4821" autoComplete="off" />
           </Field>
-          <Field label="Return code" hint="hashed on-chain">
+          <Field label="Return code" hint="kept private">
             <Input value={returnCode} onChange={(e) => setReturnCode(e.target.value)} placeholder="RTRN-9033" autoComplete="off" />
           </Field>
         </div>

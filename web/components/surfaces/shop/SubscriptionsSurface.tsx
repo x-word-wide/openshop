@@ -116,7 +116,7 @@ export default function SubscriptionsSurface() {
       if (created) {
         setSubId(created);
         await loadSub(created);
-        toast.success("Subscription created on-chain");
+        toast.success("Subscription created");
       }
     } catch (e: any) { fail(errorText(e, "createSubscription failed")); } finally { setBusy(false); }
   }
@@ -156,7 +156,7 @@ export default function SubscriptionsSurface() {
       )}
 
       <Card className="p-5">
-        <CardHeader title="New subscription" subtitle="Fund all cycles up front. Each cycle releases as it’s delivered." />
+        <CardHeader title="New subscription" subtitle="Pay for all rounds up front. Each round pays out when delivered." />
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Seller address">
             <Input aria-label="Seller address" value={seller} onChange={(e) => setSeller(e.target.value)} placeholder="0x…" spellCheck={false} />
@@ -167,7 +167,7 @@ export default function SubscriptionsSurface() {
           <Field label="Cycles">
             <Input value={cycles} onChange={(e) => setCycles(e.target.value)} inputMode="numeric" />
           </Field>
-          <Field label="Fee (bps)" hint="100 = 1%">
+          <Field label="Fee (bps)" hint="100 is 1%">
             <Input value={feeBps} onChange={(e) => setFeeBps(e.target.value)} inputMode="numeric" />
           </Field>
           <Field label="Auto-release window (days)">

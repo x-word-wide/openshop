@@ -169,7 +169,7 @@ export default function StakeScreen() {
               color: palette.ink3,
             }}
           >
-            Your stake is held in escrow. Payouts follow the business&apos;s on-chain revenue, not a
+            Your stake is held safely. Payouts follow the seller&apos;s real sales, not a
             promised return. Read each market before you stake.
           </Text>
         </View>

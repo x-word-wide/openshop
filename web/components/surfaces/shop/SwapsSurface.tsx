@@ -100,7 +100,7 @@ export default function SwapsSurface() {
       if (created) {
         setSwapId(created);
         await loadSwap(created);
-        toast.success("Swap proposed on-chain");
+        toast.success("Swap proposed");
       }
     } catch (e: any) { fail(errorText(e, "createSwap failed")); } finally { setBusy(false); }
   }
@@ -140,7 +140,7 @@ export default function SwapsSurface() {
       )}
 
       <Card className="p-5">
-        <CardHeader title="Propose a swap" subtitle="Trade item for item. Both sides pay the same protection fee." />
+        <CardHeader title="Propose a swap" subtitle="Swap items. Both sides pay the same small fee." />
         <p className="mt-1 text-sm leading-relaxed text-ink-2">
           I have [A] for [B]. Each side pays the same protection fee. It protects the deal, it isn’t a payment.
         </p>
@@ -148,13 +148,13 @@ export default function SwapsSurface() {
           <Field label="Counterparty address">
             <Input aria-label="Counterparty address" value={counterparty} onChange={(e) => setCounterparty(e.target.value)} placeholder="0x…" spellCheck={false} />
           </Field>
-          <Field label="I have (hashed on-chain)">
+          <Field label="I have">
             <Input value={itemA} onChange={(e) => setItemA(e.target.value)} />
           </Field>
-          <Field label="I want (hashed on-chain)">
+          <Field label="I want">
             <Input value={wantsA} onChange={(e) => setWantsA(e.target.value)} />
           </Field>
-          <Field label="They have (hashed on-chain)">
+          <Field label="They have">
             <Input value={itemB} onChange={(e) => setItemB(e.target.value)} />
           </Field>
         </div>

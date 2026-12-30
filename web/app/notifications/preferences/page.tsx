@@ -12,7 +12,7 @@ import { ConnectPrompt } from "@/components/ui/ConnectPrompt";
 import { errorText } from "@/lib/validate";
 
 const CATEGORIES: { id: keyof Prefs; label: string; description: string }[] = [
-  { id: "deals", label: "Deals", description: "Escrow lifecycle, milestones, disputes" },
+  { id: "deals", label: "Deals", description: "Deals, steps, and disputes" },
   { id: "money", label: "Money", description: "Funding, releases, refunds" },
   { id: "agent", label: "Agent", description: "Agent key grants/revokes, approvals" },
   { id: "identity", label: "Identity", description: "KYC, account linking" },
@@ -77,7 +77,7 @@ export default function NotificationPreferencesPage() {
               <div className="flex items-start gap-2 text-negative">
                 <Warning size={16} className="mt-0.5 shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium">Could not load preferences</p>
+                  <p className="text-sm font-medium">Could not load settings</p>
                   <p className="mt-0.5 text-xs">{error}</p>
                 </div>
                 <Button variant="secondary" size="sm" onClick={() => refresh()}>
@@ -89,7 +89,7 @@ export default function NotificationPreferencesPage() {
 
           {loading && !effective ? (
             <Card className="p-6 text-center">
-              <p className="text-sm text-ink-2">Loading preferences…</p>
+              <p className="text-sm text-ink-2">Loading settings…</p>
             </Card>
           ) : effective ? (
             <Card className="divide-y divide-line p-0">
@@ -128,7 +128,7 @@ export default function NotificationPreferencesPage() {
             </Card>
           ) : (
             <Card className="p-6 text-center">
-              <p className="text-sm text-ink-2">No preference record exists for this wallet yet.</p>
+              <p className="text-sm text-ink-2">No settings yet for this wallet.</p>
             </Card>
           )}
 

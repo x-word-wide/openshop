@@ -302,7 +302,7 @@ export default function DealDetailScreen() {
                       <CheckCircle size={13} color={palette.healthy} />
                     )
                   }
-                  label={status === "DISPUTED" ? "Dispute open" : "No disputes"}
+                  label={status === "DISPUTED" ? "Problem being reviewed" : "No problems reported"}
                 />
               </View>
 

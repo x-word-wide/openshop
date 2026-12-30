@@ -4,8 +4,6 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   MagnifyingGlass,
-  Robot,
-  Tag,
   Storefront,
   ArrowRight,
   ShieldCheck,
@@ -14,7 +12,6 @@ import {
   GlobeHemisphereWest,
 } from "@phosphor-icons/react";
 import {
-
   CATEGORY_LABELS,
   type Product,
   type ProductCategory,
@@ -30,8 +27,6 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { Field, Input, Select } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { ProductImage } from "@/components/ui/ProductImage";
-import { TrustPanel } from "@/components/ui/TrustPanel";
-import { StatusPill } from "@/components/ui/StatusPill";
 
 const ALL = "all";
 
@@ -41,9 +36,8 @@ function displayHandle(handle: string): string {
 
 type ProductAction = { product: Product; mode: "agent" | "offer" } | null;
 
-/// Browse / storefront (build plan §5.1): search + category/state filters over a grid of
-/// product cards, each with a TrustPanel. Renders the in-repo sample catalog immediately -
-/// production listings come from published storefronts (IPFS contenthash on the Resolver).
+/// Browse: real listings with search, category and state filters, plus a simple
+/// pick -> check -> sign flow.
 export default function BrowseSurface() {
   const { account, isConnected, walletClient } = useChain();
   const catalog = useCatalog(account);
@@ -118,16 +112,16 @@ export default function BrowseSurface() {
           text: `The resolver isn’t deployed here, so the storefront hash (${res.contenthash}) was computed but not written on-chain.`,
           hash: res.contenthash,
         });
-        toast("Storefront contenthash computed", {
-          description: "Resolver is not deployed, so nothing was written on-chain.",
+        toast("Shop details prepared", {
+          description: "Shop saving isn’t available here yet.",
         });
       } else {
         setPublishResult({
-          text: `Storefront published for @${handle}. Contenthash ${res.contenthash}`,
+          text: `Shop saved for @${handle}. Contenthash ${res.contenthash}`,
           hash: res.contenthash,
           tx: res.txHash ?? undefined,
         });
-        toast.success(`Storefront published for @${handle}`);
+        toast.success(`Shop saved for @${handle}`);
       }
     } catch (e) {
       const msg = errorText(e, "publish failed");
@@ -140,10 +134,13 @@ export default function BrowseSurface() {
 
   return (
     <div className="space-y-5">
+      {/* One quiet row explains the whole flow. No extra boxes or jargon. */}
+      <StepsStrip />
+
       <Card className="p-5">
         <CardHeader
           title="Browse"
-          subtitle="Real BuyChat listings, protected by escrow."
+          subtitle="Real listings from BuyChat sellers."
           action={
             <span className="rounded-full border border-line bg-surface-2/60 px-2.5 py-1 text-[11px] font-medium text-ink-2">
               {filtered.length} listing{filtered.length === 1 ? "" : "s"}
@@ -272,9 +269,9 @@ export default function BrowseSurface() {
       )}
 
       <Card className="p-5">
-        <CardHeader title="Publish storefront" subtitle="Save your storefront details and write the hash to the Resolver" />
+        <CardHeader title="Publish storefront" subtitle="Save your shop details" />
         <div className="mt-3 flex flex-wrap items-end gap-2">
-          <Field label="Your @handle" className="w-full sm:w-56">
+          <Field label="Your shop name" className="w-full sm:w-56">
             <Input
               value={publishHandle}
               onChange={(e) => {
@@ -307,7 +304,7 @@ export default function BrowseSurface() {
                 onClick={async () => {
                   try {
                     await navigator.clipboard.writeText(publishResult.hash);
-                    toast.success("Contenthash copied");
+                    toast.success("Shop details copied");
                   } catch {
                     toast.error("Clipboard blocked");
                   }
@@ -334,6 +331,24 @@ export default function BrowseSurface() {
   );
 }
 
+/// Minimal three-step guide: pick, check, sign. Type does the hierarchy.
+function StepsStrip() {
+  const steps = ["Pick an item", "Check the details", "Sign to confirm"];
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-xs text-ink-2">
+      {steps.map((label, i) => (
+        <span key={label} className="inline-flex items-center gap-1.5">
+          <span className="grid h-5 w-5 place-items-center rounded-full bg-surface-3 text-[10px] font-semibold text-ink">
+            {i + 1}
+          </span>
+          <span className={i === 0 ? "font-semibold text-ink" : ""}>{label}</span>
+          {i < steps.length - 1 && <span className="ml-1 text-ink-2/50">→</span>}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function Chip({ label }: { label: string }) {
   return (
     <span className="rounded-full border border-accent/25 bg-accent/10 px-2 py-0.5 font-medium text-accent">
@@ -342,9 +357,8 @@ function Chip({ label }: { label: string }) {
   );
 }
 
-/// A product card (§5.1): real image left, name + price + actions and a TrustPanel right.
-/// Buttons open a deal/offer sheet that hands off to the real deal flow - nothing is
-/// funded until an on-chain event.
+/// A simple product card: real photo, name, price, seller, one clear action.
+/// Full details and next steps live in the review sheet.
 function ProductCard({
   product,
   onAction,
@@ -380,32 +394,15 @@ function ProductCard({
           <p className="mt-1.5 font-mono text-[16px] font-semibold tabular-nums text-ink">
             {formatNaira(product.priceKobo)}
           </p>
-          <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-ink-2">{product.description}</p>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-auto pt-4">
             <Button
               size="sm"
+              className="w-full sm:w-auto"
               onClick={() => onAction({ product, mode: "agent" })}
             >
-              <Robot size={15} /> Buy with my agent
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => onAction({ product, mode: "offer" })}
-            >
-              <Tag size={15} /> Make offer
+              Review item
             </Button>
           </div>
-          <TrustPanel
-            className="mt-4 border-t border-line pt-3"
-            handle={product.handle}
-            kycTier={product.kycTier}
-            countryCode={product.countryCode}
-            settledEscrows={product.settledEscrows}
-            upheldDisputes={product.upheldDisputes}
-            bondKobo={product.bondKobo}
-            ticker={product.ticker}
-          />
         </div>
       </div>
     </Card>
@@ -441,9 +438,9 @@ function ProductActionModal({
     <Modal
       open={Boolean(action)}
       onClose={onClose}
-      title={mode === "agent" ? "Buy with my agent" : "Make an offer"}
-      eyebrow={`${displayHandle(product.handle)} · ${product.state}`}
-      icon={mode === "agent" ? <Robot size={20} /> : <Tag size={20} />}
+      title="Step 2: Check the details"
+      eyebrow={`Step 1 picked · ${displayHandle(product.handle)}`}
+      icon={<ShieldCheck size={20} />}
       size="md"
       footer={
         <>
@@ -468,9 +465,6 @@ function ProductActionModal({
             <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-ink">
               {formatNaira(product.priceKobo)}
             </p>
-            <StatusPill icon="verified" tone={product.kycTier === "none" ? "neutral" : "positive"}>
-              {product.kycTier === "none" ? "No KYC" : `${product.kycTier.replace("tier", "KYC Tier ")}`}
-            </StatusPill>
           </div>
         </div>
         {product.description && (
@@ -480,27 +474,23 @@ function ProductActionModal({
         )}
 
         {mode === "agent" ? (
-          <div className="space-y-2.5 text-sm leading-relaxed text-ink-2">
-            <p className="rounded-xl border border-line bg-surface p-3">
-              Your picks agent will draft a milestone escrow deal for{" "}
-              <span className="font-medium text-ink">{formatNaira(product.priceKobo)}</span>{" "}
-              with <span className="font-medium text-ink">{displayHandle(product.handle)}</span>. You review
-              the terms and sign with your wallet. <span className="font-medium text-ink">Nothing is funded automatically.</span>
+          <div className="space-y-3 text-sm leading-relaxed text-ink-2">
+            <p>
+              Price: <span className="font-semibold text-ink">{formatNaira(product.priceKobo)}</span>.
+              Seller: <span className="font-semibold text-ink">{displayHandle(product.handle)}</span>.
             </p>
-            <ul className="space-y-1.5 text-xs">
-              <li className="flex items-start gap-2">
-                <ShieldCheck size={14} className="mt-0.5 shrink-0 text-positive" />
-                Funds stay in escrow until you approve the milestone.
-              </li>
-              <li className="flex items-start gap-2">
-                <ShieldCheck size={14} className="mt-0.5 shrink-0 text-positive" />
-                A dispute window protects both sides after delivery.
-              </li>
-              <li className="flex items-start gap-2">
-                <ShieldCheck size={14} className="mt-0.5 shrink-0 text-positive" />
-                Your daily limit caps what the agent can propose.
-              </li>
-            </ul>
+            <p>Your money is held safely until you confirm you got the item. Nothing moves yet.</p>
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <LinkButton
+                href="/deal/new"
+                onClick={onClose}
+                variant="ghost"
+                size="sm"
+                className="px-0"
+              >
+                Step 3: Sign to confirm <ArrowRight size={13} />
+              </LinkButton>
+            </div>
           </div>
         ) : (
           <div className="space-y-3">
@@ -520,8 +510,7 @@ function ProductActionModal({
               />
             </Field>
             <p className="text-xs leading-relaxed text-ink-2">
-              An offer is just a starting point. No funds move until both sides
-              accept terms and the escrow is funded on-chain.
+              This is just a suggested price. No money moves until both people agree.
             </p>
             {offerInput.trim() && !offerError && (
               <div className="rounded-xl border border-accent/25 bg-accent/5 p-3 text-xs">

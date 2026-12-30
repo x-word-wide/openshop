@@ -207,7 +207,7 @@ export function useWithdraw() {
       if (receipt.status === "success") {
         setState({ phase: "confirmed", hash, amountKobo: amount.toString() });
       } else {
-        setState({ phase: "failed", hash, message: "Transaction reverted on-chain." });
+        setState({ phase: "failed", hash, message: "The transaction didn’t go through." });
       }
       await reload();
     } catch (e) {

@@ -77,7 +77,7 @@ export function DisputePanel({
         <CardHeader title="Dispute" />
         <div className="mt-3 space-y-3">
           <StatusPill icon="warning" tone="negative">
-            Dispute open
+            Problem being reviewed
           </StatusPill>
           <p className="text-sm text-ink-2">
             Funds are frozen. A UMA vote is open, and the oracle decides the
@@ -156,8 +156,8 @@ export function DisputePanel({
               <XCircle size={16} className="text-negative" />
             )}
             {buyerWins
-              ? "The oracle ruled for the buyer. Funds were refunded."
-              : "The oracle ruled for the seller. Funds were released."}
+              ? "The vote went to the buyer. Money was refunded."
+              : "The vote went to the seller. Money was released."}
           </p>
         </div>
       </Card>
@@ -168,10 +168,10 @@ export function DisputePanel({
   if (postRuling !== null) {
     const rulingLabel =
       postRuling === 0
-        ? "Upheld, holdback clawed back"
+        ? "Upheld, held money returned"
         : postRuling === 1
-          ? "Malicious, raiser sanctioned, holdback to seller"
-          : "Inconclusive, holdback to seller";
+          ? "Bad report, held money to seller"
+          : "No clear winner, held money to seller";
     return (
       <Card className="p-5">
         <CardHeader title="Dispute" />
@@ -190,7 +190,7 @@ export function DisputePanel({
           )}
           {holdbackForfeited && (
             <p className="text-xs text-ink-2">
-              The holdback was clawed back, so it is not paid to the seller.
+              The held money was returned, so the seller wasn’t paid.
             </p>
           )}
         </div>

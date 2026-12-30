@@ -128,7 +128,7 @@ export function buildTimeline(snap: DealSnapshot, nowSec: number): TimelineStep[
   if (disputed) {
     steps.push({
       id: "dispute",
-      label: "Dispute open",
+      label: "Problem being reviewed",
       detail: "Funds are frozen. The UMA vote decides the winner. No admin can override it.",
       state: "active",
     });

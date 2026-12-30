@@ -120,7 +120,7 @@ export default function TasksSurface() {
       if (created) {
         setTaskId(created);
         await loadTask(created);
-        toast.success("Task posted on-chain");
+        toast.success("Task posted");
       } else {
         toast.success("Transaction confirmed");
       }
@@ -162,12 +162,12 @@ export default function TasksSurface() {
       )}
 
       <Card className="p-5">
-        <CardHeader title="Post a task" subtitle="Two codes, proof of completion, and escrow funded up front" />
+        <CardHeader title="Post a task" subtitle="Two codes and proof of delivery. Money is set aside first." />
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Title (hashed on-chain)">
+          <Field label="Title">
             <Input value={title} onChange={(e) => setTitle(e.target.value)} />
           </Field>
-          <Field label="Location (hashed on-chain)">
+          <Field label="Location">
             <Input value={location} onChange={(e) => setLocation(e.target.value)} />
           </Field>
           <Field label="Fee (NGN)">
@@ -176,10 +176,10 @@ export default function TasksSurface() {
           <Field label="Deadline (days from now)">
             <Input value={deadlineDays} onChange={(e) => setDeadlineDays(e.target.value)} inputMode="numeric" />
           </Field>
-          <Field label="Pickup code" hint="hashed on-chain">
+          <Field label="Pickup code" hint="kept private">
             <Input value={pickCode} onChange={(e) => setPickCode(e.target.value)} placeholder="PICK-7742" autoComplete="off" />
           </Field>
-          <Field label="Drop code" hint="hashed on-chain">
+          <Field label="Drop code" hint="kept private">
             <Input value={dropCode} onChange={(e) => setDropCode(e.target.value)} placeholder="DROP-1189" autoComplete="off" />
           </Field>
           <Field label="Proof type">

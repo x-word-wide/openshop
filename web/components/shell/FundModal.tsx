@@ -95,7 +95,7 @@ export function FundModal({
             <Route
               icon={<Bank size={17} />}
               title="Bank transfer via Anchor"
-              sub="Credited to your NGN balance only after the funding attestation lands on-chain."
+              sub="Your balance updates once the payment is confirmed."
             />
             <Route
               icon={<ArrowDown size={17} />}
@@ -108,7 +108,7 @@ export function FundModal({
             <Route
               icon={<CheckCircle size={17} />}
               title="Earn from sales"
-              sub="Released escrow payouts land in your seller balance."
+              sub="Paid deals show up in your seller balance."
               href="/vendor/earnings"
               cta="Vendor earnings"
               onNavigate={onClose}
