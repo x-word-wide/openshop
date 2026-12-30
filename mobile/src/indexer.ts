@@ -78,6 +78,14 @@ export interface CatalogProduct {
   images: string[];
   city: string | null;
   state: string | null;
+  categoryName: string | null;
+  categorySlug: string | null;
+}
+
+export interface CatalogCategory {
+  name: string;
+  slug: string;
+  count: number;
 }
 
 /// Real BuyChat listings and shops from the catalog API. No sample products.
@@ -92,4 +100,9 @@ export async function fetchCatalog(): Promise<{
   return { products: p.products ?? [], shops: s.shops ?? [] };
 }
 
-export default { fetchHealth, fetchWallet, fetchActivity, fetchCatalog };
+export async function fetchCategories(): Promise<CatalogCategory[]> {
+  const res = await getJson<{ categories: CatalogCategory[] }>("/api/v1/categories");
+  return res.categories ?? [];
+}
+
+export default { fetchHealth, fetchWallet, fetchActivity, fetchCatalog, fetchCategories };

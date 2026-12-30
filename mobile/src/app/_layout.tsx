@@ -44,6 +44,9 @@ function ThemedShell() {
           options={{ presentation: "modal", animation: "slide_from_bottom" }}
         />
         <Stack.Screen name="foodbarn/market" />
+        <Stack.Screen name="notifications" />
+        <Stack.Screen name="wallet" />
+        <Stack.Screen name="settings" />
       </Stack>
       <SignInSheet />
       <StatusBar style={isDark ? "light" : "dark"} animated />

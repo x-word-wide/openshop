@@ -24,7 +24,8 @@ import { StatusDot } from "../../components/ui/StatusDot";
 import { AuroraBackground } from "../../components/AuroraBackground";
 import { GradientButton } from "../../components/GradientButton";
 import { useWallet } from "../../lib/wallet";
-import { fetchCatalog, type CatalogProduct, type CatalogShop } from "../../indexer";
+import { fetchCatalog, fetchCategories, type CatalogProduct, type CatalogShop, type CatalogCategory } from "../../indexer";
+import { StepsStrip } from "../../components/StepsStrip";
 import { shortAddress } from "../../contracts";
 import { type as typeTokens } from "../../lib/design-tokens";
 import { usePalette } from "../../lib/theme";
@@ -86,6 +87,8 @@ export default function BrowseScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
+  const [categorySlug, setCategorySlug] = useState<string>("all");
+  const [categories, setCategories] = useState<CatalogCategory[]>([]);
   const [sort, setSort] = useState(SORTS[0]);
   const [filterOpen, setFilterOpen] = useState(false);
   const [selected, setSelected] = useState<Product | null>(null);
@@ -119,6 +122,11 @@ export default function BrowseScreen() {
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
+    fetchCategories()
+      .then((cats) => {
+        if (!cancelled) setCategories(cats);
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -134,6 +142,9 @@ export default function BrowseScreen() {
         seller: shop?.ownerHandle ? `@${shop.ownerHandle}` : shop?.name ?? "BuyChat seller",
       };
     });
+    if (categorySlug !== "all") {
+      list = list.filter((p) => p.categorySlug === categorySlug);
+    }
     if (q) {
       list = list.filter(
         (p) =>
@@ -150,7 +161,7 @@ export default function BrowseScreen() {
       list = [...list].sort((a, b) => (a.title ?? "").localeCompare(b.title ?? ""));
     }
     return list;
-  }, [catalog, query, sort]);
+  }, [catalog, query, categorySlug, sort]);
 
   return (
     <SafeAreaView className="flex-1" style={{ backgroundColor: palette.canvas }} edges={["top"]}>
@@ -170,6 +181,10 @@ export default function BrowseScreen() {
         <Text style={{ marginTop: 4, fontSize: 13, color: palette.ink2 }}>
           Real listings from BuyChat sellers
         </Text>
+
+        <View style={{ marginTop: 12 }}>
+          <StepsStrip />
+        </View>
 
         {/* Search */}
         <View className="flex-row items-center mt-5">
@@ -210,6 +225,50 @@ export default function BrowseScreen() {
             </View>
           </PressableScale>
         </View>
+
+        {categories.length > 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={{ marginTop: 14 }}
+            contentContainerStyle={{ gap: 8, paddingRight: 8 }}
+          >
+            <PressableScale onPress={() => setCategorySlug("all")} haptic>
+              <View
+                style={{
+                  minHeight: 36,
+                  paddingHorizontal: 14,
+                  borderRadius: 999,
+                  backgroundColor: categorySlug === "all" ? palette.accent : palette.surface,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Text style={{ fontSize: 13, fontWeight: "600", color: categorySlug === "all" ? palette.accentInk : palette.ink2 }}>
+                  All
+                </Text>
+              </View>
+            </PressableScale>
+            {categories.map((c) => (
+              <PressableScale key={c.slug} onPress={() => setCategorySlug(c.slug)} haptic>
+                <View
+                  style={{
+                    minHeight: 36,
+                    paddingHorizontal: 14,
+                    borderRadius: 999,
+                    backgroundColor: categorySlug === c.slug ? palette.accent : palette.surface,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: "600", color: categorySlug === c.slug ? palette.accentInk : palette.ink2 }}>
+                    {c.name} ({c.count})
+                  </Text>
+                </View>
+              </PressableScale>
+            ))}
+          </ScrollView>
+        ) : null}
       </View>
 
       <ScrollView
@@ -268,6 +327,23 @@ export default function BrowseScreen() {
                     {product.seller}
                   </Text>
                 </View>
+                <PressableScale
+                  onPress={() => setSelected(product)}
+                  haptic
+                  style={{ marginTop: 10 }}
+                >
+                  <View
+                    style={{
+                      minHeight: 44,
+                      borderRadius: 12,
+                      backgroundColor: palette.surface2,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: "600", color: palette.ink }}>Review item</Text>
+                  </View>
+                </PressableScale>
               </View>
             </PressableScale>
           ))}
@@ -332,8 +408,14 @@ export default function BrowseScreen() {
         </View>
       </Sheet>
 
-      {/* Product sheet */}
-      <Sheet visible={Boolean(selected)} onClose={() => setSelected(null)} dismissable>
+      {/* Step 2: Check the details */}
+      <Sheet
+        visible={Boolean(selected)}
+        onClose={() => setSelected(null)}
+        title="Step 2: Check the details"
+        subtitle={selected ? `Step 1 picked · ${selected.seller}` : undefined}
+        dismissable
+      >
         {selected ? (
           <View style={{ paddingBottom: Math.max(insets.bottom, 4) }}>
             <ProductPhoto
@@ -361,12 +443,20 @@ export default function BrowseScreen() {
               </Text>
             </View>
             {selected.description ? (
-              <Text style={{ marginTop: 10, fontSize: 13, lineHeight: 19, color: palette.ink2 }}>
-                {selected.description}
-              </Text>
+              <ScrollView style={{ marginTop: 10, maxHeight: 96, borderRadius: 12, backgroundColor: palette.surface2, padding: 12 }} showsVerticalScrollIndicator={false}>
+                <Text style={{ fontSize: 13, lineHeight: 19, color: palette.ink2 }}>
+                  {selected.description}
+                </Text>
+              </ScrollView>
             ) : null}
             <View className="mt-4">
               <Money value={selected.priceKobo} size="title" />
+              <Text style={{ marginTop: 6, fontSize: 13, color: palette.ink2 }}>
+                Seller: <Text style={{ fontWeight: "600", color: palette.ink }}>{selected.seller}</Text>
+              </Text>
+              <Text style={{ marginTop: 6, fontSize: 13, color: palette.ink2 }}>
+                Your money is held safely until you confirm you got the item. Nothing moves yet.
+              </Text>
             </View>
 
             <View className="mt-5 mb-6">
@@ -379,12 +469,22 @@ export default function BrowseScreen() {
             </View>
 
             <GradientButton
-              label={isConnected ? "Start a deal" : "Sign in to buy"}
+              label={isConnected ? "Step 3: Sign to confirm" : "Sign in to buy"}
               height={56}
               onPress={() => {
                 setSelected(null);
-                if (!isConnected) open();
-                else router.push("/deal/new");
+                if (!isConnected) {
+                  open();
+                } else {
+                  router.push({
+                    pathname: "/deal/new",
+                    params: {
+                      seller: selected.seller,
+                      title: selected.title ?? "",
+                      amount: String(Number(BigInt(selected.priceKobo)) / 100),
+                    },
+                  });
+                }
               }}
             />
             {isConnected && address ? (

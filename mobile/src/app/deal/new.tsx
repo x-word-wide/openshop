@@ -8,7 +8,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { CaretLeft, Warning } from "phosphor-react-native";
 import type { Address } from "viem";
 import { useWallet } from "../../lib/wallet";
@@ -19,6 +19,7 @@ import { PressableScale } from "../../components/ui/PressableScale";
 import { GradientButton } from "../../components/GradientButton";
 import { type as typeTokens } from "../../lib/design-tokens";
 import { usePalette } from "../../lib/theme";
+import { StepsStrip } from "../../components/StepsStrip";
 
 /// New deal - the shortest path from "I'm buying from someone" to an on-chain
 /// agreement. Three fields: who, how much, how long. The seller is identified
@@ -30,10 +31,11 @@ export default function NewDealScreen() {
   const { isConnected, address, client, open } = useWallet();
   const palette = usePalette();
   const layout = useLayout();
+  const params = useLocalSearchParams<{ seller?: string; title?: string; amount?: string }>();
 
-  const [who, setWho] = useState("");
-  const [what, setWhat] = useState("");
-  const [amount, setAmount] = useState("");
+  const [who, setWho] = useState(params.seller ?? "");
+  const [what, setWhat] = useState(params.title ?? "");
+  const [amount, setAmount] = useState(params.amount ?? "");
   const [days, setDays] = useState("7");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -138,7 +140,8 @@ export default function NewDealScreen() {
           >
             New deal
           </Text>
-          <Text style={{ marginTop: 6, fontSize: 14, color: palette.ink2 }}>
+          <StepsStrip current={3} style={{ marginTop: 12 }} />
+          <Text style={{ marginTop: 12, fontSize: 14, color: palette.ink2 }}>
             You’re the buyer. Your money is held safely until you confirm delivery.
           </Text>
 

@@ -1,20 +1,45 @@
-import { useState } from "react";
-import { ActivityIndicator, Linking, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Linking,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import {
-  Fingerprint,
+  AppleLogo,
+  CaretDown,
+  DeviceMobile,
+  EnvelopeSimple,
+  GoogleLogo,
+  PaperPlaneTilt,
   Wallet,
-  Cube,
 } from "phosphor-react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import { Sheet } from "./ui/Sheet";
 import { PressableScale } from "./ui/PressableScale";
+import { GradientButton } from "./GradientButton";
 import { useWallet, type WalletKind } from "../lib/wallet";
-import { brandGradient, type as typeTokens } from "../lib/design-tokens";
+import {
+  probeAuth,
+  requestOtp,
+  startSocialSignIn,
+  verifyOtp,
+  type AuthProviders,
+} from "../lib/auth";
+import { type as typeTokens } from "../lib/design-tokens";
 import { usePalette } from "../lib/theme";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-/// The way in. Passkey first, then MetaMask / Trust, then WalletConnect.
-/// Everything below is our own sheet - no third-party modal.
+/// Simple sign-in list: pick one way in. MetaMask first, More for other wallets,
+/// then social and phone/email. No separate sign-up step.
+
+const EXTRA_WALLETS: { kind: WalletKind; label: string; detail: string; letter: string; brand?: string }[] = [
+  { kind: "passkey", label: "Passkey", detail: "Face ID or fingerprint on this device", letter: "P" },
+  { kind: "trust", label: "Trust Wallet", detail: "Opens the app for approval", letter: "T", brand: "#3375BB" },
+  { kind: "walletconnect", label: "Other wallets", detail: "Scan with any wallet", letter: "W", brand: "#3B99FC" },
+];
 
 export function SignInSheet() {
   const {
@@ -29,17 +54,92 @@ export function SignInSheet() {
     clearError,
   } = useWallet();
   const palette = usePalette();
+  const insets = useSafeAreaInsets();
   const [pendingKind, setPendingKind] = useState<WalletKind | null>(null);
   const [forceQr, setForceQr] = useState(false);
+  const [showMore, setShowMore] = useState(false);
+  const [providers, setProviders] = useState<AuthProviders | null>(null);
+  const [otpChannel, setOtpChannel] = useState<"phone" | "email" | null>(null);
+  const [destination, setDestination] = useState("");
+  const [challengeId, setChallengeId] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const connecting = status === "connecting";
+
+  useEffect(() => {
+    if (!sheetVisible) return;
+    probeAuth().then(setProviders);
+  }, [sheetVisible]);
+
+  function handleClose() {
+    close();
+    setOtpChannel(null);
+    setDestination("");
+    setChallengeId(null);
+    setCode("");
+    setNotice(null);
+    setForceQr(false);
+    setShowMore(false);
+  }
 
   async function pick(k: WalletKind) {
     if (connecting) return;
     clearError();
+    setNotice(null);
     setPendingKind(k);
     await connect(k);
     setPendingKind(null);
+  }
+
+  async function sendCode() {
+    if (!otpChannel) return;
+    const dest = destination.trim();
+    if (!dest) {
+      setNotice(otpChannel === "phone" ? "Enter your phone number." : "Enter your email address.");
+      return;
+    }
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await requestOtp(otpChannel, dest);
+      setChallengeId(res.challengeId);
+      setNotice(`Code sent to ${dest}`);
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Could not send code.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function checkCode() {
+    if (!challengeId) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      await verifyOtp(challengeId, code.trim());
+      setNotice("Signed in. You can close this sheet.");
+      setChallengeId(null);
+      setCode("");
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Code didn’t work.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function social(provider: "google" | "apple") {
+    setBusy(true);
+    setNotice(null);
+    try {
+      await startSocialSignIn(provider);
+      setNotice(`Continue in your browser to finish signing in with ${provider === "google" ? "Google" : "Apple"}.`);
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : `${provider} sign-in isn’t available yet.`);
+    } finally {
+      setBusy(false);
+    }
   }
 
   const showQr =
@@ -47,238 +147,261 @@ export function SignInSheet() {
     (kind === "walletconnect" || pendingKind === "walletconnect" || forceQr);
 
   return (
-    <Sheet visible={sheetVisible} onClose={close} dismissable={!connecting}>
-      <View className="items-center pb-7">
-        <View
-          style={{
-            width: 44,
-            height: 44,
-            borderRadius: 14,
-            backgroundColor: palette.accent,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Wallet size={24} color={palette.accentInk} weight="fill" />
-        </View>
-        <Text
-          style={{
-            marginTop: 12,
-            fontSize: typeTokens.headline.fontSize,
-            lineHeight: typeTokens.headline.lineHeight,
-            fontWeight: "600",
-            letterSpacing: -0.2,
-            color: palette.ink,
-          }}
-        >
-          BuyChat
-        </Text>
-        <Text
-          style={{
-            marginTop: 4,
-            fontSize: typeTokens.caption.fontSize,
-            color: palette.ink2,
-          }}
-        >
-          Your money, held safely.
-        </Text>
-      </View>
-
-      {/* 1. Passkey */}
-      <PressableScale
-        onPress={() => pick("passkey")}
-        haptic
-        disabled={connecting}
-        style={{ opacity: connecting && pendingKind !== "passkey" ? 0.5 : 1 }}
+    <Sheet visible={sheetVisible} onClose={handleClose} dismissable={!connecting}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 12) }}
       >
-        <LinearGradient
-          colors={brandGradient(palette).colors}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{
-            height: 56,
-            borderRadius: 16,
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          {connecting && pendingKind === "passkey" ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <Fingerprint size={20} color="#FFFFFF" weight="fill" />
-          )}
-          <View className="ml-2.5">
-            <Text
-              style={{
-                fontSize: typeTokens.body.fontSize,
-                fontWeight: "600",
-                color: "#FFFFFF",
-              }}
-            >
-              Continue with Passkey
-            </Text>
-          </View>
-        </LinearGradient>
-      </PressableScale>
-      <Text
-        style={{
-          marginTop: 8,
-          marginBottom: 16,
-          textAlign: "center",
-          fontSize: typeTokens.micro.fontSize,
-          color: palette.ink3,
-        }}
-      >
-        Face ID or fingerprint on this device. No seed phrase.
-      </Text>
-
-      {error ? (
-        <Text
-          style={{
-            marginTop: -6,
-            marginBottom: 14,
-            textAlign: "center",
-            fontSize: typeTokens.caption.fontSize,
-            lineHeight: 18,
-            color: palette.danger,
-          }}
-        >
-          {error}
-        </Text>
-      ) : null}
-
-      {/* 2 + 3. Mobile wallets */}
-      <View
-        style={{
-          borderRadius: 20,
-          backgroundColor: palette.surface2,
-          overflow: "hidden",
-        }}
-      >
-        <WalletOption
-          label="MetaMask"
-          detail="Opens the app for approval"
-          brand="#F6851B"
-          letter="M"
-          loading={connecting && pendingKind === "metamask"}
-          onPress={() => pick("metamask")}
-          disabled={connecting}
-          hairline
-        />
-        <WalletOption
-          label="Trust Wallet"
-          detail="Opens the app for approval"
-          brand="#3375BB"
-          letter="T"
-          loading={connecting && pendingKind === "trust"}
-          onPress={() => pick("trust")}
-          disabled={connecting}
-        />
-      </View>
-
-      {deepLinkFailed && (pendingKind === "metamask" || pendingKind === "trust") && (
-        <View className="flex-row mt-3">
-          <PressableScale
-            onPress={() => {
-              const url =
-                kind === "trust"
-                  ? "https://trustwallet.com/download"
-                  : "https://metamask.io/download/";
-              Linking.openURL(url).catch(() => {});
-            }}
-            haptic
-            className="flex-1"
-          >
-            <View
-              style={{
-                height: 44,
-                borderRadius: 14,
-                backgroundColor: palette.surface3,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Text style={{ fontSize: 13, fontWeight: "600", color: palette.ink }}>
-                Get the app
-              </Text>
-            </View>
-          </PressableScale>
-          <View style={{ width: 10 }} />
-          <PressableScale onPress={() => setForceQr(true)} haptic className="flex-1">
-            <View
-              style={{
-                height: 44,
-                borderRadius: 14,
-                backgroundColor: palette.surface3,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Text style={{ fontSize: 13, fontWeight: "600", color: palette.ink }}>
-                Show QR
-              </Text>
-            </View>
-          </PressableScale>
-        </View>
-      )}
-
-      {/* 4. WalletConnect - last */}
-      <View className="items-center my-4">
-        <Text style={{ fontSize: typeTokens.micro.fontSize, color: palette.ink3 }}>
-          or
-        </Text>
-      </View>
-
-      <WalletOption
-        label="More wallets"
-        detail="WalletConnect. Scan with any wallet"
-        icon={<Cube size={20} color={palette.ink2} weight="duotone" />}
-        loading={connecting && pendingKind === "walletconnect"}
-        onPress={() => {
-          setForceQr(true);
-          pick("walletconnect");
-        }}
-        disabled={connecting}
-        standalone
-      />
-
-      {showQr && qrUri ? (
-        <View className="items-center mt-5">
+        <View className="items-center pb-5">
           <View
             style={{
-              padding: 14,
-              borderRadius: 20,
-              backgroundColor: "#FFFFFF",
+              width: 44,
+              height: 44,
+              borderRadius: 14,
+              backgroundColor: palette.accent,
+              alignItems: "center",
+              justifyContent: "center",
             }}
           >
-            <QRCode value={qrUri} size={176} backgroundColor="#FFFFFF" color="#000000" />
+            <Wallet size={24} color={palette.accentInk} weight="fill" />
           </View>
           <Text
             style={{
               marginTop: 10,
-              fontSize: typeTokens.caption.fontSize,
-              color: palette.ink2,
+              fontSize: typeTokens.headline.fontSize,
+              lineHeight: typeTokens.headline.lineHeight,
+              fontWeight: "600",
+              color: palette.ink,
             }}
           >
-            Scan with any wallet
+            Sign in to BuyChat
+          </Text>
+          <Text style={{ marginTop: 3, fontSize: 13, color: palette.ink2 }}>
+            No password. Your money stays yours.
           </Text>
         </View>
-      ) : null}
 
+        <Text style={{ fontSize: 11, fontWeight: "600", color: palette.ink2, marginBottom: 8 }}>
+          With a wallet
+        </Text>
 
-      <Text
-        style={{
-          marginTop: 20,
-          textAlign: "center",
-          fontSize: typeTokens.micro.fontSize,
-          lineHeight: 16,
-          color: palette.ink3,
-        }}
-      >
-        No seed phrase, and we never hold your money.{"\n"}
-        Sign in with any method you like. Your keys stay yours.
-      </Text>
+        {/* MetaMask first */}
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            borderWidth: 1,
+            borderColor: palette.accent,
+            borderRadius: 16,
+            backgroundColor: palette.surface2,
+            paddingHorizontal: 14,
+            minHeight: 56,
+          }}
+        >
+          <PressableScale
+            onPress={() => pick("metamask")}
+            haptic
+            disabled={connecting}
+            style={{ flex: 1, flexDirection: "row", alignItems: "center" }}
+          >
+            <View
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 10,
+                backgroundColor: "#F6851B",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Text style={{ fontSize: 16, fontWeight: "700", color: "#FFFFFF" }}>M</Text>
+            </View>
+            <View className="flex-1 ml-3">
+              <Text style={{ fontSize: 15, fontWeight: "600", color: palette.ink }}>MetaMask</Text>
+              <Text style={{ fontSize: 12, color: palette.ink2 }}>Opens the app for approval</Text>
+            </View>
+            {connecting && pendingKind === "metamask" ? (
+              <ActivityIndicator color={palette.ink2} />
+            ) : null}
+          </PressableScale>
+          <PressableScale
+            onPress={() => setShowMore((v) => !v)}
+            haptic
+            style={{ paddingVertical: 8, paddingLeft: 10 }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+              <Text style={{ fontSize: 13, fontWeight: "600", color: palette.ink2 }}>More</Text>
+              <CaretDown size={13} color={palette.ink2} weight="bold" />
+            </View>
+          </PressableScale>
+        </View>
+
+        {showMore ? (
+          <View style={{ marginTop: 8, borderRadius: 16, backgroundColor: palette.surface, overflow: "hidden" }}>
+            {EXTRA_WALLETS.map((w, i) => (
+              <WalletOption
+                key={w.kind}
+                label={w.label}
+                detail={w.detail}
+                brand={w.brand}
+                letter={w.letter}
+                loading={connecting && pendingKind === w.kind}
+                onPress={() => pick(w.kind)}
+                disabled={connecting}
+                hairline={i < EXTRA_WALLETS.length - 1}
+              />
+            ))}
+          </View>
+        ) : null}
+
+        {deepLinkFailed && (pendingKind === "metamask" || pendingKind === "trust" || kind === "trust" || kind === "metamask") ? (
+          <View className="flex-row mt-3">
+            <PressableScale
+              onPress={() =>
+                Linking.openURL(
+                  kind === "trust" ? "https://trustwallet.com/download" : "https://metamask.io/download/",
+                ).catch(() => {})
+              }
+              haptic
+              className="flex-1"
+            >
+              <View style={{ height: 44, borderRadius: 14, backgroundColor: palette.surface3, alignItems: "center", justifyContent: "center" }}>
+                <Text style={{ fontSize: 13, fontWeight: "600", color: palette.ink }}>Get the app</Text>
+              </View>
+            </PressableScale>
+            <View style={{ width: 10 }} />
+            <PressableScale onPress={() => setForceQr(true)} haptic className="flex-1">
+              <View style={{ height: 44, borderRadius: 14, backgroundColor: palette.surface3, alignItems: "center", justifyContent: "center" }}>
+                <Text style={{ fontSize: 13, fontWeight: "600", color: palette.ink }}>Show QR</Text>
+              </View>
+            </PressableScale>
+          </View>
+        ) : null}
+
+        {showQr ? (
+          <View className="items-center mt-4">
+            <View style={{ padding: 14, borderRadius: 20, backgroundColor: "#FFFFFF" }}>
+              <QRCode value={qrUri ?? ""} size={160} backgroundColor="#FFFFFF" color="#000000" />
+            </View>
+            <Text style={{ marginTop: 8, fontSize: 12, color: palette.ink2 }}>Scan with any wallet</Text>
+          </View>
+        ) : null}
+
+        <View style={{ marginVertical: 16, flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <View style={{ flex: 1, height: 1, backgroundColor: palette.hairline }} />
+          <Text style={{ fontSize: 11, color: palette.ink3 }}>or sign in another way</Text>
+          <View style={{ flex: 1, height: 1, backgroundColor: palette.hairline }} />
+        </View>
+
+        <View style={{ gap: 8 }}>
+          <WalletOption
+            label="Google"
+            detail={providers && !providers.google ? "Not set up yet" : "Continue with Google"}
+            icon={<GoogleLogo size={20} color={palette.ink} />}
+            loading={busy}
+            onPress={() => social("google")}
+            standalone
+          />
+          <WalletOption
+            label="Apple"
+            detail={providers && !providers.apple ? "Not set up yet" : "Continue with Apple"}
+            icon={<AppleLogo size={20} color={palette.ink} weight="fill" />}
+            loading={busy}
+            onPress={() => social("apple")}
+            standalone
+          />
+          <WalletOption
+            label="Phone"
+            detail="Get a one-time code"
+            icon={<DeviceMobile size={20} color={palette.ink2} />}
+            onPress={() => {
+              setOtpChannel("phone");
+              setChallengeId(null);
+              setNotice(null);
+            }}
+            standalone
+          />
+          <WalletOption
+            label="Email"
+            detail="Get a one-time code"
+            icon={<EnvelopeSimple size={20} color={palette.ink2} />}
+            onPress={() => {
+              setOtpChannel("email");
+              setChallengeId(null);
+              setNotice(null);
+            }}
+            standalone
+          />
+          {providers?.telegram ? (
+            <WalletOption
+              label="Telegram"
+              detail="Continue with Telegram"
+              icon={<PaperPlaneTilt size={20} color={palette.ink2} />}
+              onPress={() => setNotice("Open Telegram sign-in on the web app.")}
+              standalone
+            />
+          ) : null}
+        </View>
+
+        {otpChannel ? (
+          <View style={{ marginTop: 12, borderRadius: 16, backgroundColor: palette.surface2, padding: 14 }}>
+            <Text style={{ fontSize: 13, fontWeight: "600", color: palette.ink }}>
+              {challengeId ? "Enter your 6-digit code" : otpChannel === "phone" ? "Your phone number" : "Your email address"}
+            </Text>
+            <TextInput
+              value={challengeId ? code : destination}
+              onChangeText={challengeId ? setCode : setDestination}
+              placeholder={challengeId ? "000000" : otpChannel === "phone" ? "+234…" : "you@example.com"}
+              placeholderTextColor={palette.ink3}
+              keyboardType={challengeId ? "number-pad" : otpChannel === "phone" ? "phone-pad" : "email-address"}
+              autoCapitalize="none"
+              style={{
+                marginTop: 8,
+                height: 48,
+                borderRadius: 12,
+                backgroundColor: palette.surface,
+                paddingHorizontal: 12,
+                fontSize: 16,
+                color: palette.ink,
+              }}
+            />
+            <View style={{ marginTop: 10, flexDirection: "row", gap: 8 }}>
+              <GradientButton
+                label={busy ? "Working…" : challengeId ? "Verify" : "Send code"}
+                onPress={challengeId ? checkCode : sendCode}
+                height={44}
+                disabled={busy}
+              />
+              <PressableScale
+                onPress={() => {
+                  setOtpChannel(null);
+                  setChallengeId(null);
+                }}
+                haptic
+                style={{ justifyContent: "center", paddingHorizontal: 12 }}
+              >
+                <Text style={{ fontSize: 13, color: palette.ink2 }}>Back</Text>
+              </PressableScale>
+            </View>
+          </View>
+        ) : null}
+
+        {notice ? (
+          <Text style={{ marginTop: 12, textAlign: "center", fontSize: 12, color: palette.ink2 }}>
+            {notice}
+          </Text>
+        ) : null}
+        {error ? (
+          <Text style={{ marginTop: 8, textAlign: "center", fontSize: 12, color: palette.danger }}>
+            {error}
+          </Text>
+        ) : null}
+
+        <PressableScale onPress={handleClose} haptic style={{ marginTop: 18, alignItems: "center", paddingVertical: 8 }}>
+          <Text style={{ fontSize: 13, color: palette.ink2 }}>Keep browsing</Text>
+        </PressableScale>
+      </ScrollView>
     </Sheet>
   );
 }
@@ -312,12 +435,14 @@ function WalletOption({
     <PressableScale onPress={onPress} haptic disabled={disabled} scaleTo={0.99}>
       <View
         style={{
-          minHeight: 64,
+          minHeight: standalone ? 56 : 64,
           flexDirection: "row",
           alignItems: "center",
-          paddingHorizontal: 16,
-          backgroundColor: standalone ? palette.surface2 : "transparent",
-          borderRadius: standalone ? 16 : 0,
+          paddingHorizontal: 14,
+          backgroundColor: standalone ? palette.surface : "transparent",
+          borderRadius: standalone ? 14 : 0,
+          borderWidth: standalone ? 1 : 0,
+          borderColor: palette.hairline,
           borderBottomWidth: hairline ? 0.5 : 0,
           borderBottomColor: palette.hairline,
           opacity: disabled && !loading ? 0.5 : 1,
@@ -336,37 +461,15 @@ function WalletOption({
           {icon ? (
             icon
           ) : (
-            <Text
-              style={{
-                fontSize: 17,
-                fontWeight: "700",
-                color: brand ? "#FFFFFF" : palette.ink,
-              }}
-            >
+            <Text style={{ fontSize: 16, fontWeight: "700", color: brand ? "#FFFFFF" : palette.ink }}>
               {letter}
             </Text>
           )}
         </View>
         <View className="flex-1 ml-3">
-          <Text
-            style={{
-              fontSize: typeTokens.body.fontSize,
-              fontWeight: "500",
-              color: palette.ink,
-            }}
-          >
-            {label}
-          </Text>
+          <Text style={{ fontSize: 15, fontWeight: "500", color: palette.ink }}>{label}</Text>
           {detail ? (
-            <Text
-              style={{
-                marginTop: 1,
-                fontSize: typeTokens.caption.fontSize,
-                color: palette.ink2,
-              }}
-            >
-              {detail}
-            </Text>
+            <Text style={{ marginTop: 1, fontSize: 12, color: palette.ink2 }}>{detail}</Text>
           ) : null}
         </View>
         {loading ? <ActivityIndicator color={palette.ink2} /> : null}

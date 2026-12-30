@@ -3,7 +3,9 @@ import { View, Text, ScrollView } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import {
+  BellSimple,
   Fingerprint,
+  Gear,
   Robot,
   SignOut,
   User,
@@ -147,6 +149,27 @@ export default function AccountScreen() {
               detail="WalletConnect"
               leading={<Wallet size={20} color={palette.ink2} />}
               onPress={open}
+              hairline
+            />
+            <Row
+              label="Wallet"
+              detail="Balance and activity"
+              leading={<Wallet size={20} color={palette.ink2} />}
+              onPress={() => router.push("/wallet")}
+              hairline
+            />
+            <Row
+              label="Notifications"
+              detail="Deal updates"
+              leading={<BellSimple size={20} color={palette.ink2} />}
+              onPress={() => router.push("/notifications")}
+              hairline
+            />
+            <Row
+              label="Settings"
+              detail="Appearance and helper limit"
+              leading={<Gear size={20} color={palette.ink2} />}
+              onPress={() => router.push("/settings")}
               hairline
             />
             <Row
