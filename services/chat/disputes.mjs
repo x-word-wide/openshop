@@ -32,7 +32,7 @@ function base(name) {
 export function buildRaiseDisputeRequest({ agreementId, reason } = {}) {
   return {
     ...base('raiseDispute'),
-    signature: 'raiseDispute(bytes32,bytes32)',
+    signature: 'raiseDispute(bytes32)',
     args: { agreementId: validAgreementId(agreementId), reasonHash: reasonHashOf(reason) },
     note: 'Sign with the buyer or seller wallet. Returns the UMA assertion id; resolution only via assertionResolvedCallback.',
   };
@@ -103,7 +103,7 @@ export function buildAutoReleaseRequest({ agreementId, seq } = {}) {
 export function buildRaisePostCompletionDisputeRequest({ agreementId, reason } = {}) {
   return {
     ...base('raisePostCompletionDispute'),
-    signature: 'raisePostCompletionDispute(bytes32,bytes32)',
+    signature: 'raisePostCompletionDispute(bytes32)',
     args: { agreementId: validAgreementId(agreementId), reasonHash: reasonHashOf(reason) },
     note: 'Raised against the post-completion holdback only; the main amount is already released.',
   };
