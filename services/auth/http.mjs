@@ -17,6 +17,8 @@
 // Env:
 //   AUTH_PORT (default 3012), AUTH_HOST (default 127.0.0.1)
 //   GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET   (required for /auth/oauth/*)
+//   APPLE_CLIENT_ID / APPLE_TEAM_ID / APPLE_KEY_ID / APPLE_PRIVATE_KEY
+//                                             (required for /auth/apple/*)
 //   TELEGRAM_BOT_TOKEN                        (required for /auth/telegram/verify)
 //   AUTH_SESSION_TTL_MS (default 7 days), AUTH_WEB_URL (where callbacks redirect)
 //
@@ -31,6 +33,11 @@ import {
   exchangeCode,
   verifyGoogleIdToken,
 } from './oauth.mjs';
+import {
+  appleClientSecret,
+  appleAuthorizeUrl,
+  verifyAppleIdToken,
+} from './apple.mjs';
 import { verifyTelegramLogin } from './telegram.mjs';
 import { generateOtp, hashOtp, verifyOtp } from './otp.mjs';
 import { verifyMessage } from 'viem';
@@ -49,6 +56,10 @@ const MAX_BODY = 64 * 1024; // 64 KiB
 
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || '';
+const APPLE_CLIENT_ID = process.env.APPLE_CLIENT_ID || '';
+const APPLE_TEAM_ID = process.env.APPLE_TEAM_ID || '';
+const APPLE_KEY_ID = process.env.APPLE_KEY_ID || '';
+const APPLE_PRIVATE_KEY = process.env.APPLE_PRIVATE_KEY || '';
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 
 const GOOGLE_AUTHORIZE_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -173,6 +184,10 @@ function readBody(req) {
   });
 }
 
+function readForm(req) {
+  return readBody(req).then((raw) => Object.fromEntries(new URLSearchParams(raw)));
+}
+
 function bearer(req) {
   const header = req.headers.authorization || '';
   return header.startsWith('Bearer ') ? header.slice(7) : '';
@@ -196,6 +211,12 @@ export function createAuthServer({
     process.stdout.write(`[openshop-auth] OTP for ${channel}:${destination}: ${code}\n`);
   },
   google = { clientId: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET },
+  apple = {
+    clientId: APPLE_CLIENT_ID,
+    teamId: APPLE_TEAM_ID,
+    keyId: APPLE_KEY_ID,
+    privateKey: APPLE_PRIVATE_KEY,
+  },
   telegram = { botToken: TELEGRAM_BOT_TOKEN },
   rateLimits = {
     otpRequestPerIp: { max: 5, windowMs: 10 * 60 * 1000 },
@@ -226,6 +247,7 @@ export function createAuthServer({
           server: 'openshop-auth',
           providers: {
             google: Boolean(google.clientId),
+            apple: Boolean(apple.clientId && apple.teamId && apple.keyId && apple.privateKey),
             telegram: Boolean(telegram.botToken),
             otp: true,
             restore: Boolean(restoreStore),
@@ -289,6 +311,64 @@ export function createAuthServer({
         // Browser flow: redirect back to the web app with the session token.
         const target = `${WEB_URL}/?auth=google&session=${encodeURIComponent(session.token)}`;
         res.writeHead(302, { Location: target });
+        return res.end();
+      }
+
+      // -- Sign in with Apple start
+      if (req.method === 'POST' && path === '/auth/apple/start') {
+        if (!apple.clientId) return send(res, 503, { error: 'APPLE_CLIENT_ID not configured' });
+        const body = await readJson(req);
+        const redirectUri = body.redirectUri || `${WEB_URL}/auth/apple/callback`;
+        const state = generateState();
+        store.putOauthState(state, { redirectUri, provider: 'apple' });
+        return send(res, 200, {
+          authorizeUrl: appleAuthorizeUrl({ clientId: apple.clientId, redirectUri, state }),
+          state,
+        });
+      }
+
+      // -- Sign in with Apple callback (Apple posts a form_post)
+      if (req.method === 'POST' && path === '/auth/apple/callback') {
+        if (!apple.clientId) return send(res, 503, { error: 'APPLE_CLIENT_ID not configured' });
+        const form = await readForm(req);
+        const { code, id_token: idToken, state } = form;
+        if (!idToken || !state) return send(res, 400, { error: 'missing id_token or state' });
+        const entry = store.takeOauthState(state);
+        if (!entry || entry.provider !== 'apple') {
+          return send(res, 400, { error: 'invalid or expired state (replay?)' });
+        }
+        if (code) {
+          try {
+            appleClientSecret(apple);
+            // Token exchange is validated by the signed id_token below; exchanging the
+            // code keeps Apple's audit trail complete when all credentials are present.
+            await fetch('https://appleid.apple.com/auth/token', {
+              method: 'POST',
+              headers: { 'content-type': 'application/x-www-form-urlencoded' },
+              body: new URLSearchParams({
+                grant_type: 'authorization_code',
+                code,
+                redirect_uri: entry.redirectUri,
+                client_id: apple.clientId,
+                client_secret: appleClientSecret(apple),
+              }),
+            });
+          } catch {
+            // Non-fatal: identity is established from the signed id_token.
+          }
+        }
+        let identity;
+        try {
+          identity = await verifyAppleIdToken(idToken, apple.clientId);
+        } catch (e) {
+          return send(res, 401, { error: `id_token invalid: ${e.message}` });
+        }
+        const session = store.issueSession({
+          method: 'apple',
+          sub: identity.sub,
+          email: identity.email,
+        });
+        res.writeHead(302, { Location: `${WEB_URL}/?auth=apple&session=${encodeURIComponent(session.token)}` });
         return res.end();
       }
 

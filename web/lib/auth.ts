@@ -13,6 +13,7 @@ export const AUTH_URL =
 
 export type AuthProviders = {
   google: boolean;
+  apple: boolean;
   telegram: boolean;
   otp: boolean;
 };
@@ -50,6 +51,23 @@ export async function startGoogleSignIn(): Promise<void> {
   if (!res.ok) {
     const err = (await res.json().catch(() => null)) as { error?: string } | null;
     throw new Error(err?.error ?? `oauth start failed (${res.status})`);
+  }
+  const { authorizeUrl } = (await res.json()) as { authorizeUrl: string };
+  window.location.assign(authorizeUrl);
+}
+
+/// Apple: ask the server for an authorization URL and navigate to it. Apple posts
+/// the signed identity token back to /auth/apple/callback, which redirects here with
+/// `?auth=apple&session=…` (handled by consumeAuthRedirect).
+export async function startAppleSignIn(): Promise<void> {
+  const res = await fetch(`${AUTH_URL}/auth/apple/start`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({}),
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(err?.error ?? `apple sign-in failed (${res.status})`);
   }
   const { authorizeUrl } = (await res.json()) as { authorizeUrl: string };
   window.location.assign(authorizeUrl);

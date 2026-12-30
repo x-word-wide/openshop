@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type Icon,
-  Fingerprint,
+  AppleLogo,
   GoogleLogo,
   PaperPlaneTilt,
   EnvelopeSimple,
@@ -23,6 +23,7 @@ import { Input, Field } from "@/components/ui/Input";
 import {
   probeAuth,
   startGoogleSignIn,
+  startAppleSignIn,
   verifyTelegram,
   requestOtp,
   verifyOtp,
@@ -180,6 +181,11 @@ export default function SignInModal({
       await startGoogleSignIn(); // navigates away on success
     });
 
+  const onApple = () =>
+    run("apple", async () => {
+      await startAppleSignIn(); // navigates away on success
+    });
+
   // Telegram Login Widget callback (global - the widget script calls it by name).
   const telegramWidgetRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -308,19 +314,20 @@ export default function SignInModal({
     onClick?: () => void;
   }[] = [
     {
-      id: "passkey",
-      label: "Passkey",
-      icon: Fingerprint,
-      wired: false,
-      note: "Not configured yet",
-    },
-    {
       id: "google",
       label: "Google",
       icon: GoogleLogo,
       wired: providers?.google ?? false,
       note: providers && !providers.google ? "Not configured yet" : undefined,
       onClick: onGoogle,
+    },
+    {
+      id: "apple",
+      label: "Apple",
+      icon: AppleLogo,
+      wired: providers?.apple ?? false,
+      note: providers && !providers.apple ? "Not configured yet" : undefined,
+      onClick: onApple,
     },
     {
       id: "telegram",
@@ -626,7 +633,7 @@ export default function SignInModal({
                     openConnectModal?.();
                   }}
                 >
-                  Sign in with MetaMask to restore
+                  Sign in with a wallet to restore
                 </Button>
               )}
             </>

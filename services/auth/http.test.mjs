@@ -52,9 +52,26 @@ await withServer({}, async (base) => {
   assert.strictEqual(status, 200);
   assert.strictEqual(json.ok, true);
   assert.strictEqual(json.providers.google, false); // no creds injected
+  assert.strictEqual(json.providers.apple, false);
   assert.strictEqual(json.providers.telegram, false);
   assert.strictEqual(json.providers.otp, true);
 });
+
+// --------------------------------------------------------------------------- 1b. Apple start
+
+await withServer(
+  { apple: { clientId: 'ng.buychat.signin', teamId: 'T1', keyId: 'K1', privateKey: 'pem' } },
+  async (base) => {
+    const { status, json } = await req(base, 'POST', '/auth/apple/start', {
+      body: { redirectUri: 'https://app.example/auth/apple/callback' },
+    });
+    assert.strictEqual(status, 200);
+    const params = new URL(json.authorizeUrl).searchParams;
+    assert.strictEqual(params.get('client_id'), 'ng.buychat.signin');
+    assert.strictEqual(params.get('response_mode'), 'form_post');
+    assert.strictEqual(params.get('state'), json.state);
+  },
+);
 
 // --------------------------------------------------------------------------- 2. OAuth start
 
