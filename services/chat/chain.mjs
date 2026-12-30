@@ -1,4 +1,4 @@
-// Read-only on-chain agreement state for the BYO-AI tools.
+// Read-only on-chain agreement state for the agreement tools.
 //
 // The agent must never invent a balance or claim a payment succeeded. After a wallet signs
 // `createAgreement`, the agent calls `openshop_get_agreement` to read the contract's own

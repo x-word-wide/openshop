@@ -1,4 +1,4 @@
-// @handle → on-chain account resolution for the BYO-AI tools (read-only).
+// @handle → on-chain account resolution for the agreement tools (read-only).
 //
 // Calls Resolver.resolve(string) on Base Sepolia (or RPC_URL/RESOLVER_ADDRESS overrides).
 // This is a convenience for the user's AI so it can turn "@kemi_designs" into the address

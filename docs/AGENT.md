@@ -1,31 +1,26 @@
-# OpenShop — Bring Your Own AI (BYO-AI) Agent
+# OpenShop — Embedded OpenCode Agent
 
-**Status:** built, model-agnostic, and counsel/audit-gated for real money (like the rest of
-the repo). This document explains how a user connects **their own** AI assistant — Claude,
-ChatGPT, a local model, or a custom agent — and what it can and cannot do.
+**Status:** built, counsel/audit-gated for real money (like the rest of the repo).
+OpenCode is embedded in-process via `@opencode/sdk` (v2): the host assembles the server
+in memory and drives a session. No `opencode serve` child process, no listener, no port,
+no network hop. The host sets the model and API keys; the user downloads nothing,
+configures no model, approves money steps, and signs with their own wallet.
 
-> **OpenShop embeds no model.** There is no OpenAI/Anthropic/model SDK dependency, no API
-> key for a model provider, and no server-side "AI" that spends money. The assistant is the
-> user's. OpenShop provides deterministic tools over the **Model Context Protocol (MCP)**.
-
-## 0. Connect in one line
-
-After the package is published (see §3C):
+## 0. Run it
 
 ```sh
-npx -y @openshop/mcp
+OPENCODE_MODEL_ID=<model> OPENCODE_PROVIDER_ID=<provider> \
+  node services/opencode/run.mjs "Draft a deal: @kemi designs a logo for @tunde for ₦50,000, split 50/50"
 ```
 
-That starts the stdio server on the user's machine. Point Claude Desktop, Cursor, or any MCP
-client at it and the `openshop_*` tools appear. Hosted connectors use the HTTP transport
-(§3B). The package embeds no model and holds no keys.
+Prompt via argv or stdin. Requires Node >= 24 (the SDK uses `await using`).
 
 ## 1. The idea — brain vs. hands
 
 | Piece | Who owns it | What it does |
 |---|---|---|
-| **Brain** | The user | Claude / ChatGPT / local model / custom agent reasons, asks questions, drafts clauses |
-| **Hands** | OpenShop | Deterministic MCP tools parse, validate, prepare and gate the agreement |
+| **Brain** | Host-configured model | Reasons, asks questions, drafts clauses |
+| **Hands** | OpenShop | Deterministic tools parse, validate, prepare and gate the agreement |
 | **Gate** | The chain + the user | `PolicyAdapter` caps/expiry/allow-list + the user's own wallet signature |
 
 The model never gets unrestricted account authority. It can *propose* and *prepare*; the
@@ -34,7 +29,7 @@ third-party agent (build plan §2 rule 5, §4.9).
 
 ## 2. What the agent can do today
 
-The MCP server (`services/mcp/`) exposes ten tools. All money amounts are **integer kobo**
+The OpenShop plugin (`services/opencode/`) exposes ten tools. All money amounts are **integer kobo**
 as decimal strings (₦1 = 100 kobo), never floats.
 
 | Tool | Purpose |
@@ -61,84 +56,23 @@ as decimal strings (₦1 = 100 kobo), never floats.
   before mainnet use.
 - **No one-call money action.** The confirm gate makes a single tool call insufficient.
 
-## 3. Connect it
-
-### A. Local desktop assistant (Claude Desktop, local models)
-
-The stdio server reads newline-delimited JSON-RPC on stdin/stdout and holds no keys.
-
-```json
-{
-  "mcpServers": {
-    "openshop": {
-      "command": "npx",
-      "args": ["-y", "@openshop/mcp"],
-      "env": {
-        "ESCROW_ADDRESS": "0xFb128C555925B39D12C6119283103A4777bb3B00",
-        "RESOLVER_ADDRESS": "0xc341c46B707008c63cF5990eef5Cd0704923a253",
-        "RPC_URL": "https://sepolia.base.org",
-        "OPENSHOP_WEB_URL": "https://openshop.ng"
-      }
-    }
-  }
-}
-```
-
-To run from a checkout instead, replace `npx`/`@openshop/mcp` with `node` and the absolute
-path to `services/mcp/run.mjs`.
-
-Restart the client; `openshop_*` tools appear in its tool list.
-
-### B. Remote connector (Claude.ai custom connector, ChatGPT connectors/MCP, custom agents)
-
-Run the HTTP transport. **Set a bearer token** — the server refuses to bind publicly without
-one.
-
-```sh
-OPENSHOP_AGENT_TOKEN="$(openssl rand -hex 32)" \
-  MCP_HOST=0.0.0.0 MCP_PORT=3011 \
-  node services/mcp/http.mjs
-```
-
-Or build and run the hosted connector:
-
-```sh
-docker build -f services/Dockerfile -t openshop-mcp services
-docker run -p 3011:3011 -e OPENSHOP_AGENT_TOKEN=... openshop-mcp
-```
-
-Point the client at `https://<your-host>/mcp` with:
-
-```json
-{
-  "mcpServers": {
-    "openshop": {
-      "url": "https://<your-host>/mcp",
-      "headers": { "Authorization": "Bearer <OPENSHOP_AGENT_TOKEN>" }
-    }
-  }
-}
-```
-
-The endpoint speaks JSON-RPC 2.0 over `POST /mcp` (single or batch requests) and exposes
-`GET /healthz`. Clients that require SSE should use a provider that supports JSON responses;
-the server returns `application/json`. Terminate TLS at your ingress.
-
-> The in-app **Connect your own AI** card (Shop → Deals) shows the same snippets.
-
-### C. Publish the package (one-time release step)
-
-`services/` is the publishable `@openshop/mcp` package (`bin: openshop-mcp`,
-`openshop-mcp-http`). Publishing needs the `@openshop` npm org and an `npm login`; it is an
-external release step, not something the app does at runtime.
+## 3. Run the embedded host
 
 ```sh
 cd services
-npm publish        # runs the full test suite first (prepublishOnly)
+OPENCODE_MODEL_ID=<model> OPENCODE_PROVIDER_ID=<provider> \
+  node opencode/run.mjs "<prompt>"
 ```
 
-Verify locally without publishing: `npm pack --dry-run` (the tarball includes `mcp/` and
-`chat/` only).
+Docker:
+
+```sh
+docker build -f services/Dockerfile -t openshop-opencode services
+docker run --rm -e OPENCODE_MODEL_ID=<model> -e OPENCODE_PROVIDER_ID=<provider> openshop-opencode "Draft a deal…"
+```
+
+The in-app card (Shop → Deals) shows the host command; the mobile app shows it under
+Account → OpenCode agent.
 
 ## 4. Example — an agreement, end to end
 
@@ -202,7 +136,7 @@ designed (`src/PolicyAdapter.sol`) but waits on the external account-SDK/bundler
 ## 7. Security model
 
 ```
-User's AI  ──MCP──▶  deterministic tools  ──prepare──▶  pending (token)
+Embedded host ──OpenCode──▶  deterministic tools  ──prepare──▶  pending (token)
                                                         │  human approves
                                                         ▼
                                               confirm(confirmed:true)
@@ -225,7 +159,7 @@ User's AI  ──MCP──▶  deterministic tools  ──prepare──▶  pend
 - **No move without a party wallet:** `createAgreement` requires `msg.sender` to be the buyer
   or seller. The sign page only enables signing when the connected account is a party.
 - **On-chain enforcement:** `PolicyAdapter` enforces per-tx/daily caps, expiry, allowed
-  contracts, kill switch and recovery freeze. The MCP validation is a UX mirror, not the gate.
+  contracts, kill switch and recovery freeze. The tool validation is a UX mirror, not the gate.
 - **No secrets in the server:** it reads only public chain data; it never holds a private key.
 - **Radius of trust:** a token holder can *prepare* drafts, resolve public handles, and read
   agreements. They cannot move funds without the user's wallet signature.
@@ -239,9 +173,10 @@ User's AI  ──MCP──▶  deterministic tools  ──prepare──▶  pend
 | `RPC_URL` | `https://sepolia.base.org` | handle resolution, `get_agreement` |
 | `CHAIN_ID` | `84532` | `get_agreement` client |
 | `OPENSHOP_WEB_URL` | `https://openshop.ng` | `signUrl` base |
-| `OPENSHOP_AGENT_TOKEN` | unset | HTTP bearer auth (required for non-loopback) |
-| `MCP_HOST` / `MCP_PORT` | `127.0.0.1` / `3011` | HTTP transport |
-| `NEXT_PUBLIC_MCP_URL` | `http://localhost:3011/mcp` | in-app connect card |
+| `OPENCODE_MODEL_ID` / `OPENCODE_PROVIDER_ID` | — | embedded host model (in-process, Node >= 24) |
+| `OPENCODE_CONFIG` | unset | `services/opencode/run.mjs` config JSON |
+| `OPENCODE_DIRECTORY` | cwd | session working directory |
+| `MCP_AUDIT_LOG` | `services/mcp/audit.jsonl` | security-gate audit log |
 | `NEXT_PUBLIC_ESCROW` | app default | must match `ESCROW_ADDRESS` or the sign page refuses |
 
 ## 9. Tests
@@ -251,18 +186,14 @@ cd services
 npm test                     # all service tests
 npm run test:mcp             # registry + tools + server
 node mcp/tools.test.mjs      # parse/validate/clauses + gate, single-use, expiry, signUrl
-node mcp/server.test.mjs     # MCP handshake, 10 tools, prepare→confirm, read, resolve
+node mcp/server.test.mjs     # 10 tools, prepare→confirm, read, resolve
 ```
 
 ## 10. Known limits (honest)
 
 - The text parser is deterministic and simple; **role assignment is a guess**. The model must
-  confirm buyer/seller with the human. Better parsing (dates, currency, clause-specific
-  facts) is a straightforward extension.
+  confirm buyer/seller with the human.
 - Agreement **lists** still come from the indexer (`services/indexer/`); only single-agreement
   reads are exposed as a tool today.
-- Remote MCP support varies by assistant/plan; the generic URL + bearer-token shape works for
-  clients that implement streamable HTTP MCP. Some plans only allow local/desktop connectors.
-- The `@openshop/mcp` npm publish and the hosted connector are release/deployment steps. They
-  need the npm org/token and a host — they are not claimed as live here.
+- The host is a dev dependency of `services/` (Node >= 24); the Docker image pins `node:24-alpine`.
 - Real-money use still needs the audit + counsel in [`AUDIT-ENGAGEMENT.md`](AUDIT-ENGAGEMENT.md).

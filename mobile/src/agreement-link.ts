@@ -1,6 +1,6 @@
 // Decode + verify an agent-issued sign link on mobile.
 //
-// The BYO-AI server (`services/chat/link.mjs`) returns `<web>/deal/new#<base64url>` after
+// The OpenCode host (`services/chat/link.mjs`) returns `<web>/deal/new#<base64url>` after
 // the human confirms a prepared agreement. That link is public deal data, so the app does
 // not trust it: it re-derives the terms hash from the canonical draft with the same rule as
 // `services/chat/tools.mjs` and refuses to build a transaction if anything disagrees.

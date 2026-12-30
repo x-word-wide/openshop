@@ -1,4 +1,4 @@
-// Tests for the BYO-AI agreement tools: parse → validate → prepare → confirm, plus the
+// Tests for the agreement tools: parse → validate → prepare → confirm, plus the
 // two-call gate, single-use tokens, expiry and clause templates. No network.
 import assert from 'node:assert';
 import {

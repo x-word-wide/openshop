@@ -1,13 +1,7 @@
-// OpenShop BYO-AI MCP server (build plan §4.9/§4.28).
-//
-// A model-agnostic Model Context Protocol server. It embeds NO language model: the user
-// brings their own (Claude, ChatGPT, a local model, or a custom agent) and connects it
-// here. The server exposes deterministic tools for agent discovery and for drafting,
-// validating and *preparing* agreements — with a single-use human-confirm gate before any
-// money action. It never holds keys and never sends a transaction.
-//
-// Pure/testable `handleRequest` implements the MCP handshake + tool surface. Transports
-// live in `runStdioServer` (local) and `http.mjs` (remote connectors).
+// OpenShop tool dispatch: the deterministic hands behind the OpenCode plugin.
+// TOOLS is the single source of truth for names/descriptions; callTool runs
+// one. The money gate is enforced by services/opencode/plugin.mjs before
+// every call. This module never holds keys and never sends a transaction.
 
 import { discover, getAgent } from './agent-registry.mjs';
 import {
@@ -26,8 +20,6 @@ import {
 } from '../chat/tools.mjs';
 import { resolveHandle as defaultResolveHandle } from '../chat/resolve.mjs';
 import { readAgreement as defaultReadAgreement } from '../chat/chain.mjs';
-
-const SERVER_INFO = { name: 'openshop-agent', version: '0.3.0' };
 
 const TOOLS = [
   {
@@ -148,32 +140,6 @@ function policySummary() {
   };
 }
 
-function jsonSafe(value) {
-  return JSON.parse(
-    JSON.stringify(value, (_k, v) => (typeof v === 'bigint' ? v.toString() : v)),
-  );
-}
-
-function ok(id, result) {
-  return {
-    jsonrpc: '2.0',
-    id,
-    result: { content: [{ type: 'text', text: JSON.stringify(jsonSafe(result)) }], isError: false },
-  };
-}
-
-function fail(id, error) {
-  const payload =
-    error instanceof ToolError
-      ? error.toJSON()
-      : { code: 'internal', message: error?.message ?? 'tool failed' };
-  return {
-    jsonrpc: '2.0',
-    id,
-    result: { content: [{ type: 'text', text: JSON.stringify(payload) }], isError: true },
-  };
-}
-
 function callTool(name, args = {}, deps) {
   switch (name) {
     case 'discover_agents':
@@ -205,98 +171,4 @@ function callTool(name, args = {}, deps) {
   }
 }
 
-/// Handle a single JSON-RPC 2.0 request. Returns an object for sync tools and a Promise
-/// for async tools (e.g. handle resolution). Notifications return undefined.
-export function handleRequest(req, deps = {}) {
-  const id = req?.id;
-  const merged = {
-    session: deps.session ?? defaultSession,
-    resolveHandle: deps.resolveHandle ?? defaultResolveHandle,
-    getAgreement: deps.getAgreement ?? ((id) => defaultReadAgreement(id)),
-    gate: deps.gate ?? null, // optional security gate (see security-gate.mjs)
-  };
-  switch (req?.method) {
-    case 'initialize':
-      return {
-        jsonrpc: '2.0',
-        id,
-        result: {
-          protocolVersion: '2024-11-05',
-          capabilities: { tools: {} },
-          serverInfo: SERVER_INFO,
-          instructions:
-            'OpenShop agreement tools. Draft and validate first; money actions require a two-call ' +
-            'confirm gate and the user always signs with their own wallet. After confirm, give the ' +
-            'human the signUrl to open the app. Never invent balances or claim a payment succeeded — ' +
-            'use openshop_get_agreement / indexer state.',
-        },
-      };
-    case 'tools/list':
-      return { jsonrpc: '2.0', id, result: { tools: TOOLS } };
-    case 'tools/call': {
-      const { name, arguments: args } = req.params ?? {};
-      if (!TOOLS.some((t) => t.name === name)) {
-        return { jsonrpc: '2.0', id, error: { code: -32601, message: `Unknown tool: ${name}` } };
-      }
-      // Security gate (BuyChat 3.0 plan P1 §4): deny-by-default + confirm-gate for money
-      // ops + audit log. Optional — when no gate is injected the server behaves as before.
-      if (merged.gate) {
-        const decision = merged.gate.check(name, {
-          confirmed: args?.confirmed === true,
-          agent: args?.agent ?? null,
-          args: args ?? {},
-        });
-        if (decision.decision === 'deny') {
-          return fail(id, new ToolError('tool_denied', decision.reason, { tool: name }));
-        }
-        if (decision.decision === 'confirm_required') {
-          return fail(id, new ToolError('confirm_required', decision.reason, { tool: name }));
-        }
-      }
-      try {
-        const result = callTool(name, args ?? {}, merged);
-        if (result && typeof result.then === 'function') {
-          return result.then((r) => ok(id, r)).catch((e) => fail(id, e));
-        }
-        return ok(id, result);
-      } catch (e) {
-        return fail(id, e);
-      }
-    }
-    default:
-      return { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${req?.method}` } };
-  }
-}
-
-/// stdio transport: newline-delimited JSON-RPC on stdin/stdout (Claude Desktop, local agents).
-export function runStdioServer(options = {}) {
-  const deps = {
-    session: options.session ?? new AgreementSession(),
-    resolveHandle: options.resolveHandle ?? defaultResolveHandle,
-    getAgreement: options.getAgreement ?? ((id) => defaultReadAgreement(id)),
-    gate: options.gate ?? null, // optional security gate (see security-gate.mjs)
-  };
-  process.stdin.setEncoding('utf8');
-  let buf = '';
-  process.stdin.on('data', (chunk) => {
-    buf += chunk;
-    let idx;
-    while ((idx = buf.indexOf('\n')) >= 0) {
-      const line = buf.slice(0, idx).trim();
-      buf = buf.slice(idx + 1);
-      if (!line) continue;
-      let req;
-      try {
-        req = JSON.parse(line);
-      } catch {
-        continue;
-      }
-      Promise.resolve(handleRequest(req, deps)).then((res) => {
-        if (res) process.stdout.write(JSON.stringify(res) + '\n');
-      });
-    }
-  });
-}
-
-export { TOOLS, policySummary };
-export default { handleRequest, runStdioServer };
+export { callTool, TOOLS, policySummary };

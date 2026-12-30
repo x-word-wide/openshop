@@ -1,6 +1,6 @@
 // Offline parity check for the mobile sign-link verifier.
 //
-// Runs the real BYO-AI server (`services/chat/tools.mjs`) to produce a `signUrl`, then feeds
+// Runs the real agreement tools (`services/chat/tools.mjs`) to produce a `signUrl`, then feeds
 // it through the exact decode + verify code the app uses. No network, no wallet, no chain.
 //
 //   node --experimental-strip-types scripts/check-agreement-link.mjs
@@ -21,7 +21,7 @@ import {
   verifyPayload,
 } from "../src/agreement-link.ts";
 
-// The MCP default escrow (services/chat/chain.mjs) — honors ESCROW_ADDRESS like the server does.
+// The host default escrow (services/chat/chain.mjs) — honors ESCROW_ADDRESS like the server does.
 const ESCROW = process.env.ESCROW_ADDRESS || "0xFb128C555925B39D12C6119283103A4777bb3B00";
 const BUYER = "0x1111111111111111111111111111111111111111";
 const SELLER = "0x2222222222222222222222222222222222222222";

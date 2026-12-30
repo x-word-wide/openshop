@@ -173,8 +173,8 @@ export default function AccountScreen() {
               hairline
             />
             <Row
-              label="Use your own AI"
-              detail="Draft deals with your assistant"
+              label="OpenCode agent"
+              detail="Built-in agent — draft deals, you sign"
               leading={<Robot size={20} color={palette.ink2} />}
               onPress={() => router.push("/account/agent")}
             />

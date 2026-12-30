@@ -1,5 +1,5 @@
 // OpenShop agent-discovery registry (build plan §4.9/§4.10, ERC-8004 DRAFT). In-memory
-// for the reference; an MCP server exposes these over the wire. Reputation is
+// for the reference; the OpenCode plugin exposes these in-process. Reputation is
 // KYC-nullifier-weighted (§4.10): escrow volume × KYC tier, zero for unverified agents.
 // One handle maps to one KYC nullifier (Sybil resistance), mirroring the Resolver.
 

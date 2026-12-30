@@ -3,15 +3,15 @@
 The Expo app in `mobile/` is the handset companion to the web client. It connects the three
 pieces the rest of the repo already had separately:
 
-1. **Your own AI** over MCP (no model embedded).
+1. **Embedded OpenCode agent** (host-configured model, in-process).
 2. **The OpenShop system** — the indexer's balance + activity read API.
 3. **The blockchain wallet** — WalletConnect, signing `createAgreement` directly.
 
 ```
  user's assistant (Claude / ChatGPT / local)
-        │  MCP tools: parse → validate → prepare → confirm
+        │  OpenShop tools: parse → validate → prepare → confirm
         ▼
- services/mcp  ── returns sign link ──►  mobile app
+ services/opencode  ── returns sign link ──►  mobile app
                                           │ verify terms hash
                                           │ show kobo values
                                           ▼
@@ -24,16 +24,15 @@ pieces the rest of the repo already had separately:
                                     indexer projection ──► balance + activity
 ```
 
-## 1. Bring your own AI
+## 1. Built-in OpenCode agent
 
-The app never talks to a model provider and holds no model keys. It shows your MCP endpoint
-and accepts the **sign link** your assistant returns after you approve a prepared deal.
+OpenCode is embedded in-process by the host (`services/opencode/run.mjs`, Node >= 24):
+no server, no port, no model download. The host sets `OPENCODE_MODEL_ID` /
+`OPENCODE_PROVIDER_ID` and API keys. The app accepts the **sign link** the agent returns
+after you approve a prepared deal.
 
-- **MCP endpoint** is `EXPO_PUBLIC_MCP_URL` (default `http://localhost:3011/mcp`).
-  - Desktop/local: `node services/mcp/run.mjs` or `npx -y @openshop/mcp`.
-  - Hosted: `services/mcp/http.mjs` behind TLS with `OPENSHOP_AGENT_TOKEN`.
-- **Share setup** uses the native share sheet so the endpoint can be moved to another
-  device/chat.
+- **Host command** is shown in-app (`Account > OpenCode agent`) and can be shared via the
+  native share sheet.
 - **Sign link**: paste the link (`https://…/deal/new#<payload>`) or open a deep link.
 
 ### Deep links
@@ -94,7 +93,6 @@ Copy `mobile/.env.example` to `.env.local`:
 
 ```sh
 EXPO_PUBLIC_INDEXER_URL=http://localhost:3007
-EXPO_PUBLIC_MCP_URL=http://localhost:3011/mcp
 EXPO_PUBLIC_WEB_URL=https://openshop.ng
 # Optional chain override (defaults = Base Sepolia 84532 + sepolia.base.org): 
 # EXPO_PUBLIC_CHAIN_ID=31337 
@@ -102,8 +100,8 @@ EXPO_PUBLIC_WEB_URL=https://openshop.ng
 ```
 
 On a physical device `localhost` is the phone itself. Use your machine's LAN IP for the
-indexer and MCP endpoint, or a tunnel/hosted URL. Contract addresses stay in
-`mobile/src/contracts.ts`; `CONTRACTS.escrow` must equal the MCP's `ESCROW_ADDRESS` or the
+indexer, or a tunnel/hosted URL. Contract addresses stay in
+`mobile/src/contracts.ts`; `CONTRACTS.escrow` must equal the host's `ESCROW_ADDRESS` or the
 app refuses the sign link. (`scripts/dev.sh` + `scripts/sync-local-addresses.mjs` keep both
 sides on the same local-anvil deploy automatically.)
 
@@ -119,7 +117,7 @@ npx expo run:ios       # WalletConnect needs a development build, not Expo Go
 npx expo run:android
 ```
 
-`npm run check` boots the actual MCP agreement session offline, decodes its `signUrl` with
+`npm run check` boots the actual agreement session offline, decodes its `signUrl` with
 the app's decoder, and asserts hash parity, party roles, transaction args, and rejection of
 tampered or wrong-escrow links.
 

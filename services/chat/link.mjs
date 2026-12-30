@@ -1,4 +1,4 @@
-// Sign-link encoder for the BYO-AI agreement flow.
+// Sign-link encoder for the agreement flow.
 //
 // `prepare`/`confirm` never send a transaction. They return a `signUrl` that opens the
 // OpenShop web app with the prepared request (and the canonical draft it was built from)

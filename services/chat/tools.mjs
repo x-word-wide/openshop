@@ -1,4 +1,4 @@
-// OpenShop BYO-AI agreement tools (build plan §4.9, §4.28, §4.32).
+// OpenShop agreement tools (embedded OpenCode host) (build plan §4.9, §4.28, §4.32).
 //
 // These are DETERMINISTIC tools — no language model lives here. A user's own AI
 // (Claude, ChatGPT, a local model, or a custom agent) does the reasoning and drafting,

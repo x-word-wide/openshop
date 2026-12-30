@@ -64,7 +64,7 @@ account binding (deploy gate #1).
 
 | Item | State | Detail |
 |---|---|---|
-| MCP server (stdio + HTTP) | ✅ | `services/mcp/` — bearer-token auth, CORS, tested. |
+| Embedded OpenCode host | ✅ | `services/opencode/` — `@opencode/sdk` in-process, Node >= 24. |
 | Agent session keys via PolicyAdapter | ✅ on-chain | Caps/expiry/kill-switch/allow-list/recovery-freeze all implemented + tested. |
 | Agent ↔ account binding UX | 🟡 | `docs/AGENT.md` covers config; no in-app flow that lets a user grant an agent a session key from a signed-in session. |
 

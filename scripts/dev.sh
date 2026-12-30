@@ -55,7 +55,6 @@ def upsert(k,v):
 upsert('EXPO_PUBLIC_CHAIN_ID','31337') 
 upsert('EXPO_PUBLIC_RPC_URL',f'http://{lan}:8545') 
 upsert('EXPO_PUBLIC_INDEXER_URL',f'http://{lan}:3007') 
-upsert('EXPO_PUBLIC_MCP_URL',f'http://{lan}:3011/mcp') 
 upsert('EXPO_PUBLIC_WEB_URL',f'http://{lan}:3000') 
 open(p,'w').write(t) 
 EOF
@@ -87,7 +86,6 @@ start() { # start <name> <dir> <cmd...> — detached so this script can exit wit
 pids="" 
 for spec in \
   "indexer|services|node indexer/run.mjs" \
-  "mcp|services|node mcp/http.mjs" \
   "auth|services|node auth/http.mjs" \
   "admin|services|node admin/http.mjs" \
   "kyc|services|node kyc/http.mjs" \
@@ -101,7 +99,6 @@ echo ""
 echo "OpenShop stack (logs in $LOGS):" 
 echo "  chain    anvil      :8545   (chainId $(cast chain-id --rpc-url http://localhost:8545 2>/dev/null))" 
 echo "  indexer           :3007     wallet/activity API (+ poll loop scanning anvil)" 
-echo "  mcp               :3011/mcp BYO-AI agent endpoint (OPENSHOP_AGENT_TOKEN unset = loopback only)" 
 echo "  auth              :3012     social/OAuth sign-in service (npm run auth:http)" 
 echo "  admin             :3013     admin registry HTTP API (npm run admin:http)" 
 echo "  kyc               :3014     KYC verifier HTTP API (npm run kyc:http)" 

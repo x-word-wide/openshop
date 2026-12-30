@@ -1,7 +1,7 @@
 {
   "name": "@openshop/mcp",
   "version": "0.3.0",
-  "description": "Model-agnostic MCP server for OpenShop agreements — bring your own AI (Claude, ChatGPT, local models).",
+  "description": "Embedded OpenCode agent for OpenShop agreements: deterministic tools behind a human-confirm money gate.",
   "type": "module",
   "private": false,
   "license": "MIT",
@@ -25,15 +25,15 @@
     "base"
   ],
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   },
   "bin": {
-    "openshop-mcp": "mcp/run.mjs",
-    "openshop-mcp-http": "mcp/http.mjs"
+    "openshop-opencode": "opencode/run.mjs"
   },
   "files": [
     "mcp/",
     "chat/",
+    "opencode/",
     "README.md"
   ],
   "publishConfig": {
@@ -42,16 +42,17 @@
   "scripts": {
     "test": "node indexer/projection.test.mjs && node rail/adapters.test.mjs && node auth/auth.test.mjs && node auth/http.test.mjs && node admin/http.test.mjs && node kyc/http.test.mjs && node kyc/anchor-bridge.test.mjs && node kyc/kyc-mapping.test.mjs && node kyc/register.test.mjs && node ipfs/contenthash.test.mjs && node paystack/webhook.test.mjs && node anomaly/anomaly-detector.test.mjs && node mcp/agent-registry.test.mjs && node mcp/tools.test.mjs && node mcp/server.test.mjs && node mcp/security-gate.test.mjs && node chat/agent.test.mjs && node chat/chain.test.mjs && node notify/notify.test.mjs && node trust/trust.test.mjs && node restore/restore.test.mjs && node catalog/catalog.test.mjs",
     "test:mcp": "node mcp/agent-registry.test.mjs && node mcp/tools.test.mjs && node mcp/server.test.mjs",
+    "test:opencode": "/tmp/node24/bin/node --test opencode/plugin.test.mjs",
     "prepublishOnly": "npm test",
-    "mcp": "node mcp/run.mjs",
-    "mcp:http": "node mcp/http.mjs",
+    "opencode": "node opencode/run.mjs",
     "auth:http": "node auth/http.mjs",
     "admin:http": "node admin/http.mjs",
     "kyc:http": "node kyc/http.mjs",
     "notify:http": "node notify/run.mjs"
   },
   "dependencies": {
-    "viem": "^2.58.15",
-    "socks-proxy-agent": "8.0.5"
+    "@opencode/sdk": "^2.7.0",
+    "socks-proxy-agent": "8.0.5",
+    "viem": "^2.58.15"
   }
 }

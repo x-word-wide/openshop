@@ -29,10 +29,10 @@ src/
       browse.tsx          # Browse — product grid, sort sheet
       foodbarn.tsx        # FoodBarn — pot ring, contribute, slot market
       stake.tsx           # Stake — positions, markets
-      account.tsx         # Account — identity, settings, BYO-AI
+      account.tsx         # Account — identity, settings, OpenCode agent
     deal/[id].tsx         # Deal detail — segmented money bar, slide to release
     foodbarn/market.tsx   # Food slot trading
-    account/agent.tsx     # Bring your own AI
+    account/agent.tsx     # Built-in OpenCode agent
   components/
     MoneyRing.tsx         # Concentric ring, the Home / FoodBarn hero
     ProductHero.tsx       # Tinted product tile
@@ -151,7 +151,7 @@ behaviour in `app.json` and plugins, never by hand.
   `statusOf`); release via slide, dispute via text link.
 - **FoodBarn** — balance, shared pot progress, contribute, circle join/settle,
   slot trading (list / bid / accept / decline / freeze).
-- **Account** — sign-in methods, BYO-AI sign-link verify and `createAgreement`.
+- **Account** — sign-in methods, OpenCode agent sign-link verify and `createAgreement`.
 - **Home** — indexer wallet snapshot (balances + activity) when connected.
 
 Still synthetic: the Browse product grid and the Stake market list. Both are

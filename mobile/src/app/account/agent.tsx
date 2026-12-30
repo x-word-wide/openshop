@@ -28,7 +28,7 @@ import {
   type SignPayload,
   type VerifyResult,
 } from "../../agreement-link";
-import { CONTRACTS, MCP_URL, WEB_URL, escrowAbi, formatKobo, shortAddress } from "../../contracts";
+import { CONTRACTS, WEB_URL, escrowAbi, formatKobo, shortAddress } from "../../contracts";
 import { publicClient } from "../../lib/chain";
 import { PressableScale } from "../../components/ui/PressableScale";
 import { GradientButton } from "../../components/GradientButton";
@@ -168,7 +168,7 @@ export default function AgentScreen() {
               textAlign: "center",
             }}
           >
-            Use your own AI
+            Built-in OpenCode agent
           </Text>
           <Text
             style={{
@@ -179,12 +179,13 @@ export default function AgentScreen() {
               textAlign: "center",
             }}
           >
-            We don’t supply a model. Your assistant drafts the deal, you confirm it,
-            then sign with this wallet. It never holds keys or moves money.
+            OpenCode is embedded in the host (services/opencode/run.mjs, Node ≥ 24) —
+            no model to download. The agent drafts the deal, you confirm it, then
+            sign with this wallet. It never holds keys or moves money.
           </Text>
         </View>
 
-        {/* MCP endpoint */}
+        {/* Host command */}
         <View
           style={{
             borderRadius: 20,
@@ -194,20 +195,20 @@ export default function AgentScreen() {
           }}
         >
           <Text style={{ fontSize: 11, letterSpacing: 0.3, color: palette.ink3 }}>
-            MCP ENDPOINT
+            HOST COMMAND
           </Text>
           <Text
             selectable
             style={{ marginTop: 6, fontSize: 13, color: palette.ink, fontFamily: "Menlo" }}
           >
-            {MCP_URL}
+            OPENCODE_MODEL_ID=&lt;model&gt; OPENCODE_PROVIDER_ID=&lt;provider&gt; node services/opencode/run.mjs "Draft a deal…"
           </Text>
           <View className="flex-row mt-4">
             <PressableScale
               onPress={() =>
                 Share.share({
                   message:
-                    `Use your own AI to BuyChat.\nMCP: ${MCP_URL}\nWeb: ${WEB_URL}\n\n` +
+                    `Built-in OpenCode agent for OpenShop.\nWeb: ${WEB_URL}\n\n` +
                     "Ask your assistant to draft an agreement, approve the preview, then open the sign link it returns.",
                 }).catch(() => {})
               }

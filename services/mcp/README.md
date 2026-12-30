@@ -1,9 +1,8 @@
-# OpenShop MCP — bring your own AI
+# OpenShop tools — embedded OpenCode
 
-A model-agnostic **Model Context Protocol** server. It embeds **no language model**: the
-user connects their own assistant (Claude, ChatGPT, a local model) and it gets deterministic
-OpenShop tools for agent discovery and for drafting, validating, preparing, signing and
-reading agreements.
+Deterministic OpenShop tools (agent discovery, drafting, validating, preparing and
+reading agreements), exposed as native OpenCode tools by `services/opencode/plugin.mjs`.
+The embedded OpenCode host is the brain; this module is the hands.
 
 **Full guide:** [`docs/AGENT.md`](../../docs/AGENT.md).
 
@@ -11,9 +10,7 @@ reading agreements.
 
 | File | Role |
 |---|---|
-| `server.mjs` | JSON-RPC handshake + 10 tools; pure/testable `handleRequest` |
-| `run.mjs` | stdio entry point (`bin: openshop-mcp`) |
-| `http.mjs` | remote HTTP transport (`POST /mcp`, bearer auth) |
+| `server.mjs` | `TOOLS` + `callTool` dispatch (10 tools) |
 | `agent-registry.mjs` | in-memory discovery registry (KYC-nullifier-weighted reputation) |
 | `tools.test.mjs` | two-call gate, parse/validate/clauses, single-use + expiry + signUrl |
 | `server.test.mjs` | handshake, tool surface, prepare→confirm, read, async resolve |
@@ -25,19 +22,8 @@ The agreement core lives in `../chat/tools.mjs`; the sign-link encoder in
 ## Run
 
 ```sh
-# Published package (after `npm publish` from services/)
-npx -y @openshop/mcp
-
-# From a checkout — local desktop assistant (stdio)
-node services/mcp/run.mjs
-
-# Remote connector (HTTP) — a token is required for non-loopback hosts
-OPENSHOP_AGENT_TOKEN="$(openssl rand -hex 32)" MCP_HOST=0.0.0.0 MCP_PORT=3011 \
-  node services/mcp/http.mjs
-
-# Hosted connector
-docker build -f services/Dockerfile -t openshop-mcp services
-docker run -p 3011:3011 -e OPENSHOP_AGENT_TOKEN=... openshop-mcp
+# Embedded OpenCode host (Node >= 24). PROMPT via argv or stdin.
+OPENCODE_MODEL_ID=… OPENCODE_PROVIDER_ID=… node services/opencode/run.mjs "…"
 ```
 
 ## How a deal becomes a transaction

@@ -1,6 +1,6 @@
 // OpenShop agent security gate (BuyChat 3.0 plan P1 §4).
 //
-// A policy layer that sits in front of the MCP tool surface. Three rules:
+// A policy layer that sits in front of the tool surface. Three rules:
 //   1. Deny-by-default — a tool that is not explicitly classified is refused.
 //   2. Money ops require human confirmation — tools that move money or create a
 //      financial obligation must pass through the two-call prepare/confirm gate

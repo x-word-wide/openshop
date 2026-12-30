@@ -73,7 +73,7 @@ docs/
   THREAT-MODEL.md    # per-custom-contract threat models
   AUDIT-ENGAGEMENT.md # auditor + counsel hand-off brief
   AUDIT.md           # audit-ready scope summary
-  AGENT.md           # bring-your-own-AI (MCP) guide
+  AGENT.md           # embedded OpenCode agent guide
   MOBILE.md          # mobile AI + indexer + wallet guide
 ```
 
@@ -130,24 +130,13 @@ Mobile:
 cd mobile && npx tsc --noEmit && npm run check
 ```
 
-## AI agent (bring your own model)
-
-OpenShop ships **no model**. A user connects their own assistant — Claude, ChatGPT, a local
-model, or a custom agent — over the **Model Context Protocol**. The assistant is the brain;
-OpenShop's deterministic tools are the hands and guardrails.
+## AI agent (embedded OpenCode)
+OpenCode is embedded in-process (`@opencode/sdk`): the host runs `services/opencode/run.mjs`
+(Node >= 24) — no server, no port, no model download. The host sets the model and API keys;
+the deterministic OpenShop tools are the hands and guardrails.
 
 ```sh
-# Published package (after the one-time npm publish from services/)
-npx -y @openshop/mcp
-
-# Local desktop assistant (Claude Desktop / local models)
-node services/mcp/run.mjs
-
-# Remote connector (Claude.ai / ChatGPT / custom agents) — bearer token required off-loopback
-OPENSHOP_AGENT_TOKEN="$(openssl rand -hex 32)" MCP_HOST=0.0.0.0 node services/mcp/http.mjs
-
-# Hosted connector
-docker build -f services/Dockerfile -t openshop-mcp services
+OPENCODE_MODEL_ID=<model> OPENCODE_PROVIDER_ID=<provider> node services/opencode/run.mjs "Draft a deal…"
 ```
 
 The agent can parse a deal, draft clause templates, validate kobo amounts, and **prepare** an
@@ -160,9 +149,9 @@ Full guide and copy-paste client config: [`docs/AGENT.md`](docs/AGENT.md).
 
 ## Mobile app
 
-The Expo app in `mobile/` is the handset path for the same flow. It ships no model either:
+The Expo app in `mobile/` is the handset path for the same flow:
 
-1. **Your AI** — the app shows your MCP endpoint and accepts the sign link your assistant
+1. **OpenCode agent** — the app shows the host command and accepts the sign link the agent
    returns (paste, `openshop://sign#…`, or a hosted universal link).
 2. **Verify** — the app re-derives the terms hash and checks the escrow, parties, fee, window
    and milestone amounts before it will build a transaction.
@@ -177,7 +166,7 @@ npm run check          # sign-link parity against services/chat/tools.mjs
 npx expo run:ios       # WalletConnect needs a development build, not Expo Go
 ```
 
-Config via `mobile/.env.example` (`EXPO_PUBLIC_INDEXER_URL`, `EXPO_PUBLIC_MCP_URL`,
+Config via `mobile/.env.example` (`EXPO_PUBLIC_INDEXER_URL`,
 `EXPO_PUBLIC_WEB_URL`). Full guide: [`docs/MOBILE.md`](docs/MOBILE.md).
 
 ## Open source & contributing
@@ -223,11 +212,11 @@ the gated items is a pure code gap:
   client IDs + the account SDK/bundler to submit UserOperations.
 - **GH/KE rail adapters** — `services/rail/gh.mjs`/`ke.mjs` (provider-agnostic scaffolds).
   Need a licensed PSP + credentials per jurisdiction.
-- **BYO-AI agent (MCP)** — `services/mcp/` exposes 10 deterministic tools (parse/validate/
-  clause-draft/prepare/confirm/read + discovery) over stdio and HTTP; no model is embedded.
+- **Embedded OpenCode agent** — `services/opencode/` exposes 10 deterministic tools
+  (parse/validate/clause-draft/prepare/confirm/read + discovery) in-process; the host sets
+  the model and API keys.
   `confirm` returns a verified `signUrl` that the buyer/seller wallet signs on `/deal/new`, and
-  `openshop_get_agreement` reads the result on chain. The user's own Claude/ChatGPT/local
-  agent connects with the config in `docs/AGENT.md`. Agreement *lists* still come from the
+  `openshop_get_agreement` reads the result on chain. Run guide: `docs/AGENT.md`. Agreement *lists* still come from the
   indexer, and contract help remains counsel-gated. The `@openshop/mcp` npm publish and hosted
   connector are release steps (need the npm org + a host).
 - **Anchor fixed-IP tunnel** — documented in `services/anchor/README.md` (sandbox IP
