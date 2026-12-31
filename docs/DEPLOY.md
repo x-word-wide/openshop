@@ -83,7 +83,9 @@ Rebuild the web app after any change to `NEXT_PUBLIC_*` values — they are bake
 | web (`next start -p 3000`) | built `.next/` with the Base Sepolia `.env.local` |
 
 Single canonical tree: `/opt/openshop` — run every process from there; do not create
-duplicate deploy trees.
+duplicate deploy trees. `scripts/prod-up.sh` starts/restarts all six processes from the
+checkout with the env files above; nginx also proxies `/api/v1/push-token` to the notify
+service (`:3015`) so mobile push-token registration works same-origin.
 
 ## 3. Hand off to auditors
 
