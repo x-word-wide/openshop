@@ -44,19 +44,20 @@ for pat in \
   "$ROOT/services/kyc/http.mjs" \
   "$ROOT/services/notify/run.mjs" \
   "$ROOT/web/node_modules/next/dist/bin/next" \
-  "$ROOT/web/node_modules/.bin/next"; do
+  "next-server"; do
   pids="$(pgrep -f "$pat" || true)"
   if [ -n "$pids" ]; then kill $pids 2>/dev/null || true; fi
 done
 sleep 1
-for pat in "$ROOT/services/" "$ROOT/web/node_modules/next/dist/bin/next"; do
+for pat in "$ROOT/services/" "$ROOT/web/node_modules/next/dist/bin/next" "next-server"; do
   pids="$(pgrep -f "$pat" || true)"
   if [ -n "$pids" ]; then kill -9 $pids 2>/dev/null || true; fi
 done
 
+# Absolute paths keep each process self-identifying and let pgrep find it next time.
 start_service() {
   local name="$1" entry="$2"
-  ( cd "$ROOT/services" && nohup setsid "$NODE" "$entry" > "$LOG_DIR/svc-$name.log" 2>&1 < /dev/null & )
+  nohup setsid "$NODE" "$ROOT/services/$entry" > "$LOG_DIR/svc-$name.log" 2>&1 < /dev/null &
 }
 
 start_service indexer indexer/run.mjs
@@ -65,8 +66,8 @@ start_service admin admin/http.mjs
 start_service kyc kyc/http.mjs
 start_service notify notify/run.mjs
 
-( cd "$ROOT/web" && nohup setsid "$WEB_NODE" "$ROOT/web/node_modules/next/dist/bin/next" start -H 127.0.0.1 -p 3000 > "$LOG_DIR/next3000.log" 2>&1 < /dev/null & )
+nohup setsid "$WEB_NODE" "$ROOT/web/node_modules/next/dist/bin/next" start -H 127.0.0.1 -p 3000 > "$LOG_DIR/next3000.log" 2>&1 < /dev/null &
 
 sleep 2
 echo "OpenShop stack from $ROOT (logs in $LOG_DIR):"
-pgrep -af "$ROOT/services/|$ROOT/web/node_modules/next" || true
+ps -eo pid,ppid,args | grep -E "$ROOT/services/|$ROOT/web/node_modules/next/dist/bin/next|next-server" | grep -v grep || true
