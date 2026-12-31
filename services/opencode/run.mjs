@@ -19,11 +19,13 @@ if (!prompt) {
 }
 
 // Model selection: the hoster's config (OPENCODE_CONFIG) defines providers;
-// the env vars pick one. If OPENCODE_MODEL_ID is unset, the config's own
-// default model is used by the host.
-const model = process.env.OPENCODE_MODEL_ID
-  ? { id: process.env.OPENCODE_MODEL_ID, providerID: process.env.OPENCODE_PROVIDER_ID ?? "opencode" }
-  : undefined;
+// the env vars pick one. Defaults to OpenCode's free hosted model
+// (`opencode/deepseek-v4.1-flash-free`) so the SDK works with no API key —
+// set OPENCODE_MODEL_ID / OPENCODE_PROVIDER_ID for a paid or local model.
+const model = {
+  id: process.env.OPENCODE_MODEL_ID ?? "deepseek-v4.1-flash-free",
+  providerID: process.env.OPENCODE_PROVIDER_ID ?? "opencode",
+};
 
 const host = await createHost({
   config: process.env.OPENCODE_CONFIG ? JSON.parse(process.env.OPENCODE_CONFIG) : undefined,

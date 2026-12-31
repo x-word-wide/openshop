@@ -209,7 +209,7 @@ Embedded host ──OpenCode──▶  deterministic tools  ──prepare──�
 | `RPC_URL` | `https://sepolia.base.org` | handle resolution, `get_agreement` |
 | `CHAIN_ID` | `84532` | `get_agreement` client |
 | `OPENSHOP_WEB_URL` | `https://openshop.ng` | `signUrl` base |
-| `OPENCODE_MODEL_ID` / `OPENCODE_PROVIDER_ID` | — | embedded host model (in-process, Node >= 24) |
+| `OPENCODE_MODEL_ID` / `OPENCODE_PROVIDER_ID` | `deepseek-v4.1-flash-free` / `opencode` | embedded host model (in-process, Node >= 24). The default is an OpenCode free model — no API key; free models are limited-time, daily-capped, and some train on prompts (see `opencode models`). |
 | `OPENCODE_CONFIG` | unset | `services/opencode/run.mjs` config JSON |
 | `OPENCODE_DIRECTORY` | cwd | session working directory |
 | `MCP_AUDIT_LOG` | `services/mcp/audit.jsonl` | security-gate audit log |
