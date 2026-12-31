@@ -63,7 +63,7 @@ start_service admin admin/http.mjs
 start_service kyc kyc/http.mjs
 start_service notify notify/run.mjs
 
-nohup setsid "$WEB_NODE" "$ROOT/web/node_modules/next/dist/bin/next" start -H 127.0.0.1 -p 3000 > "$LOG_DIR/next3000.log" 2>&1 < /dev/null &
+( cd "$ROOT/web" && nohup setsid "$WEB_NODE" "$ROOT/web/node_modules/next/dist/bin/next" start -H 127.0.0.1 -p 3000 > "$LOG_DIR/next3000.log" 2>&1 < /dev/null & )
 
 sleep 2
 echo "OpenShop stack from $ROOT (logs in $LOG_DIR):"
