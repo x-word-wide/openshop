@@ -36,23 +36,20 @@ export INDEXER_LOG_RANGE="${INDEXER_LOG_RANGE:-50000}"
 export NOTIFY_PORT="${NOTIFY_PORT:-3015}"
 export PORT="${PORT:-3007}"
 
-# Stop existing processes started from this tree (never any other checkout).
-for pat in \
-  "$ROOT/services/indexer/run.mjs" \
-  "$ROOT/services/auth/http.mjs" \
-  "$ROOT/services/admin/http.mjs" \
-  "$ROOT/services/kyc/http.mjs" \
-  "$ROOT/services/notify/run.mjs" \
-  "$ROOT/web/node_modules/next/dist/bin/next" \
-  "next-server"; do
+# Stop existing processes started from this tree. Patterns are anchored to the
+# executed program so a shell command that merely mentions a path/name is never killed.
+stop_matching() {
+  local pat="$1" pids
   pids="$(pgrep -f "$pat" || true)"
   if [ -n "$pids" ]; then kill $pids 2>/dev/null || true; fi
-done
-sleep 1
-for pat in "$ROOT/services/" "$ROOT/web/node_modules/next/dist/bin/next" "next-server"; do
+  sleep 0.2
   pids="$(pgrep -f "$pat" || true)"
   if [ -n "$pids" ]; then kill -9 $pids 2>/dev/null || true; fi
-done
+}
+
+stop_matching "^[^ ]*node $ROOT/services/"
+stop_matching "^[^ ]*node $ROOT/web/node_modules/next/dist/bin/next"
+stop_matching "^next-server"
 
 # Absolute paths keep each process self-identifying and let pgrep find it next time.
 start_service() {
