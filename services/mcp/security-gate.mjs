@@ -38,6 +38,8 @@ export const TOOL_CLASSES = {
   openshop_parse_deal: 'write',
   openshop_validate_deal: 'write',
   openshop_draft_clauses: 'write',
+  openshop_get_pending: 'read',
+  openshop_reject_agreement: 'write',
 
   // Listing views — read-only
   openshop_list_listings: 'read',

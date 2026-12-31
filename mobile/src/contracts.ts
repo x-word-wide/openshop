@@ -33,6 +33,7 @@ export const RPC_URL = process.env.EXPO_PUBLIC_RPC_URL || "https://sepolia.base.
 export const INDEXER_URL = process.env.EXPO_PUBLIC_INDEXER_URL || "https://buychat.ng";
 export const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL || "https://buychat.ng";
 export const AUTH_URL = process.env.EXPO_PUBLIC_AUTH_URL || "https://buychat.ng";
+export const NOTIFY_URL = process.env.EXPO_PUBLIC_NOTIFY_URL || INDEXER_URL;
 export const APP_SCHEME = "openshop";
 
 // Deployed addresses. Defaults below = Base Sepolia; scripts/sync-local-addresses.mjs rewrites 

@@ -19,9 +19,10 @@ const deps = {
   offers: new NegotiationStore(),
 };
 
-assert.strictEqual(TOOLS.length, 29);
+assert.strictEqual(TOOLS.length, 31);
 for (const n of ['discover_agents', 'get_agent', 'openshop_parse_deal', 'openshop_validate_deal',
   'openshop_draft_clauses', 'openshop_prepare_agreement', 'openshop_confirm_agreement',
+  'openshop_get_pending', 'openshop_reject_agreement',
   'openshop_get_agreement', 'openshop_resolve_handle', 'openshop_get_policy',
   'openshop_create_listing', 'openshop_list_listings', 'openshop_get_listing', 'openshop_unlist',
   'openshop_buy_listing', 'openshop_propose_offer', 'openshop_counter_offer', 'openshop_accept_offer',
@@ -43,8 +44,18 @@ assert.strictEqual(prepared.status, 'pending_confirmation');
 assert.ok(prepared.confirmToken);
 
 assert.throws(() => callTool('openshop_confirm_agreement', { confirmToken: prepared.confirmToken, confirmed: false }, deps), (e) => e.code === 'confirmation_required');
+const pendingCard = callTool('openshop_get_pending', { confirmToken: prepared.confirmToken }, deps);
+assert.strictEqual(pendingCard.status, 'pending_confirmation');
+assert.strictEqual(pendingCard.confirmToken, prepared.confirmToken);
+assert.ok(pendingCard.expiresAt);
 const ready = callTool('openshop_confirm_agreement', { confirmToken: prepared.confirmToken, confirmed: true }, deps);
 assert.strictEqual(ready.status, 'ready_to_submit');
+// A rejected approval discards the token: confirm can never release it.
+{
+  const p2 = callTool('openshop_prepare_agreement', { draft: { ...draft, buyerHandle: 'kemi', sellerHandle: 'tunde' }, addresses: { buyerAddress: '0x1111111111111111111111111111111111111111', sellerAddress: '0x2222222222222222222222222222222222222222' } }, deps);
+  assert.strictEqual(callTool('openshop_reject_agreement', { confirmToken: p2.confirmToken }, deps).status, 'rejected');
+  assert.throws(() => callTool('openshop_confirm_agreement', { confirmToken: p2.confirmToken, confirmed: true }, deps), (e) => e.code === 'unknown_token');
+}
 assert.ok(ready.signUrl.includes('/deal/new#'));
 assert.ok(ready.appSignUrl.startsWith('openshop://sign#'));
 

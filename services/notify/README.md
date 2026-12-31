@@ -43,6 +43,10 @@ Notifications are mapped from on-chain events:
 | foodbarn | Refunded | foodbarn_refunded | money |
 | reputation | Staked | stake_staked | money |
 | reputation | Slashed | stake_slashed | money |
+| approval | Requested | approval_requested | agent |
+| approval | Confirmed | approval_confirmed | agent |
+| approval | Rejected | approval_rejected | agent |
+| approval | Expired | approval_expired | agent |
 
 ## Categories
 
@@ -76,7 +80,14 @@ Users can mute categories. Default: all enabled.
 | `/api/v1/notifications/:address/read-all` | POST | Mark all as read |
 | `/api/v1/prefs/:address` | GET | Get preferences |
 | `/api/v1/prefs/:address` | PUT | Set preferences |
-| `/api/v1/ingest` | POST | Ingest on-chain event (from indexer) |
+| `/api/v1/ingest` | POST | Ingest event (from indexer or the embedded host) and push to registered devices |
+| `/api/v1/push-token/:address` | GET | List device push tokens |
+| `/api/v1/push-token/:address` | PUT | Register an Expo push token (`{ token }`, max 5 per address) |
+| `/api/v1/push-token/:address` | DELETE | Remove a push token |
+
+Push delivery goes to Expo's push service (`https://exp.host/--/api/v2/push/send`) for every
+registered device of a recipient whose category is not muted. It is best-effort: a push failure
+never fails ingest.
 
 ## Run
 
@@ -92,6 +103,7 @@ NOTIFY_PORT=3015 node services/notify/run.mjs
 
 ```sh
 node services/notify/notify.test.mjs
+node services/notify/server.test.mjs   # push-token registry + approval push delivery
 ```
 
 ## Integration

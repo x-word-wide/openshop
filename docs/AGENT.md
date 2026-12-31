@@ -29,7 +29,7 @@ third-party agent (build plan §2 rule 5, §4.9).
 
 ## 2. What the agent can do today
 
-The OpenShop plugin (`services/opencode/`) exposes twenty-nine tools. All money amounts are **integer kobo**
+The OpenShop plugin (`services/opencode/`) exposes thirty-one tools. All money amounts are **integer kobo**
 as decimal strings (₦1 = 100 kobo), never floats.
 
 | Tool | Purpose |
@@ -190,6 +190,12 @@ Embedded host ──OpenCode──▶  deterministic tools  ──prepare──�
   or seller. The sign page only enables signing when the connected account is a party.
 - **On-chain enforcement:** `PolicyAdapter` enforces per-tx/daily caps, expiry, allowed
   contracts, kill switch and recovery freeze. The tool validation is a UX mirror, not the gate.
+- **Approval lifecycle:** every prepared agreement emits `requested` → `confirmed` / `rejected` /
+  `expired` (at the 5-minute window close). With `NOTIFY_URL` set, the host forwards these to
+  `services/notify` (`surface: approval`), which stores them and pushes to registered devices.
+  The approval card (web `/deal/new`, mobile `Account > OpenCode agent`) shows a live countdown,
+  opens sign-in with a "session expired" notice on expired/incomplete links, and mobile gates
+  `createAgreement` behind Face ID / fingerprint.
 - **No secrets in the server:** it reads only public chain data; it never holds a private key.
 - **Radius of trust:** a token holder can *prepare* drafts, resolve public handles, and read
   agreements. They cannot move funds without the user's wallet signature.
@@ -207,6 +213,8 @@ Embedded host ──OpenCode──▶  deterministic tools  ──prepare──�
 | `OPENCODE_CONFIG` | unset | `services/opencode/run.mjs` config JSON |
 | `OPENCODE_DIRECTORY` | cwd | session working directory |
 | `MCP_AUDIT_LOG` | `services/mcp/audit.jsonl` | security-gate audit log |
+| `NOTIFY_URL` | unset (disabled) | approval events → `POST /api/v1/ingest` on `services/notify` |
+| `OPENSHOP_NOTIFY_ADDRESS` | buyer address from the request | wallet that receives approval push notifications |
 | `NEXT_PUBLIC_ESCROW` | app default | must match `ESCROW_ADDRESS` or the sign page refuses |
 
 ## 9. Tests
@@ -219,7 +227,9 @@ node mcp/tools.test.mjs      # parse/validate/clauses + gate, single-use, expiry
 node chat/listings.test.mjs  # listing anti-cheat: price lock, duplicates, only-seller unlist
 node chat/offers.test.mjs    # negotiation anti-cheat: self-counter, ceiling, expiry
 node chat/disputes.test.mjs  # dispute builders: agreementId, seq, ruling
-node mcp/server.test.mjs     # 10 tools, prepare→confirm, read, resolve
+node mcp/server.test.mjs     # 31 tools, prepare→confirm, get_pending/reject, listings, disputes
+node notify/server.test.mjs  # push-token registry + approval push delivery on ingest
+node opencode/approvals.test.mjs  # approval requested/confirmed/expired → notify ingest
 ```
 
 ## 10. Known limits (honest)

@@ -63,6 +63,8 @@ export interface SignPayload {
   draft: AgreementDraft;
   summary: AgreementSummary | null;
   request: AgreementRequest;
+  /// ISO timestamp of the pending-approval window (set for prepare links).
+  expiresAt?: string;
 }
 
 export interface VerifyResult {

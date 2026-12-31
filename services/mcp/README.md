@@ -14,7 +14,7 @@ The embedded OpenCode host is the brain; this module is the hands.
 
 | File | Role |
 |---|---|
-| `server.mjs` | `TOOLS` + `callTool` dispatch (29 tools: 10 core + listing/buy/negotiation/dispute) |
+| `server.mjs` | `TOOLS` + `callTool` dispatch (31 tools: 10 core + listing/buy/negotiation/dispute + 2 approval) |
 | `agent-registry.mjs` | in-memory discovery registry (KYC-nullifier-weighted reputation) |
 | `tools.test.mjs` | two-call gate, parse/validate/clauses, single-use + expiry + signUrl |
 | `server.test.mjs` | handshake, tool surface, prepare→confirm, read, async resolve |

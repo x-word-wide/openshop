@@ -317,6 +317,25 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>;
 }
 
+/// Biometric gate for approvals: Face ID / fingerprint (passcode fallback).
+/// Returns true when the device has no biometric hardware (nothing to gate),
+/// otherwise requires a successful authenticateAsync. Never throws.
+export async function requireBiometric(promptMessage: string): Promise<boolean> {
+  try {
+    const hasHardware = await LocalAuthentication.hasHardwareAsync();
+    if (!hasHardware) return true;
+    const auth = await LocalAuthentication.authenticateAsync({
+      promptMessage,
+      cancelLabel: "Cancel",
+      fallbackLabel: "Use passcode",
+      disableDeviceFallback: false,
+    });
+    return auth.success;
+  } catch {
+    return false;
+  }
+}
+
 export function useWallet(): WalletContextValue {
   const ctx = useContext(WalletContext);
   if (!ctx) throw new Error("useWallet must be used inside <WalletProvider>");

@@ -29,9 +29,13 @@ export function decodeSignPayload(encoded) {
   return parsed;
 }
 
-function encodeFor({ request, summary, draft }) {
+function encodeFor({ request, summary, draft, expiresAt }) {
   if (!request || !draft) throw new Error('sign link requires request and draft');
-  return encodeSignPayload({ v: 1, draft, summary: summary ?? null, request });
+  const payload = { v: 1, draft, summary: summary ?? null, request };
+  // Pending-approval sign links carry the confirm-token expiry so the page can show
+  // a countdown and an "expired, re-prepare" state instead of a silent failure.
+  if (expiresAt) payload.expiresAt = expiresAt;
+  return encodeSignPayload(payload);
 }
 
 /// Build the human-facing sign URL. `draft` is the canonical normalized draft the request

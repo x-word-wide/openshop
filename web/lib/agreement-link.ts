@@ -67,6 +67,8 @@ export interface SignPayload {
   draft: AgreementDraft;
   summary: AgreementSummary | null;
   request: AgreementRequest;
+  /// ISO timestamp of the pending-approval window (set for prepare links).
+  expiresAt?: string;
 }
 
 function canonicalize(value: unknown): unknown {

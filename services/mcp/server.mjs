@@ -116,6 +116,17 @@ const TOOLS = [
     },
   },
   {
+    name: 'openshop_get_pending',
+    description:
+      'Read a pending_confirmation record by confirmToken (approval card data: summary, request, expiresAt). Does not consume the token.',
+    inputSchema: { type: 'object', properties: { confirmToken: { type: 'string' } }, required: ['confirmToken'] },
+  },
+  {
+    name: 'openshop_reject_agreement',
+    description: 'Reject a pending_confirmation record by confirmToken. Discards the token so confirm can never release it.',
+    inputSchema: { type: 'object', properties: { confirmToken: { type: 'string' } }, required: ['confirmToken'] },
+  },
+  {
     name: 'openshop_get_agreement',
     description:
       'Read an agreement\'s on-chain state (status, funded amount, fee, released amount, auto-release). Read-only. Use it after a wallet signs to report what actually happened — never guess a payment.',
@@ -389,6 +400,11 @@ function callTool(name, args = {}, deps = {}) {
     offers: new NegotiationStore(),
     ...deps,
   };
+  // Approval lifecycle notifications (optional): the session reports requested /
+  // confirmed / rejected / expired; listeners are best-effort and cannot block the gate.
+  if (typeof deps.onApproval === 'function' && deps.session) {
+    deps.session.onEvent = deps.onApproval;
+  }
   switch (name) {
     case 'discover_agents':
       return discover(args.query ?? '');
@@ -408,6 +424,10 @@ function callTool(name, args = {}, deps = {}) {
       });
     case 'openshop_confirm_agreement':
       return deps.session.confirm(args.confirmToken, { confirmed: args.confirmed });
+    case 'openshop_get_pending':
+      return deps.session.peek(args.confirmToken);
+    case 'openshop_reject_agreement':
+      return deps.session.reject(args.confirmToken);
     case 'openshop_get_agreement':
       return Promise.resolve(deps.getAgreement(args.agreementId));
     case 'openshop_resolve_handle':

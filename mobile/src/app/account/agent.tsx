@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -18,7 +18,7 @@ import {
   X,
 } from "phosphor-react-native";
 import { decodeEventLog, type Hex } from "viem";
-import { useWallet } from "../../lib/wallet";
+import { useWallet, requireBiometric } from "../../lib/wallet";
 import {
   decodeSignPayload,
   partyRole,
@@ -30,6 +30,8 @@ import {
 } from "../../agreement-link";
 import { CONTRACTS, WEB_URL, escrowAbi, formatKobo, shortAddress } from "../../contracts";
 import { publicClient } from "../../lib/chain";
+import { useApprovalWindow } from "../../lib/approval-window";
+import { registerPush } from "../../lib/push";
 import { PressableScale } from "../../components/ui/PressableScale";
 import { GradientButton } from "../../components/GradientButton";
 import { StatusDot } from "../../components/ui/StatusDot";
@@ -48,6 +50,13 @@ export default function AgentScreen() {
   const [error, setError] = useState<string | null>(null);
   const [tx, setTx] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const window = useApprovalWindow(payload?.expiresAt ?? null);
+
+  // Register this device for approval / deal push notifications once a wallet is connected.
+  useEffect(() => {
+    if (!isConnected || !address) return;
+    registerPush(address).catch(() => {});
+  }, [isConnected, address]);
 
   function inspect(raw: string) {
     setError(null);
@@ -78,6 +87,16 @@ export default function AgentScreen() {
     if (!payload || !check?.ok) return;
     if (!partyRole(payload, address)) {
       setError("This link is for a different wallet.");
+      return;
+    }
+    if (window.expired) {
+      setError("Approval expired — ask your AI to prepare the agreement again.");
+      return;
+    }
+    // Face ID / fingerprint gate, immediately before the wallet signs.
+    const amount = payload.draft.amountKobo ? formatKobo(payload.draft.amountKobo) : "this escrow";
+    if (!(await requireBiometric(`Approve & sign ${amount} escrow`))) {
+      setError("Approval cancelled — Face ID / fingerprint required to sign.");
       return;
     }
     setBusy(true);
@@ -118,6 +137,14 @@ export default function AgentScreen() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function reject() {
+    setPayload(null);
+    setCheck(null);
+    setInput("");
+    setTx(null);
+    setError("Rejected — the agent cannot confirm this deal. Ask it to prepare again.");
   }
 
   const draft = payload?.draft;
@@ -201,7 +228,7 @@ export default function AgentScreen() {
             selectable
             style={{ marginTop: 6, fontSize: 13, color: palette.ink, fontFamily: "Menlo" }}
           >
-            OPENCODE_MODEL_ID=&lt;model&gt; OPENCODE_PROVIDER_ID=&lt;provider&gt; node services/opencode/run.mjs "Draft a deal…"
+            OPENCODE_MODEL_ID=&lt;model&gt; OPENCODE_PROVIDER_ID=&lt;provider&gt; node services/opencode/run.mjs &quot;Draft a deal…&quot;
           </Text>
           <View className="flex-row mt-4">
             <PressableScale
@@ -340,21 +367,61 @@ export default function AgentScreen() {
                 subtle={!isConnected}
               />
             </View>
+            {window.hasExpiry ? (
+              <View style={{ marginTop: 8 }}>
+                <StatusDot
+                  color={window.expired ? palette.danger : palette.action}
+                  label={
+                    window.expired
+                      ? "Approval expired — ask your AI to prepare it again"
+                      : `Approval expires in ${window.label}`
+                  }
+                  subtle={!window.expired}
+                />
+              </View>
+            ) : null}
 
+            <Text style={{ marginTop: 14, fontSize: 11, letterSpacing: 0.3, color: palette.ink3 }}>
+              {window.expired
+                ? "APPROVAL WINDOW CLOSED — NOTHING WAS SIGNED"
+                : "APPROVAL REQUIRED — THE AGENT CANNOT SIGN FOR YOU"}
+            </Text>
             <GradientButton
               label={
-                busy
+                window.expired
+                  ? "Approval expired"
+                  : busy
                   ? "Signing…"
                   : isConnected
-                  ? "Sign & create agreement"
+                  ? `Approve & sign ${formatKobo(draft.amountKobo)}`
                   : "Sign in to sign"
               }
               onPress={isConnected ? sign : open}
-              disabled={busy}
+              disabled={busy || window.expired}
               busy={busy}
               height={56}
-              style={{ marginTop: 16 }}
+              style={{ marginTop: 10 }}
             />
+            <PressableScale
+              onPress={reject}
+              haptic
+              disabled={busy}
+              style={{ marginTop: 10 }}
+            >
+              <View
+                style={{
+                  height: 48,
+                  borderRadius: 16,
+                  backgroundColor: palette.surface2,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Text style={{ fontSize: 14, fontWeight: "600", color: palette.ink }}>
+                  Reject
+                </Text>
+              </View>
+            </PressableScale>
           </View>
         ) : null}
 

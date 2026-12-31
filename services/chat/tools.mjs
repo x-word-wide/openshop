@@ -425,10 +425,30 @@ function summaryOf(draft, derived) {
 /// in-memory only. The server never holds keys and `confirm` never broadcasts — it hands
 /// the signed-ready request back to the user's wallet.
 export class AgreementSession {
-  constructor({ ttlMs = 5 * 60 * 1000, now = () => Date.now() } = {}) {
+  constructor({ ttlMs = 5 * 60 * 1000, now = () => Date.now(), onEvent = null } = {}) {
     this.ttlMs = ttlMs;
     this.now = now;
     this.pending = new Map();
+    this.onEvent = onEvent;
+  }
+
+  /// Best-effort lifecycle notification (requested / confirmed / rejected / expired).
+  /// A listener failure never affects the money gate.
+  emit(kind, record) {
+    if (typeof this.onEvent !== 'function') return;
+    try {
+      this.onEvent({
+        kind,
+        confirmToken: record.token,
+        summary: record.summary,
+        preparedBy: record.preparedBy,
+        buyerAddress: record.request?.args?.buyer ?? null,
+        sellerAddress: record.request?.args?.seller ?? null,
+        expiresAt: new Date(record.expiresAt).toISOString(),
+      });
+    } catch {
+      /* listener errors are not the caller's problem */
+    }
   }
 
   prepare({ draft, addresses = {}, preparedBy = null } = {}) {
@@ -460,14 +480,15 @@ export class AgreementSession {
       expiresAt: createdAt + this.ttlMs,
     };
     this.pending.set(token, record);
+    this.emit('requested', record);
     return {
       status: 'pending_confirmation',
       confirmToken: token,
       expiresAt: new Date(record.expiresAt).toISOString(),
       summary: record.summary,
       request,
-      signUrl: signUrlFor({ request, summary: record.summary, draft: stored }),
-      appSignUrl: appSignUrlFor({ request, summary: record.summary, draft: stored }),
+      signUrl: signUrlFor({ request, summary: record.summary, draft: stored, expiresAt: new Date(record.expiresAt).toISOString() }),
+      appSignUrl: appSignUrlFor({ request, summary: record.summary, draft: stored, expiresAt: new Date(record.expiresAt).toISOString() }),
       warnings: record.warnings,
       next:
         'Show this summary to the human and ask for explicit approval. Only then call ' +
@@ -480,6 +501,7 @@ export class AgreementSession {
     if (!record) throw new ToolError('unknown_token', 'unknown or already-used confirmation token');
     if (this.now() > record.expiresAt) {
       this.pending.delete(token);
+      this.emit('expired', record);
       throw new ToolError('expired_token', 'confirmation token expired; prepare the agreement again');
     }
     if (confirmed !== true) {
@@ -489,6 +511,7 @@ export class AgreementSession {
     // (addresses included) after the human approved the preview — the token binds the terms.
     const request = buildCreateAgreementRequest(record.draft);
     this.pending.delete(token); // single use
+    this.emit('confirmed', record);
     return {
       status: 'ready_to_submit',
       request,
@@ -498,6 +521,50 @@ export class AgreementSession {
       note:
         'Open signUrl in the web app and sign with the buyer or seller wallet. The page verifies ' +
         'the terms hash and shows the exact on-chain values. This server holds no keys and sends no transaction.',
+    };
+  }
+
+  /// Approval card read: return the pending record for a confirmToken without
+  /// consuming it. Expired tokens are dropped and reported as expired.
+  peek(token) {
+    const record = this.pending.get(token);
+    if (!record) throw new ToolError('unknown_token', 'unknown or already-used confirmation token');
+    if (this.now() > record.expiresAt) {
+      this.pending.delete(token);
+      this.emit('expired', record);
+      throw new ToolError('expired_token', 'confirmation token expired; prepare the agreement again');
+    }
+    return {
+      status: 'pending_confirmation',
+      confirmToken: token,
+      summary: record.summary,
+      request: record.request,
+      warnings: record.warnings,
+      preparedBy: record.preparedBy,
+      createdAt: new Date(record.createdAt).toISOString(),
+      expiresAt: new Date(record.expiresAt).toISOString(),
+      signUrl: record.signUrl,
+      appSignUrl: record.appSignUrl,
+    };
+  }
+
+  /// Reject a pending approval: discard the token so confirm can never release it.
+  reject(token) {
+    const record = this.pending.get(token);
+    if (!record) throw new ToolError('unknown_token', 'unknown or already-used confirmation token');
+    if (this.now() > record.expiresAt) {
+      this.pending.delete(token);
+      this.emit('expired', record);
+      throw new ToolError('expired_token', 'confirmation token expired; prepare the agreement again');
+    }
+    this.pending.delete(token);
+    this.emit('rejected', record);
+    return {
+      status: 'rejected',
+      confirmToken: token,
+      summary: record.summary,
+      expiresAt: new Date(record.expiresAt).toISOString(),
+      note: 'Rejected by the human — the prepared agreement is discarded. Re-prepare to try again.',
     };
   }
 

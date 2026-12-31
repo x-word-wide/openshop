@@ -9,6 +9,7 @@ import { ListingStore } from "../chat/listings.mjs";
 import { NegotiationStore } from "../chat/offers.mjs";
 import { resolveHandle as defaultResolveHandle } from "../chat/resolve.mjs";
 import { readAgreement as defaultReadAgreement } from "../chat/chain.mjs";
+import { emitApproval } from "./approvals.mjs";
 
 function jsonSafe(value) {
   return JSON.parse(JSON.stringify(value, (_k, v) => (typeof v === "bigint" ? v.toString() : v)));
@@ -22,6 +23,11 @@ export function openShopPlugin({ session, gate, listings, offers } = {}) {
     listings: listings ?? new ListingStore(),
     offers: offers ?? new NegotiationStore(),
     gate: gate ?? createSecurityGate({ auditLog: createFileAuditLog(process.env.MCP_AUDIT_LOG ?? new URL("../mcp/audit.jsonl", import.meta.url).pathname) }),
+    onApproval: (approval) =>
+      emitApproval(approval, {
+        notifyUrl: process.env.NOTIFY_URL,
+        ownerAddress: process.env.OPENSHOP_NOTIFY_ADDRESS,
+      }),
   };
   return Plugin.define({
     id: "openshop",

@@ -35,6 +35,7 @@
     },
     "plugins": [
       "expo-router",
+      "expo-notifications",
       "./plugins/withWalletQueries",
       [
         "expo-splash-screen",

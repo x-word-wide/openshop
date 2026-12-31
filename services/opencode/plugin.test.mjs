@@ -24,7 +24,7 @@ test("host creates and plugin registers all tools", async () => {
 });
 
 test("TOOLS retained as single source of truth", () => {
-  assert.equal(TOOLS.length, 29);
+  assert.equal(TOOLS.length, 31);
 });
 
 test("plugin registers executable tools: parse runs, gate blocks unconfirmed confirm", async () => {
@@ -34,7 +34,7 @@ test("plugin registers executable tools: parse runs, gate blocks unconfirmed con
     tool: { transform: (fn) => fn({ add: (t) => registered.push(t) }) },
   });
   const byName = new Map(registered.map((t) => [t.name, t]));
-  assert.equal(registered.length, 29);
+  assert.equal(registered.length, 31);
   const parsed = JSON.parse((await byName.get("openshop_parse_deal").execute(
     { text: "@kemi designs a logo for @tunde for ₦50,000, split 50/50" },
   )).content);

@@ -50,6 +50,19 @@ The payload lives in the fragment (`#`), not the query string, so it stays out o
 and referrers. HTTPS universal links need an associated-domain file on the web host — that is
 a deployment step, not something the app can grant itself. Pasting always works.
 
+### Approvals, Face ID and push notifications
+
+A `prepare` link carries an `expiresAt` (5-minute approval window). The mobile approval card
+shows a live countdown; when it hits zero the card switches to "Approval expired — ask your
+AI to prepare it again" and disables signing. Signing is gated by Face ID / fingerprint
+(`requireBiometric` in `src/lib/wallet.tsx`) immediately before the wallet writes
+`createAgreement` — the same sheet covers passcode fallback.
+
+When a wallet is connected the app registers its Expo push token with `services/notify`
+(`EXPO_PUBLIC_NOTIFY_URL`, default `INDEXER_URL`) via `src/lib/push.ts`. Tapping an approval
+notification opens `Account > OpenCode agent`. Host-side, `NOTIFY_URL` forwards approval
+`requested` / `confirmed` / `rejected` / `expired` events to the same notification service.
+
 ## 2. Verification before any signature
 
 The app does not trust the link. `src/agreement-link.ts` mirrors the server's canonical rule:

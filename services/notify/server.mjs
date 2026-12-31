@@ -16,14 +16,62 @@
 // Run: node services/notify/run.mjs
 
 import { createServer } from 'node:http';
-import { createJsonStore, appendNotification, getNotifications, countUnread, markAllRead, getPrefs, setPrefs } from './store.mjs';
-import { createNotification, resolvePrefs, defaultPrefs } from './notify.mjs';
+import {
+  createJsonStore,
+  appendNotification,
+  getNotifications,
+  countUnread,
+  markAllRead,
+  getPrefs,
+  setPrefs,
+  registerPushToken,
+  unregisterPushToken,
+  getPushTokens,
+} from './store.mjs';
+import { createNotification, resolvePrefs, shouldDeliver, defaultPrefs } from './notify.mjs';
 
 const PORT = Number(process.env.NOTIFY_PORT || 3015);
 const HOST = process.env.NOTIFY_HOST || '127.0.0.1';
 const MAX_BODY = 64 * 1024;
+const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
-const store = createJsonStore();
+const defaultStore = createJsonStore();
+
+/// Send a stored notification to every registered device of its recipients.
+/// Best-effort: push failures never fail the ingest call. Expo accepts batches of 100.
+async function deliverPush(store, notification, fetchImpl = fetch) {
+  const messages = [];
+  for (const address of notification.recipients) {
+    const prefs = resolvePrefs(getPrefs(store, address));
+    if (!shouldDeliver(notification.type, prefs)) continue;
+    const tokens = getPushTokens(store, address);
+    for (const token of tokens) {
+      messages.push({
+        to: token,
+        title: notification.title,
+        body: notification.body,
+        sound: 'default',
+        data: {
+          type: notification.type,
+          notificationId: notification.id,
+          approval: notification.type.startsWith('approval_'),
+        },
+      });
+    }
+  }
+  for (let i = 0; i < messages.length; i += 100) {
+    try {
+      await fetchImpl(EXPO_PUSH_URL, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify(messages.slice(i, i + 100)),
+      });
+    } catch {
+      /* push is best-effort */
+    }
+  }
+  return messages.length;
+}
 
 function json(res, status, body) {
   const payload = JSON.stringify(body);
@@ -50,7 +98,7 @@ function readBody(req) {
   });
 }
 
-export function createNotifyServer() {
+export function createNotifyServer({ store = defaultStore, fetchImpl = fetch } = {}) {
   return createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
     const path = url.pathname;
@@ -111,7 +159,28 @@ export function createNotifyServer() {
       }
     }
 
-    // Ingest event (from indexer)
+    // Register a device push token for an address
+    const pushMatch = path.match(/^\/api\/v1\/push-token\/(0x[a-fA-F0-9]{40})$/);
+    if (pushMatch) {
+      const address = pushMatch[1];
+      if (req.method === 'GET') {
+        return json(res, 200, { tokens: getPushTokens(store, address) });
+      }
+      try {
+        const body = await readBody(req);
+        const { token } = JSON.parse(body);
+        if (req.method === 'PUT') {
+          return json(res, 200, { ok: true, tokens: registerPushToken(store, address, token) });
+        }
+        if (req.method === 'DELETE') {
+          return json(res, 200, { ok: true, tokens: unregisterPushToken(store, address, token) });
+        }
+      } catch (err) {
+        return json(res, 400, { error: err.message });
+      }
+    }
+
+    // Ingest event (from indexer or the embedded host)
     if (req.method === 'POST' && path === '/api/v1/ingest') {
       try {
         const body = await readBody(req);
@@ -124,7 +193,8 @@ export function createNotifyServer() {
           return json(res, 200, { ok: true, notification: null });
         }
         appendNotification(store, notification);
-        return json(res, 200, { ok: true, notification });
+        const pushed = await deliverPush(store, notification, fetchImpl);
+        return json(res, 200, { ok: true, notification, pushed });
       } catch (err) {
         return json(res, 400, { error: err.message });
       }
@@ -145,6 +215,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(`  POST /api/v1/notifications/:address/read-all`);
     console.log(`  GET  /api/v1/prefs/:address`);
     console.log(`  PUT  /api/v1/prefs/:address`);
+    console.log(`  PUT  /api/v1/push-token/:address`);
+    console.log(`  DELETE /api/v1/push-token/:address`);
     console.log(`  POST /api/v1/ingest`);
   });
 

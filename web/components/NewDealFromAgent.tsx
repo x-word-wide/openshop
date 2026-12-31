@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { decodeEventLog, type Hex } from "viem";
 import {
   ArrowLeft,
@@ -36,21 +37,49 @@ export default function NewDealFromAgent() {
   const [txHash, setTxHash] = useState<Hex | null>(null);
   const [agreementId, setAgreementId] = useState<Hex | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const signInPrompted = useRef(false);
 
   useEffect(() => {
     const raw = window.location.hash.replace(/^#/, "");
     if (!raw) {
-      setParseError("This sign link has no payload. Ask your AI to run openshop_confirm_agreement again.");
+      setParseError("The approval link arrived without its payload — the 5-minute window likely closed before it was opened.");
       return;
     }
     try {
       setPayload(decodeSignPayload(raw));
     } catch {
-      setParseError("This sign link is malformed or incomplete. Ask your AI to prepare the agreement again.");
+      setParseError("The approval link is incomplete or was cut off.");
     }
   }, []);
 
   const check = useMemo(() => (payload ? verifyPayload(payload) : null), [payload]);
+
+  const expiresMs = payload?.expiresAt ? Date.parse(payload.expiresAt) : null;
+  const hasExpiry = expiresMs != null && Number.isFinite(expiresMs);
+  const remainingMs = hasExpiry ? Math.max(0, expiresMs - now) : null;
+  const expired = hasExpiry && remainingMs === 0;
+
+  useEffect(() => {
+    if (!hasExpiry || agreementId) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [hasExpiry, agreementId]);
+
+  // Session expired / link incomplete: bring up sign-in with a clear notice instead of
+  // leaving the user on a dead error card.
+  useEffect(() => {
+    if (!ready || isConnected || signInPrompted.current) return;
+    if (parseError || expired) {
+      signInPrompted.current = true;
+      toast("Session expired — please sign in to continue", {
+        description: "Nothing was signed and no money moved. Sign in and ask your AI to prepare a fresh sign link.",
+      });
+      openSignIn();
+    }
+  }, [ready, isConnected, parseError, expired, openSignIn]);
+
+  const countdown = remainingMs == null ? null : formatCountdown(remainingMs);
 
   const money = useMemo(() => {
     if (!payload) return null;
@@ -121,10 +150,29 @@ export default function NewDealFromAgent() {
       )}
 
       {parseError && (
-        <Card className="border-negative/30 bg-negative/5 p-5">
-          <div className="flex items-start gap-2 text-negative">
-            <Warning size={18} className="mt-0.5 shrink-0" />
-            <p className="text-sm">{parseError}</p>
+        <Card className="p-5">
+          <CardHeader
+            title="Approval expired or incomplete"
+            action={
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-negative/30 bg-negative/5 px-2 py-1 text-xs text-negative">
+                <Warning size={14} />
+                Session expired
+              </span>
+            }
+          />
+          <p className="mt-2 text-sm text-ink-2">{parseError}</p>
+          <p className="mt-1 text-sm text-ink-2">
+            Nothing was signed and no money moved. Sign in and ask your AI to prepare a fresh
+            sign link.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            {!isConnected ? (
+              <Button onClick={openSignIn}>Sign in</Button>
+            ) : (
+              <span className="text-xs text-ink-2">
+                Signed in — waiting for a fresh sign link from your AI.
+              </span>
+            )}
           </div>
         </Card>
       )}
@@ -150,10 +198,17 @@ export default function NewDealFromAgent() {
             <CardHeader
               title="Agreement ready to sign"
               action={
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-positive/30 bg-positive/5 px-2 py-1 text-xs text-positive">
-                  <ShieldCheck size={14} />
-                  Verified
-                </span>
+                expired ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-negative/30 bg-negative/5 px-2 py-1 text-xs text-negative">
+                    <Warning size={14} />
+                    Expired
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-positive/30 bg-positive/5 px-2 py-1 text-xs text-positive">
+                    <ShieldCheck size={14} />
+                    Verified{countdown ? ` · expires in ${countdown}` : ""}
+                  </span>
+                )
               }
             />
             <p className="mt-2 text-sm text-ink-2">
@@ -218,7 +273,29 @@ export default function NewDealFromAgent() {
 
           <Card className="p-5">
             <CardHeader title="Sign" />
-            {agreementId ? (
+            {expired ? (
+              <div className="mt-3">
+                <div className="flex items-start gap-2 text-negative">
+                  <Warning size={18} className="mt-0.5 shrink-0" />
+                  <div>
+                    <p className="text-sm font-medium">Approval window closed</p>
+                    <p className="mt-1 text-sm text-ink-2">
+                      This prepared agreement expired after 5 minutes. Nothing was signed and no
+                      money moved.
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                  {!isConnected ? (
+                    <Button onClick={openSignIn}>Sign in</Button>
+                  ) : (
+                    <span className="text-xs text-ink-2">
+                      Signed in — ask your AI to prepare the agreement again for a fresh link.
+                    </span>
+                  )}
+                </div>
+              </div>
+            ) : agreementId ? (
               <div className="mt-3 flex items-start gap-2 text-positive">
                 <CheckCircle size={18} className="mt-0.5 shrink-0" />
                 <div>
@@ -251,7 +328,7 @@ export default function NewDealFromAgent() {
                   {!isConnected ? (
                     <Button onClick={openSignIn}>Sign in</Button>
                   ) : (
-                    <Button onClick={sign} disabled={busy || !ready || !isParty}>
+                    <Button onClick={sign} disabled={busy || !ready || !isParty || expired}>
                       {busy ? "Signing…" : "Sign & create agreement"}
                     </Button>
                   )}
@@ -273,4 +350,11 @@ export default function NewDealFromAgent() {
       )}
     </div>
   );
+}
+
+function formatCountdown(ms: number): string {
+  const totalSeconds = Math.ceil(ms / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }

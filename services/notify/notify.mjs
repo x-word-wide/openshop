@@ -210,6 +210,32 @@ export const NOTIFICATION_TYPES = {
     recipients: (args) => [args.staker].filter(Boolean),
   },
 
+  // Agent approvals (embedded OpenCode host)
+  approval_requested: {
+    category: CATEGORIES.AGENT,
+    title: 'Approval needed',
+    body: 'Your agent prepared an agreement. Open the app to approve or reject it — it expires in 5 minutes.',
+    recipients: (args) => [args.account].filter(Boolean),
+  },
+  approval_confirmed: {
+    category: CATEGORIES.AGENT,
+    title: 'Approval confirmed',
+    body: 'You approved the agreement. Sign it with your wallet to create it on chain.',
+    recipients: (args) => [args.account].filter(Boolean),
+  },
+  approval_rejected: {
+    category: CATEGORIES.AGENT,
+    title: 'Approval rejected',
+    body: 'The prepared agreement was discarded. Ask your agent to prepare it again if needed.',
+    recipients: (args) => [args.account].filter(Boolean),
+  },
+  approval_expired: {
+    category: CATEGORIES.AGENT,
+    title: 'Approval expired',
+    body: 'The approval window closed after 5 minutes. Please sign in and ask your agent to prepare the agreement again.',
+    recipients: (args) => [args.account].filter(Boolean),
+  },
+
   // System
   protocol_param_set: {
     category: CATEGORIES.SYSTEM,
@@ -243,6 +269,23 @@ export function mapEventToNotifications(event) {
       return mapFoodbarnEvent(eventName, args);
     case 'reputation':
       return mapReputationEvent(eventName, args);
+    case 'approval':
+      return mapApprovalEvent(eventName, args);
+    default:
+      return [];
+  }
+}
+
+function mapApprovalEvent(eventName, args) {
+  switch (eventName) {
+    case 'Requested':
+      return [{ type: 'approval_requested', args }];
+    case 'Confirmed':
+      return [{ type: 'approval_confirmed', args }];
+    case 'Rejected':
+      return [{ type: 'approval_rejected', args }];
+    case 'Expired':
+      return [{ type: 'approval_expired', args }];
     default:
       return [];
   }

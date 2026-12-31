@@ -90,3 +90,36 @@ export function setPrefs(store, address, prefs) {
   data.prefs[lower] = prefs;
   store.save(data);
 }
+
+/// Register an Expo push token for an address (idempotent, max 5 devices).
+export function registerPushToken(store, address, token) {
+  const clean = String(token ?? '').trim();
+  if (!/^ExponentPushToken\[[^\]]+\]$|^ExpoPushToken\[[^\]]+\]$/.test(clean)) {
+    throw new Error('invalid Expo push token');
+  }
+  const data = store.load();
+  const lower = address.toLowerCase();
+  data.pushTokens = data.pushTokens ?? {};
+  const list = (data.pushTokens[lower] ?? []).filter((t) => t !== clean);
+  list.unshift(clean);
+  data.pushTokens[lower] = list.slice(0, 5);
+  store.save(data);
+  return data.pushTokens[lower];
+}
+
+/// Remove an Expo push token for an address.
+export function unregisterPushToken(store, address, token) {
+  const data = store.load();
+  const lower = address.toLowerCase();
+  data.pushTokens = data.pushTokens ?? {};
+  const before = data.pushTokens[lower] ?? [];
+  data.pushTokens[lower] = before.filter((t) => t !== token);
+  store.save(data);
+  return data.pushTokens[lower];
+}
+
+/// Push tokens registered for an address.
+export function getPushTokens(store, address) {
+  const data = store.load();
+  return (data.pushTokens ?? {})[address.toLowerCase()] ?? [];
+}
