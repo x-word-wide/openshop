@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
-import { RefreshControl, ScrollView, Text, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { Bell } from "phosphor-react-native";
+import { router } from "expo-router";
+import { Bell, CaretRight } from "phosphor-react-native";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { EmptyState } from "../components/ui/EmptyState";
 import { useWallet } from "../lib/wallet";
 import { usePalette } from "../lib/theme";
 import { TAB_BAR_HEIGHT, useLayout } from "../lib/layout";
-import { INDEXER_URL } from "../contracts";
+import { NOTIFY_URL } from "../contracts";
 
-type Notice = { id: string; title: string; body: string; createdAt: number };
+type Notice = { id: string; type?: string; title: string; body: string; createdAt: number };
+
+function opensApproval(notice: Notice): boolean {
+  return typeof notice.type === "string" && notice.type.startsWith("approval_");
+}
 
 export default function NotificationsScreen() {
   const palette = usePalette();
@@ -24,7 +29,7 @@ export default function NotificationsScreen() {
     if (!address) return;
     setLoading(true);
     try {
-      const res = await fetch(`${INDEXER_URL}/api/v1/notifications/${address}?limit=50`);
+      const res = await fetch(`${NOTIFY_URL}/api/v1/notifications/${address}?limit=50`);
       if (!res.ok) throw new Error("offline");
       const json = (await res.json()) as { notifications?: Notice[] };
       setItems(json.notifications ?? []);
@@ -39,7 +44,7 @@ export default function NotificationsScreen() {
   useEffect(() => {
     if (!address) return;
     let cancelled = false;
-    fetch(`${INDEXER_URL}/api/v1/notifications/${address}?limit=50`)
+    fetch(`${NOTIFY_URL}/api/v1/notifications/${address}?limit=50`)
       .then((res) => {
         if (!res.ok) throw new Error("offline");
         return res.json();
@@ -81,19 +86,36 @@ export default function NotificationsScreen() {
           <EmptyState
             icon={<Bell size={44} color={palette.ink3} weight="duotone" />}
             title={failed ? "Notifications are offline" : "You’re all caught up"}
-            body={failed ? "Pull to try again." : "New updates will show up here."}
+            body={failed ? "Check your connection, then try again." : "New updates will show up here."}
+            action={failed ? { label: "Try again", onPress: () => void load() } : undefined}
           />
         ) : (
           items.map((n) => (
-            <View
+            <Pressable
               key={n.id}
-              style={{ paddingVertical: 16, borderBottomWidth: 0.5, borderBottomColor: palette.hairline }}
+              onPress={opensApproval(n) ? () => router.push("/account/agent") : undefined}
+              disabled={!opensApproval(n)}
+              style={{
+                paddingVertical: 16,
+                borderBottomWidth: 0.5,
+                borderBottomColor: palette.hairline,
+                flexDirection: "row",
+                alignItems: "center",
+              }}
             >
-              <Text style={{ fontSize: 15, fontWeight: "600", color: palette.ink }}>{n.title}</Text>
-              <Text style={{ marginTop: 4, fontSize: 13, lineHeight: 19, color: palette.ink2 }}>
-                {n.body}
-              </Text>
-            </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 15, fontWeight: "600", color: palette.ink }}>{n.title}</Text>
+                <Text style={{ marginTop: 4, fontSize: 13, lineHeight: 19, color: palette.ink2 }}>
+                  {n.body}
+                </Text>
+                {opensApproval(n) ? (
+                  <Text style={{ marginTop: 6, fontSize: 12, fontWeight: "600", color: palette.accent }}>
+                    Open approval card
+                  </Text>
+                ) : null}
+              </View>
+              {opensApproval(n) ? <CaretRight size={16} color={palette.ink3} /> : null}
+            </Pressable>
           ))
         )}
       </ScrollView>

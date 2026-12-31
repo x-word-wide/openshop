@@ -187,6 +187,19 @@ export default function NewDealFromAgent() {
               <p className="mt-2 text-xs">
                 Do not sign. Ask your AI to prepare the agreement again from the original terms.
               </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {!isConnected && (
+                  <Button size="sm" variant="secondary" onClick={openSignIn}>
+                    Sign in
+                  </Button>
+                )}
+                <Link
+                  href="/"
+                  className="inline-flex min-h-9 items-center rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-accent/30"
+                >
+                  Back to shop
+                </Link>
+              </div>
             </div>
           </div>
         </Card>

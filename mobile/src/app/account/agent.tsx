@@ -63,9 +63,23 @@ export default function AgentScreen() {
     setTx(null);
     setPayload(null);
     setCheck(null);
-    const encoded = payloadFromLink(raw);
+    const input = raw.trim();
+    if (!input) {
+      setError("Paste a sign link from your AI first.");
+      return;
+    }
+    const encoded = payloadFromLink(input);
     if (!encoded) {
-      if (raw.trim()) setError("That is not an OpenShop sign link.");
+      // A link that looks like a sign page but carries no payload means the approval
+      // window closed or the link was cut off — treat it like an expired session, not
+      // a wrong input.
+      if (/\/deal\/new|openshop:\/\/sign/i.test(input)) {
+        setError(
+          "This approval link has no payload — the 5-minute window likely closed or the link was cut off. Please sign in and ask your AI to prepare a fresh sign link. Nothing was signed.",
+        );
+      } else {
+        setError("That is not an OpenShop sign link. Paste the link from your AI, or ask it to prepare the agreement again.");
+      }
       return;
     }
     try {
@@ -74,8 +88,10 @@ export default function AgentScreen() {
       setPayload(decoded);
       setCheck(result);
       if (!result.ok) setError(result.reason ?? "This link could not be verified.");
-    } catch (e: any) {
-      setError(e?.message ?? "Could not read the sign link.");
+    } catch {
+      setError(
+        "This sign link is incomplete or unreadable — ask your AI to prepare the agreement again. Nothing was signed.",
+      );
     }
   }
 
@@ -329,9 +345,28 @@ export default function AgentScreen() {
         </PressableScale>
 
         {error ? (
-          <Text style={{ marginTop: 14, fontSize: 13, lineHeight: 19, color: palette.danger }}>
-            {error}
-          </Text>
+          <View style={{ marginTop: 14 }}>
+            <Text style={{ fontSize: 13, lineHeight: 19, color: palette.danger }}>{error}</Text>
+            {!isConnected ? (
+              <PressableScale onPress={open} haptic style={{ marginTop: 10 }}>
+                <View
+                  style={{
+                    alignSelf: "flex-start",
+                    height: 40,
+                    paddingHorizontal: 16,
+                    borderRadius: 14,
+                    backgroundColor: palette.surface2,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: "600", color: palette.ink }}>
+                    Sign in to continue
+                  </Text>
+                </View>
+              </PressableScale>
+            ) : null}
+          </View>
         ) : null}
 
         {/* Preview */}

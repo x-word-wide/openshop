@@ -173,8 +173,15 @@ export default function DealDetailScreen() {
                 Agreement not found
               </Text>
               <Text style={{ marginTop: 6, fontSize: 14, color: palette.ink2 }}>
-                No escrow exists at {shortDealId(id ?? "")} on Base Sepolia.
+                No escrow exists at {shortDealId(id ?? "")} on Base Sepolia. Check the link, or
+                head back to see your deals.
               </Text>
+              <GradientButton
+                label="Back to home"
+                onPress={() => router.replace("/(tabs)")}
+                height={52}
+                style={{ marginTop: 20 }}
+              />
             </View>
           ) : (
             <>

@@ -405,16 +405,22 @@ export default function SignInModal({
       <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-accent/45 bg-accent/10 px-3 py-2 text-left text-sm font-medium text-ink transition-all hover:bg-accent/15">
         <button
           type="button"
-          disabled={busy !== null || !metaMaskConnector}
-          onClick={() => metaMaskConnector && onConnectWallet(metaMaskConnector)}
+          disabled={busy !== null || (!metaMaskConnector && !openConnectModal)}
+          onClick={() =>
+            metaMaskConnector ? onConnectWallet(metaMaskConnector) : openConnectModal?.()
+          }
           className="flex min-h-11 flex-1 items-center gap-2.5 disabled:cursor-not-allowed disabled:opacity-55"
         >
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-accent to-gold text-accent-ink">
             <Wallet size={17} weight="bold" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block leading-tight">Sign in with MetaMask</span>
-            <span className="mt-0.5 block text-[10px] font-normal leading-tight text-ink-2">Recommended</span>
+            <span className="block leading-tight">
+              {metaMaskConnector ? "Sign in with MetaMask" : "Connect a wallet"}
+            </span>
+            <span className="mt-0.5 block text-[10px] font-normal leading-tight text-ink-2">
+              {metaMaskConnector ? "Recommended" : "Choose from available wallets"}
+            </span>
           </span>
           {metaMaskConnector && <CheckCircle size={15} weight="fill" className="shrink-0 text-positive" />}
         </button>

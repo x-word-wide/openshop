@@ -20,6 +20,7 @@ import { ConfirmRelease } from "@/components/deal/ConfirmRelease";
 import { DisputePanel, type DisputeState } from "@/components/deal/DisputePanel";
 import { readPostDisputeRuling } from "@/lib/post-dispute";
 import { errorText } from "@/lib/validate";
+import { useSignIn } from "@/components/shell/SignInProvider";
 
 const POLL_MS = 10_000;
 
@@ -41,6 +42,7 @@ export default function DealPage() {
   const params = useParams<{ id: string }>();
   const id = params?.id ?? "";
   const { account, isConnected, walletClient, publicClient, ready } = useChain();
+  const { openSignIn } = useSignIn();
 
   const [snap, setSnap] = useState<DealSnapshot | null>(null);
   const [buyer, setBuyer] = useState<string | null>(null);
@@ -223,7 +225,20 @@ export default function DealPage() {
     return (
       <main className="mx-auto min-h-[100dvh] w-full max-w-2xl px-4 py-8 sm:py-12">
         <Card className="p-6 text-center">
-          <p className="text-sm text-ink-2">That deal link isn’t valid. Please check it.</p>
+          <p className="text-sm font-medium text-ink">That deal link isn’t valid</p>
+          <p className="mt-1 text-xs text-ink-2">
+            The agreement id is missing or incomplete. Nothing was changed or signed.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            <LinkButton href="/" variant="secondary" size="sm">
+              Back to shop
+            </LinkButton>
+            {!isConnected && (
+              <Button size="sm" onClick={openSignIn}>
+                Sign in
+              </Button>
+            )}
+          </div>
         </Card>
       </main>
     );
@@ -233,7 +248,31 @@ export default function DealPage() {
     return (
       <main className="mx-auto min-h-[100dvh] w-full max-w-2xl px-4 py-8 sm:py-12">
         <Card className="p-6 text-center">
-          <p className="text-sm text-ink-2">{error ?? "Checking your records…"}</p>
+          {error ? (
+            <>
+              <p className="text-sm font-medium text-ink">We couldn’t open that deal</p>
+              <p className="mt-1 text-xs text-ink-2">
+                The chain read failed. Your money and deals are untouched — check your connection
+                and try again.
+              </p>
+              <p className="mt-2 text-xs text-negative">{error}</p>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                <Button size="sm" onClick={() => void load()}>
+                  Try again
+                </Button>
+                <LinkButton href="/" variant="secondary" size="sm">
+                  Back to shop
+                </LinkButton>
+                {!isConnected && (
+                  <Button size="sm" variant="secondary" onClick={openSignIn}>
+                    Sign in
+                  </Button>
+                )}
+              </div>
+            </>
+          ) : (
+            <p className="text-sm text-ink-2">Checking your records…</p>
+          )}
         </Card>
       </main>
     );

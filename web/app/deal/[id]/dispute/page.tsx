@@ -151,7 +151,18 @@ export default function DisputePage() {
     return (
       <main className="mx-auto min-h-[100dvh] w-full max-w-2xl px-4 py-8 sm:py-12">
         <Card className="p-6 text-center">
-          <p className="text-sm text-ink-2">That deal link isn’t valid. Please check it.</p>
+          <p className="text-sm font-medium text-ink">That deal link isn’t valid</p>
+          <p className="mt-1 text-xs text-ink-2">
+            The agreement id is missing or incomplete. Nothing was changed or signed.
+          </p>
+          <div className="mt-4 flex justify-center">
+            <Link
+              href="/"
+              className="inline-flex min-h-11 items-center rounded-xl border border-line bg-surface/80 px-5 py-2.5 text-sm font-semibold text-ink shadow-[var(--shadow-card)] transition-colors hover:border-accent/30"
+            >
+              Back to shop
+            </Link>
+          </div>
         </Card>
       </main>
     );
@@ -186,9 +197,22 @@ export default function DisputePage() {
       <div className="space-y-5">
         {state ? (
           <DisputePanel state={state} role={role} />
+        ) : error ? (
+          <Card className="p-6 text-center">
+            <p className="text-sm font-medium text-ink">We couldn’t open this dispute</p>
+            <p className="mt-1 text-xs text-ink-2">
+              The chain read failed. Nothing was changed — check your connection and try again.
+            </p>
+            <p className="mt-2 text-xs text-negative">{error}</p>
+            <div className="mt-4 flex justify-center">
+              <Button size="sm" onClick={() => void load()}>
+                Try again
+              </Button>
+            </div>
+          </Card>
         ) : (
           <Card className="p-6 text-center">
-            <p className="text-sm text-ink-2">{error ?? "Checking your records…"}</p>
+            <p className="text-sm text-ink-2">Checking your records…</p>
           </Card>
         )}
 
