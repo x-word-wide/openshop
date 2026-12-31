@@ -9,8 +9,16 @@ import { useWallet } from "../lib/wallet";
 import { usePalette } from "../lib/theme";
 import { TAB_BAR_HEIGHT, useLayout } from "../lib/layout";
 import { NOTIFY_URL } from "../contracts";
+import { payloadFromLink } from "../agreement-link";
 
-type Notice = { id: string; type?: string; title: string; body: string; createdAt: number };
+type Notice = {
+  id: string;
+  type?: string;
+  title: string;
+  body: string;
+  createdAt: number;
+  args?: { appLink?: string };
+};
 
 function opensApproval(notice: Notice): boolean {
   return typeof notice.type === "string" && notice.type.startsWith("approval_");
@@ -24,6 +32,15 @@ export default function NotificationsScreen() {
   const [items, setItems] = useState<Notice[]>([]);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+
+  const openNotice = (notice: Notice) => {
+    const encoded = notice.args?.appLink ? payloadFromLink(notice.args.appLink) : null;
+    if (encoded) {
+      router.push({ pathname: "/account/agent", params: { payload: encoded } });
+    } else if (opensApproval(notice) || notice.args?.appLink) {
+      router.push("/account/agent");
+    }
+  };
 
   const load = useCallback(async () => {
     if (!address) return;
@@ -93,8 +110,8 @@ export default function NotificationsScreen() {
           items.map((n) => (
             <Pressable
               key={n.id}
-              onPress={opensApproval(n) ? () => router.push("/account/agent") : undefined}
-              disabled={!opensApproval(n)}
+              onPress={opensApproval(n) || n.args?.appLink ? () => openNotice(n) : undefined}
+              disabled={!(opensApproval(n) || n.args?.appLink)}
               style={{
                 paddingVertical: 16,
                 borderBottomWidth: 0.5,
@@ -108,13 +125,15 @@ export default function NotificationsScreen() {
                 <Text style={{ marginTop: 4, fontSize: 13, lineHeight: 19, color: palette.ink2 }}>
                   {n.body}
                 </Text>
-                {opensApproval(n) ? (
+                {opensApproval(n) || n.args?.appLink ? (
                   <Text style={{ marginTop: 6, fontSize: 12, fontWeight: "600", color: palette.accent }}>
                     Open approval card
                   </Text>
                 ) : null}
               </View>
-              {opensApproval(n) ? <CaretRight size={16} color={palette.ink3} /> : null}
+              {opensApproval(n) || n.args?.appLink ? (
+                <CaretRight size={16} color={palette.ink3} />
+              ) : null}
             </Pressable>
           ))
         )}

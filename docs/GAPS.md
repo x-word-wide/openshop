@@ -13,12 +13,12 @@
 
 | Item | State | Detail |
 |---|---|---|
-| Wallet sign-in (RainbowKit) | ✅ | The always-available method. `SignInModal` opens the RainbowKit connect modal. |
+| Wallet sign-in | ✅ | The always-available method. `SignInModal` connects with wagmi (injected/EIP-6963 MetaMask + WalletConnect fallback); `WalletMenu` handles account/network/copy/disconnect. |
 | Passkey sign-in | 🔴 | `web/lib/passkey.ts` does client-side WebAuthn crypto only (create credential + sign UserOp). **No submission path**: no bundler, no factory deployed, no account-creation call. Dead end until deploy gate #1 clears. Marked "soon" in the UI. |
 | Google sign-in | 🟡 | **Wired** to `services/auth/http.mjs` (`web/lib/auth.ts` → `/auth/oauth/start` → redirect → callback → session). Blocked only on `GOOGLE_CLIENT_ID`/`SECRET` (server reports "not configured" → UI shows "soon"). |
 | Telegram sign-in | 🟡 | **Wired** — official Login Widget embedded when `NEXT_PUBLIC_TELEGRAM_BOT` is set; widget callback → `/auth/telegram/verify` (HMAC) → session. Blocked on `TELEGRAM_BOT_TOKEN` (server) + bot username (client). |
 | Email sign-in | 🟡 | **Wired** — OTP request/verify form in the modal → `/auth/otp/request` + `/auth/otp/verify` → session. Blocked on an email delivery provider (server-side `deliver`). |
-| Phone sign-in | 🟡 | Same as email; blocked on an SMS provider. |
+| Phone sign-in | 🟡 | **Wired** — phone input is normalized in any common format (local `0803…`, `+234…`, `00…`, `tel:`) client- and server-side; `/auth/otp/request` delivers via Termii (`TERMII_API_KEY`, DND→generic cascade) and returns the normalized destination. Needs `TERMII_API_KEY` on the server. |
 | Session management | 🟡 | Auth server issues/revokes opaque sessions (in-memory store); web stores the token in `sessionStorage` and consumes the OAuth redirect (`AuthRedirectHandler`). Production should move to httpOnly cookies + a persistent store. |
 | Replay + rate limiting | ✅ | Server-side: single-use OAuth state, single-use OTP challenges, replay-nonce cache, per-IP + per-destination rate limits (tested). |
 | Account binding | 🔴 | A verified identity (`sub` / Telegram `id` / phone) must be bound to a session key via `PolicyAdapter` (relayer-signed). Not implemented on any surface. Depends on factory + bundler (deploy gate #1). |
@@ -34,7 +34,7 @@ account binding (deploy gate #1).
 |---|---|---|
 | Phase A passkey (device key in SecureStore + biometric gate) | ✅ shipped | `mobile/src/lib/wallet.tsx` — 4-method adapter (passkey Phase A, MetaMask, Trust, WalletConnect QR). |
 | Phase B passkey (true WebAuthn smart account) | 🔴 deferred | Requires: factory + paymaster deployed on Base Sepolia (not in the deploy broadcast), a bundler service, and an `initializeAccountWithPasskey` path in `OpenShopAccount` (today `setPasskey` is `onlyOwner` — no self-service init). |
-| Deep links | 🟡 | Implemented but unverified on device (per `mobile/DESIGN-AND-AUTH-PLAN.md` §11). |
+| Deep links | ✅ | `+native-intent` routes `openshop://sign#…` and `https://buychat.ng/deal/new#…` to the approval card with the payload pre-verified; notification taps (including cold start) open the same card. AASA served at `web/public/.well-known/apple-app-site-association`; Android App Link still needs the signing-cert `assetlinks.json`. |
 | Uncommitted work | 🔴 | The entire mobile rebuild is untracked/modified in git (`?? mobile/src/`, `M mobile/app.json`, `D mobile/App.tsx`, …). Last commit `1d00ee8` predates it. |
 
 ### 1.3 Services (`services/auth/`)
@@ -47,7 +47,7 @@ account binding (deploy gate #1).
 | HTTP server exposing the above | ✅ | `services/auth/http.mjs` (added this pass): OAuth start/callback, Telegram verify, OTP request/verify, session issuance/revocation. Tested (`http.test.mjs`). |
 | Session store / issuance | ✅ | In-memory opaque-token store (swap for Redis in production). |
 | Replay-nonce tracking + rate limiting | ✅ | Single-use OAuth state + OTP challenges, replay-nonce cache, per-IP + per-destination fixed-window limits (tested). |
-| OTP delivery (email/SMS) | 🔒 | No provider. Server accepts an injected `deliver` fn; production needs a provider + credentials. |
+| OTP delivery (phone SMS) | ✅ | Promoted from BuyChat: Termii `/api/sms/send`, bare-digit recipient, `dnd`→`generic` cascade, 10s timeout, errors surface as 502. Configure `TERMII_API_KEY` (sender defaults `BuyChat`); without it the server logs `sms:log-only`. Email still log-only until an email provider is configured. |
 | Google/Telegram credentials | 🔒 | `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `TELEGRAM_BOT_TOKEN` not set. |
 | JWKS (local RS256 verify) | 🟡 | Uses Google `tokeninfo` fallback; production should verify locally with key rotation. |
 

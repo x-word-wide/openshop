@@ -19,8 +19,18 @@ import { buildProfiles, collectFromDump } from '../../scripts/import-buychat-pro
 
 // ---------------------------------------------------------------- phone utils
 assert.equal(normalizePhone('0803 123 4567'), '+2348031234567');
+assert.equal(normalizePhone('0803-123-4567'), '+2348031234567');
+assert.equal(normalizePhone('(0803) 123.4567'), '+2348031234567');
+assert.equal(normalizePhone('+234 803 123 4567'), '+2348031234567');
+assert.equal(normalizePhone('(+234) 803-123-4567'), '+2348031234567');
 assert.equal(normalizePhone('+2348031234567'), '+2348031234567');
 assert.equal(normalizePhone('2348031234567'), '+2348031234567');
+assert.equal(normalizePhone('23408031234567'), '+2348031234567');
+assert.equal(normalizePhone('8031234567'), '+2348031234567');
+assert.equal(normalizePhone('tel:+2348031234567'), '+2348031234567');
+assert.equal(normalizePhone('002348031234567'), '+2348031234567');
+assert.equal(normalizePhone('+23408031234567'), '+2348031234567');
+assert.equal(normalizePhone('123'), null);
 assert.equal(normalizePhone('+1 (555) 010-2030'), '+15550102030');
 assert.equal(normalizePhone('not-a-phone'), null);
 assert.equal(normalizePhone(''), null);

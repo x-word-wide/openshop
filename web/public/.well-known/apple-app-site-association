@@ -1,0 +1,17 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "5KB66VZ87Y.com.anonymous.mobile"
+        ],
+        "components": [
+          {
+            "/": "/deal/*",
+            "comment": "Approval sign links open in the app"
+          }
+        ]
+      }
+    ]
+  }
+}

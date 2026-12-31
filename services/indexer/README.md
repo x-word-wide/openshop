@@ -43,6 +43,26 @@ set in `web/.env.local`. The wallet bar shows `balance.available` (spendable cas
 `balance.lockedKobo` (escrow committed as buyer) and `balance.foodOnly`; the agent rail
 renders `/api/v1/activity`.
 
+## Scan configuration
+
+The scanner queries `eth_getLogs` in bounded windows for all deployed surfaces in one
+request per window, and checkpoints progress while catching up so a long backfill resumes
+after a restart. If the RPC rejects a window as too large, the scanner automatically shrinks
+to the RPC's advertised cap and retries (Base Sepolia's `sepolia.base.org` caps at 200
+blocks; `base-sepolia-rpc.publicnode.com` allows 50 000).
+
+| Env | Default | Purpose |
+|---|---|---|
+| `RPC_URL` | `http://localhost:8545` | JSON-RPC endpoint |
+| `CHAIN` | inferred (`sepolia` if `RPC_URL` contains sepolia) | selects Base Sepolia defaults |
+| `INDEXER_START_BLOCK` | `66070578` on Sepolia, `0` locally | first block scanned; Sepolia starts at the canonical deployment block instead of block 0 |
+| `INDEXER_LOG_RANGE` | `10000` | preferred `eth_getLogs` block span (auto-shrinks to the RPC cap) |
+| `INDEXER_CHECKPOINT_MS` | `5000` | how often catch-up progress is persisted |
+| `INDEXER_POLL_MS` | `15000` | resumable poll interval (`0` disables) |
+
+Liveness/chain-reset guard: if the stored block hash at `scannedTo` no longer matches,
+the ledger is cleared and rebuilt from the deployment floor.
+
 ## Production store (Postgres)
 
 v1 writes a replayable JSON ledger. For production, apply `schema.sql` and run with

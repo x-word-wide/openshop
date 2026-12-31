@@ -20,7 +20,6 @@ import {
   Clock,
   CheckCircle,
 } from "@phosphor-icons/react";
-import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useAccount } from "wagmi";
 import { toast } from "sonner";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -28,6 +27,7 @@ import { useSignIn } from "@/components/shell/SignInProvider";
 import { NotificationBell } from "@/components/NotificationBell";
 import { SettingsModal } from "@/components/shell/SettingsModal";
 import { FundModal } from "@/components/shell/FundModal";
+import { WalletMenu } from "@/components/shell/WalletMenu";
 import { Button, IconButton } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { truncateAddress, formatNaira, koboToNaira, truncateHash, safeKobo } from "@/lib/money-format";
@@ -156,10 +156,10 @@ export default function AppShell({
             <IconButton label="Settings" onClick={() => setSettingsOpen(true)}>
               <Gear size={18} />
             </IconButton>
-            <div className="hidden sm:block">{isConnected ? <ConnectButton /> : null}</div>
+            <div className="hidden sm:block">{isConnected ? <WalletMenu /> : null}</div>
             {isConnected ? (
               <div className="sm:hidden">
-                <ConnectButton showBalance={false} accountStatus="avatar" chainStatus="none" />
+                <WalletMenu compact />
               </div>
             ) : (
               <Button size="sm" onClick={() => openSignIn()}>

@@ -42,13 +42,23 @@ after you approve a prepared deal.
 ```
 openshop://sign#<base64url>
 openshop://sign?sign=<base64url>
-https://<web-host>/deal/new#<base64url>     (paste, or universal link once configured)
+https://buychat.ng/deal/new#<base64url>      (universal / App Link, or in-app "Open in app")
 <base64url>                                  (raw payload fallback)
 ```
 
+`app/+native-intent.tsx` intercepts incoming links (queue/initial and warm) and rewrites
+them to `/account/agent?payload=<base64url>` so the approval card opens with the payload
+pre-filled and verified; a link with a missing payload opens the recovery message instead
+of a dead route. The web sign page also renders an **Open in app** button using the
+`openshop://sign#…` scheme. Notification taps read the push payload's `appLink` (both warm
+via listener and cold start via `getLastNotificationResponseAsync`) and route to the same
+card.
+
 The payload lives in the fragment (`#`), not the query string, so it stays out of server logs
-and referrers. HTTPS universal links need an associated-domain file on the web host — that is
-a deployment step, not something the app can grant itself. Pasting always works.
+and referrers. iOS universal links are declared with `associatedDomains` and served via
+`web/public/.well-known/apple-app-site-association`. Android App Links need
+`assetlinks.json` with the release signing SHA-256 fingerprint on the host; until that is
+published, the custom scheme and pasted links always work.
 
 ### Approvals, Face ID and push notifications
 
@@ -59,8 +69,9 @@ AI to prepare it again" and disables signing. Signing is gated by Face ID / fing
 `createAgreement` — the same sheet covers passcode fallback.
 
 When a wallet is connected the app registers its Expo push token with `services/notify`
-(`EXPO_PUBLIC_NOTIFY_URL`, default `INDEXER_URL`) via `src/lib/push.ts`. Tapping an approval
-notification opens `Account > OpenCode agent`. Host-side, `NOTIFY_URL` forwards approval
+as soon as the session connects (`EXPO_PUBLIC_NOTIFY_URL`, default `INDEXER_URL`) via
+`src/lib/push.ts`. Tapping an approval notification opens the approval card with the
+`appLink` payload loaded (warm or cold start). Host-side, `NOTIFY_URL` forwards approval
 `requested` / `confirmed` / `rejected` / `expired` events to the same notification service.
 
 ## 2. Verification before any signature

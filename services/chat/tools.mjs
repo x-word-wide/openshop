@@ -445,6 +445,8 @@ export class AgreementSession {
         buyerAddress: record.request?.args?.buyer ?? null,
         sellerAddress: record.request?.args?.seller ?? null,
         expiresAt: new Date(record.expiresAt).toISOString(),
+        signUrl: record.signUrl ?? null,
+        appSignUrl: record.appSignUrl ?? null,
       });
     } catch {
       /* listener errors are not the caller's problem */
@@ -469,26 +471,32 @@ export class AgreementSession {
     const request = buildCreateAgreementRequest(stored, addresses);
     const token = randomBytes(24).toString('hex');
     const createdAt = this.now();
+    const expiresAtMs = createdAt + this.ttlMs;
+    const summary = summaryOf(check.normalized, check.derived);
+    const expiresAt = new Date(expiresAtMs).toISOString();
+    const signPayload = { request, summary, draft: stored, expiresAt };
     const record = {
       token,
       draft: stored,
       request,
-      summary: summaryOf(check.normalized, check.derived),
+      summary,
       warnings: check.warnings,
       preparedBy,
       createdAt,
-      expiresAt: createdAt + this.ttlMs,
+      expiresAt: expiresAtMs,
+      signUrl: signUrlFor(signPayload),
+      appSignUrl: appSignUrlFor(signPayload),
     };
     this.pending.set(token, record);
     this.emit('requested', record);
     return {
       status: 'pending_confirmation',
       confirmToken: token,
-      expiresAt: new Date(record.expiresAt).toISOString(),
+      expiresAt,
       summary: record.summary,
       request,
-      signUrl: signUrlFor({ request, summary: record.summary, draft: stored, expiresAt: new Date(record.expiresAt).toISOString() }),
-      appSignUrl: appSignUrlFor({ request, summary: record.summary, draft: stored, expiresAt: new Date(record.expiresAt).toISOString() }),
+      signUrl: record.signUrl,
+      appSignUrl: record.appSignUrl,
       warnings: record.warnings,
       next:
         'Show this summary to the human and ask for explicit approval. Only then call ' +

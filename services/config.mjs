@@ -27,6 +27,11 @@ const DEPLOY_PK = envVar('DEPLOY_PRIVATE_KEY');
 // att[1] private key = uint256(keccak256("open-shop-oracle")) — matches Deploy.s.sol.
 const ORACLE_PK = keccak256(toHex('open-shop-oracle'));
 
+/// First block where the canonical Base Sepolia deployment's contracts exist
+/// (min of all contract creation blocks, see docs/DEPENDENCIES.md). Historical
+/// scans start here instead of block 0.
+export const SEPOLIA_DEPLOY_BLOCK = 66_070_578n;
+
 export const SEPOLIA = {
   chainId: 84532,
   name: 'Base Sepolia',

@@ -53,7 +53,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "check": "node --experimental-strip-types --no-warnings scripts/check-agreement-link.mjs",
+    "check": "node --experimental-strip-types --no-warnings scripts/check-agreement-link.mjs && node --experimental-strip-types --no-warnings scripts/check-phone.mjs",
     "lint": "expo lint"
   },
   "private": true,

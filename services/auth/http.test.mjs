@@ -206,6 +206,71 @@ await withServer(
   },
 );
 
+// --------------------------------------------------------------------------- 5b. Phone/email normalization
+
+{
+  const deliveredNorm = [];
+  await withServer(
+    {
+      deliver: async ({ channel, destination, code }) => {
+        deliveredNorm.push({ channel, destination, code });
+      },
+    },
+    async (base) => {
+      // Human-formatted local Nigerian number -> canonical E.164 + Termii-safe destination.
+      const local = await req(base, 'POST', '/auth/otp/request', {
+        body: { channel: 'phone', destination: '0803 123 4567' },
+      });
+      assert.strictEqual(local.status, 200);
+      assert.strictEqual(local.json.destination, '+2348031234567');
+      assert.strictEqual(deliveredNorm.at(-1).destination, '+2348031234567');
+
+      // Punctuation + country code.
+      const intl = await req(base, 'POST', '/auth/otp/request', {
+        body: { channel: 'phone', destination: '(+234) 803-123-4567' },
+      });
+      assert.strictEqual(intl.status, 200);
+      assert.strictEqual(intl.json.destination, '+2348031234567');
+
+      // Invalid phone is rejected before sending.
+      const before = deliveredNorm.length;
+      const bad = await req(base, 'POST', '/auth/otp/request', {
+        body: { channel: 'phone', destination: '123' },
+      });
+      assert.strictEqual(bad.status, 400);
+      assert.match(bad.json.error, /valid phone/);
+      assert.strictEqual(deliveredNorm.length, before);
+
+      // Email is trimmed + lowercased and validated.
+      const badEmail = await req(base, 'POST', '/auth/otp/request', {
+        body: { channel: 'email', destination: 'not-an-email' },
+      });
+      assert.strictEqual(badEmail.status, 400);
+      const email = await req(base, 'POST', '/auth/otp/request', {
+        body: { channel: 'email', destination: '  Ada@Example.COM ' },
+      });
+      assert.strictEqual(email.status, 200);
+      assert.strictEqual(email.json.destination, 'ada@example.com');
+    },
+  );
+
+  // Provider failure surfaces as 502 (never claims the code was sent).
+  await withServer(
+    {
+      deliver: async () => {
+        throw new Error('Termii rejected the message (HTTP 400)');
+      },
+    },
+    async (base) => {
+      const failed = await req(base, 'POST', '/auth/otp/request', {
+        body: { channel: 'phone', destination: '+2348031234567' },
+      });
+      assert.strictEqual(failed.status, 502);
+      assert.match(failed.json.error, /delivery failed.*Termii/);
+    },
+  );
+}
+
 // --------------------------------------------------------------------------- 6. OTP rate limits
 
 await withServer(

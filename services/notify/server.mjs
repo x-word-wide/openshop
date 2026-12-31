@@ -55,6 +55,7 @@ async function deliverPush(store, notification, fetchImpl = fetch) {
           type: notification.type,
           notificationId: notification.id,
           approval: notification.type.startsWith('approval_'),
+          ...(notification.args?.appLink ? { appLink: notification.args.appLink } : {}),
         },
       });
     }

@@ -14,7 +14,6 @@ import {
   CheckCircle,
   ShieldCheck,
 } from "@phosphor-icons/react";
-import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useAccount, useConnect, useSignMessage } from "wagmi";
 import { toast } from "sonner";
 import { Modal } from "@/components/ui/Modal";
@@ -31,6 +30,7 @@ import {
   getSession,
   type AuthProviders,
 } from "@/lib/auth";
+import { normalizePhone } from "@/lib/phone";
 import {
   restoreMe,
   restoreChallenge,
@@ -43,6 +43,27 @@ import {
 /// Telegram button is marked "Not configured yet".
 const TELEGRAM_BOT = process.env.NEXT_PUBLIC_TELEGRAM_BOT ?? "";
 
+function walletErrorMessage(error: unknown): string {
+  const err = error as {
+    name?: string;
+    code?: number;
+    shortMessage?: string;
+    message?: string;
+  } | null;
+  if (err?.code === 4001 || err?.name === "UserRejectedRequestError") {
+    return "Request cancelled in your wallet.";
+  }
+  if (
+    err?.name === "ProviderNotFoundError" ||
+    /provider.*not.*found|no.*provider/i.test(err?.message ?? "")
+  ) {
+    return "No browser wallet was detected. Install MetaMask or choose another wallet below.";
+  }
+  if (err?.shortMessage) return err.shortMessage;
+  if (err?.message) return err.message.split("\n")[0];
+  return "Could not connect wallet.";
+}
+
 /// Sign-in / onboarding (UI §3.2): arrive with anything. Six familiar methods, no
 /// password field, no seed phrase. Each method opens the same Smart Account - the login
 /// is a key to the account, not the account itself.
@@ -53,27 +74,50 @@ export default function SignInModal({
   open: boolean;
   onClose: () => void;
 }) {
-  const { openConnectModal } = useConnectModal();
   const { address, isConnected } = useAccount();
-  const { connect, connectors } = useConnect();
+  const { connectAsync, connectors } = useConnect();
   const { signMessageAsync } = useSignMessage();
   const [showMoreWallets, setShowMoreWallets] = useState(false);
+  const [hasInjectedProvider, setHasInjectedProvider] = useState(false);
 
-  // MetaMask is featured directly; every other wallet connector hides behind More.
-  const metaMaskConnector = connectors.find((c) => c.id === "metaMask" || c.name === "MetaMask");
-  // RainbowKit exposes several WalletConnect variants with the same display name.
-  // Show one row per distinct wallet instead of repeating "WalletConnect" three times.
+  useEffect(() => {
+    setHasInjectedProvider(
+      typeof window !== "undefined" &&
+        Boolean((window as unknown as { ethereum?: unknown }).ethereum),
+    );
+  }, []);
+
+  // EIP-6963 discovery adds MetaMask as its own connector (`io.metamask`); the
+  // generic injected connector is the fallback for legacy `window.ethereum`.
+  const metaMaskConnector = connectors.find(
+    (c) =>
+      c.id === "metaMask" ||
+      c.id === "io.metamask" ||
+      /metamask/i.test(c.name) ||
+      (Array.isArray(c.rdns) ? c.rdns.includes("io.metamask") : c.rdns === "io.metamask"),
+  );
+  const injectedConnector = connectors.find((c) => c.id === "injected");
+  const primaryWalletConnector = metaMaskConnector ?? injectedConnector;
+  // One row per distinct wallet; never duplicate MetaMask or the generic injected row.
   const otherWallets = Array.from(
     new Map(
       connectors
-        .filter((c) => c !== metaMaskConnector)
+        .filter((c) => c !== primaryWalletConnector && c !== injectedConnector)
         .map((c) => [c.name.replace(/\s*Wallet$/i, ""), c]),
     ).values(),
   );
 
   const onConnectWallet = (connector: (typeof connectors)[number]) =>
     run(`wallet-${connector.id}`, async () => {
-      connect({ connector });
+      try {
+        await connectAsync({ connector });
+        toast.success("Wallet connected");
+        // Keep the sheet open only when a verified phone profile is waiting to be
+        // linked to this newly connected wallet (auto-claim runs on the next render).
+        if (restoreCard?.kind !== "available") onClose();
+      } catch (e) {
+        throw new Error(walletErrorMessage(e));
+      }
     });
   const [providers, setProviders] = useState<AuthProviders | null>(null);
   const [probing, setProbing] = useState(true);
@@ -85,6 +129,7 @@ export default function SignInModal({
   const [destination, setDestination] = useState("");
   const [challengeId, setChallengeId] = useState<string | null>(null);
   const [code, setCode] = useState("");
+  const [sentTo, setSentTo] = useState<string | null>(null);
 
   // BuyChat recovery card: shown after phone OTP when the number has a legacy
   // profile (available to link / already bound / suspended / bound elsewhere).
@@ -158,6 +203,7 @@ export default function SignInModal({
     setDestination("");
     setChallengeId(null);
     setCode("");
+    setSentTo(null);
     setError(null);
     setRestoreCard(null);
   }, []);
@@ -235,18 +281,28 @@ export default function SignInModal({
 
   const onOtpRequest = (channel: "email" | "phone") =>
     run(`otp-${channel}`, async () => {
-      const dest = destination.trim();
-      if (!dest) throw new Error("enter your email or phone number");
-      if (channel === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(dest)) {
-        throw new Error("enter a valid email address");
-      }
-      if (channel === "phone" && !/^\+?\d{7,15}$/.test(dest.replace(/[\s-]/g, ""))) {
-        throw new Error("enter a valid phone number");
+      const raw = destination.trim();
+      if (!raw) throw new Error("enter your email or phone number");
+      let dest: string;
+      if (channel === "email") {
+        dest = raw.toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(dest)) {
+          throw new Error("enter a valid email address");
+        }
+      } else {
+        const normalized = normalizePhone(raw);
+        if (!normalized) {
+          throw new Error("Enter a valid phone number, e.g. 0803 123 4567 or +234 803 123 4567");
+        }
+        dest = normalized;
       }
       const res = await requestOtp(channel, dest);
+      const confirmedTo = res.destination ?? dest;
       setOtpChannel(channel);
       setChallengeId(res.challengeId);
-      toast.success(`Code sent to ${dest}`);
+      setSentTo(confirmedTo);
+      setDestination(confirmedTo);
+      toast.success(`Code sent to ${confirmedTo}`);
     });
 
   const onOtpVerify = () =>
@@ -405,10 +461,8 @@ export default function SignInModal({
       <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-accent/45 bg-accent/10 px-3 py-2 text-left text-sm font-medium text-ink transition-all hover:bg-accent/15">
         <button
           type="button"
-          disabled={busy !== null || (!metaMaskConnector && !openConnectModal)}
-          onClick={() =>
-            metaMaskConnector ? onConnectWallet(metaMaskConnector) : openConnectModal?.()
-          }
+          disabled={busy !== null || !primaryWalletConnector}
+          onClick={() => primaryWalletConnector && onConnectWallet(primaryWalletConnector)}
           className="flex min-h-11 flex-1 items-center gap-2.5 disabled:cursor-not-allowed disabled:opacity-55"
         >
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-accent to-gold text-accent-ink">
@@ -416,10 +470,18 @@ export default function SignInModal({
           </span>
           <span className="min-w-0 flex-1">
             <span className="block leading-tight">
-              {metaMaskConnector ? "Sign in with MetaMask" : "Connect a wallet"}
+              {metaMaskConnector
+                ? "Sign in with MetaMask"
+                : hasInjectedProvider
+                  ? "Sign in with browser wallet"
+                  : "Sign in with MetaMask"}
             </span>
             <span className="mt-0.5 block text-[10px] font-normal leading-tight text-ink-2">
-              {metaMaskConnector ? "Recommended" : "Choose from available wallets"}
+              {metaMaskConnector
+                ? "Recommended"
+                : hasInjectedProvider
+                  ? "MetaMask, Rabby, or another extension"
+                  : "Extension or WalletConnect below"}
             </span>
           </span>
           {metaMaskConnector && <CheckCircle size={15} weight="fill" className="shrink-0 text-positive" />}
@@ -552,6 +614,11 @@ export default function SignInModal({
             </Field>
           ) : (
             <Field label="Enter the 6-digit code">
+              {sentTo && (
+                <p className="-mt-1 mb-2 text-[11px] text-ink-2">
+                  Sent to <span className="font-mono text-ink">{sentTo}</span>
+                </p>
+              )}
               <Input
                 inputMode="numeric"
                 maxLength={6}
@@ -660,10 +727,8 @@ export default function SignInModal({
                 <Button
                   size="sm"
                   className="mt-3 w-full"
-                  onClick={() => {
-                    onClose();
-                    openConnectModal?.();
-                  }}
+                  disabled={busy !== null || !primaryWalletConnector}
+                  onClick={() => primaryWalletConnector && onConnectWallet(primaryWalletConnector)}
                 >
                   Sign in with a wallet to restore
                 </Button>

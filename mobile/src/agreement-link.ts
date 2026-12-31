@@ -173,6 +173,13 @@ export function payloadFromLink(raw: string): string | null {
   return null;
 }
 
+/// Build the in-app route for any sign link (custom scheme, web hash, query, or raw payload).
+export function agentRouteFromLink(raw: string): string | null {
+  const encoded = payloadFromLink(raw);
+  if (!encoded) return null;
+  return `/account/agent?payload=${encodeURIComponent(encoded)}`;
+}
+
 export function decodeSignPayload(encoded: string): SignPayload {
   const text = utf8Decode(base64UrlToBytes(encoded));
   let parsed: SignPayload;
@@ -278,6 +285,7 @@ export function toCreateAgreementArgs(request: AgreementRequest) {
 
 export default {
   payloadFromLink,
+  agentRouteFromLink,
   decodeSignPayload,
   verifyPayload,
   termsHashOfDraft,

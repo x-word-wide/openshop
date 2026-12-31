@@ -43,7 +43,7 @@ export async function probeAuth(): Promise<AuthProviders | null> {
 export function requestOtp(
   channel: "email" | "phone",
   destination: string,
-): Promise<{ challengeId: string; expiresInMs: number }> {
+): Promise<{ challengeId: string; expiresInMs: number; destination?: string }> {
   return post("/auth/otp/request", { channel, destination });
 }
 

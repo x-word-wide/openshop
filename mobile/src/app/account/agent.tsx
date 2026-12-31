@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -8,7 +8,7 @@ import {
   Linking,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import {
   ArrowSquareOut,
   CheckCircle,
@@ -31,7 +31,6 @@ import {
 import { CONTRACTS, WEB_URL, escrowAbi, formatKobo, shortAddress } from "../../contracts";
 import { publicClient } from "../../lib/chain";
 import { useApprovalWindow } from "../../lib/approval-window";
-import { registerPush } from "../../lib/push";
 import { PressableScale } from "../../components/ui/PressableScale";
 import { GradientButton } from "../../components/GradientButton";
 import { StatusDot } from "../../components/ui/StatusDot";
@@ -44,6 +43,15 @@ export default function AgentScreen() {
   const { isConnected, address, client, open } = useWallet();
   const layout = useLayout();
 
+  const params = useLocalSearchParams<{ payload?: string; missing?: string }>();
+  const incomingPayload =
+    typeof params.payload === "string"
+      ? params.payload
+      : Array.isArray(params.payload)
+        ? params.payload[0]
+        : null;
+  const missingPayload = Boolean(params.missing);
+  const handledLink = useRef<string | null>(null);
   const [input, setInput] = useState("");
   const [payload, setPayload] = useState<SignPayload | null>(null);
   const [check, setCheck] = useState<VerifyResult | null>(null);
@@ -51,12 +59,6 @@ export default function AgentScreen() {
   const [tx, setTx] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const window = useApprovalWindow(payload?.expiresAt ?? null);
-
-  // Register this device for approval / deal push notifications once a wallet is connected.
-  useEffect(() => {
-    if (!isConnected || !address) return;
-    registerPush(address).catch(() => {});
-  }, [isConnected, address]);
 
   function inspect(raw: string) {
     setError(null);
@@ -94,6 +96,23 @@ export default function AgentScreen() {
       );
     }
   }
+
+  // Deep link / notification handoff: prefill and verify automatically.
+  useEffect(() => {
+    if (incomingPayload) {
+      if (handledLink.current === incomingPayload) return;
+      handledLink.current = incomingPayload;
+      setInput(incomingPayload);
+      inspect(incomingPayload);
+    } else if (missingPayload && handledLink.current !== "missing") {
+      handledLink.current = "missing";
+      setInput("");
+      setError(
+        "This approval link has no payload — the 5-minute window likely closed or the link was cut off. Please sign in and ask your AI to prepare a fresh sign link. Nothing was signed.",
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incomingPayload, missingPayload]);
 
   async function sign() {
     if (!client() || !address) {

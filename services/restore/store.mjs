@@ -29,14 +29,31 @@ export const DEFAULT_CLAIMS_PATH = join(
 );
 
 /// Normalize a Nigerian/international phone to E.164-ish "+234…" form.
+/// Accepts any common human format: "0803 123 4567", "0803-123-4567",
+/// "(+234) 803 123 4567", "2348031234567", "+234 803 123 4567",
+/// "8031234567", "tel:+234..." and international "+1 (555) 010-2030".
 /// Returns null when the input can't be a phone number.
 export function normalizePhone(raw) {
   if (raw == null) return null;
-  const s = String(raw).replace(/[\s()-]/g, '');
-  if (/^0\d{10}$/.test(s)) return `+234${s.slice(1)}`;
-  if (/^234\d{10}$/.test(s)) return `+${s}`;
-  if (/^\+\d{7,15}$/.test(s)) return s;
-  if (/^\d{7,15}$/.test(s)) return `+${s}`;
+  let s = String(raw).trim();
+  if (!s) return null;
+  s = s.replace(/^tel:/i, '').trim();
+  if (!s) return null;
+  const startsPlus = s.startsWith('+');
+  let digits = s.replace(/\D/g, '');
+  if (!digits) return null;
+  let international = startsPlus;
+  if (s.startsWith('00')) {
+    digits = digits.slice(2);
+    international = true;
+  }
+  if (!digits) return null;
+  // Nigerian forms → +234XXXXXXXXXX
+  if (/^0\d{10}$/.test(digits)) return `+234${digits.slice(1)}`;
+  if (/^2340\d{10}$/.test(digits)) return `+234${digits.slice(4)}`;
+  if (/^234\d{10}$/.test(digits)) return `+${digits}`;
+  if (!international && /^[789]\d{9}$/.test(digits)) return `+234${digits}`;
+  if (/^\d{7,15}$/.test(digits)) return `+${digits}`;
   return null;
 }
 

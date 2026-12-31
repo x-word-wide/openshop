@@ -1,65 +1,46 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
-import { WagmiProvider } from "wagmi";
-import {
-  RainbowKitProvider,
-  getDefaultConfig,
-  lightTheme,
-  darkTheme,
-} from "@rainbow-me/rainbowkit";
-import "@rainbow-me/rainbowkit/styles.css";
+import type { ReactNode } from "react";
+import { WagmiProvider, createConfig, http, type Transport } from "wagmi";
+import { injected } from "wagmi/connectors/injected";
+import { walletConnect } from "wagmi/connectors/walletConnect";
 import { defineChain } from "viem";
 import { baseSepolia } from "viem/chains";
-import { CHAIN_ID } from "@/lib/contracts";
-import { useThemeMode } from "@/lib/useThemeMode";
+import { CHAIN_ID, RPC_URL } from "@/lib/contracts";
 
 const localChain = defineChain({
   id: CHAIN_ID,
   name: "OpenShop Local",
   nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
-  rpcUrls: { default: { http: [process.env.NEXT_PUBLIC_RPC_URL ?? "http://localhost:8545"] } },
+  rpcUrls: { default: { http: [RPC_URL] } },
 });
 
-// WalletConnect project id (free from cloud.walletconnect.com). The injected connector
-// (desktop MetaMask / mobile in-app browser) works without it.
-const projectId = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID ?? "000000000000";
+const primaryChain =
+  CHAIN_ID === baseSepolia.id
+    ? { ...baseSepolia, rpcUrls: { default: { http: [RPC_URL] } } }
+    : localChain;
 
-const config = getDefaultConfig({
-  appName: "BuyChat",
-  projectId,
-  chains: [CHAIN_ID === 84532 ? baseSepolia : localChain, baseSepolia],
-});
+// WalletConnect project id (free from cloud.walletconnect.com). The injected
+// connector (MetaMask / EIP-6963 wallets / in-app browsers) needs no id.
+const projectId =
+  process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID ?? "6485812047a9a04d8be5f1474f72a3ab";
 
-const brandTheme = {
-  borderRadius: "large" as const,
+const transports: Record<number, Transport> = {
+  [primaryChain.id]: http(RPC_URL),
 };
+if (CHAIN_ID !== baseSepolia.id) {
+  transports[baseSepolia.id] = http();
+}
 
-const lightBrandTheme = lightTheme({
-  ...brandTheme,
-  accentColor: "#B04A2F",
-  accentColorForeground: "#FFFFFF",
-  overlayBlur: "small",
-});
-
-const darkBrandTheme = darkTheme({
-  ...brandTheme,
-  accentColor: "#D4785C",
-  accentColorForeground: "#141110",
-  overlayBlur: "small",
+const config = createConfig({
+  chains: [primaryChain, ...(CHAIN_ID === baseSepolia.id ? [] : [baseSepolia])] as const,
+  connectors: [
+    injected({ shimDisconnect: true }),
+    walletConnect({ projectId, showQrModal: true }),
+  ],
+  transports,
 });
 
 export default function WalletProviders({ children }: { children: ReactNode }) {
-  const mode = useThemeMode();
-  const theme = useMemo(
-    () => (mode === "dark" ? darkBrandTheme : lightBrandTheme),
-    [mode],
-  );
-  return (
-    <WagmiProvider config={config}>
-      <RainbowKitProvider theme={theme} modalSize="compact">
-        {children}
-      </RainbowKitProvider>
-    </WagmiProvider>
-  );
+  return <WagmiProvider config={config}>{children}</WagmiProvider>;
 }

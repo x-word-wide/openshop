@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { toast } from "sonner";
 import { Bank, Copy, Lock, ArrowDown, Coin, CheckCircle } from "@phosphor-icons/react";
-import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useAccount } from "wagmi";
+import { useSignIn } from "@/components/shell/SignInProvider";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { useWalletBalance } from "@/lib/useWallet";
@@ -20,7 +20,7 @@ export function FundModal({
   open: boolean;
   onClose: () => void;
 }) {
-  const { openConnectModal } = useConnectModal();
+  const { openSignIn } = useSignIn();
   const { address, isConnected } = useAccount();
   const { balance } = useWalletBalance();
 
@@ -47,7 +47,7 @@ export function FundModal({
             className="w-full"
             onClick={() => {
               onClose();
-              openConnectModal?.();
+              openSignIn();
             }}
           >
             Sign in

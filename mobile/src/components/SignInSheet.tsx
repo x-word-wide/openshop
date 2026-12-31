@@ -28,6 +28,7 @@ import {
   verifyOtp,
   type AuthProviders,
 } from "../lib/auth";
+import { normalizePhone } from "../lib/phone";
 import { type as typeTokens } from "../lib/design-tokens";
 import { usePalette } from "../lib/theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -95,17 +96,33 @@ export function SignInSheet() {
 
   async function sendCode() {
     if (!otpChannel) return;
-    const dest = destination.trim();
-    if (!dest) {
+    const raw = destination.trim();
+    if (!raw) {
       setNotice(otpChannel === "phone" ? "Enter your phone number." : "Enter your email address.");
       return;
+    }
+    let dest: string;
+    if (otpChannel === "phone") {
+      const normalized = normalizePhone(raw);
+      if (!normalized) {
+        setNotice("Enter a valid phone number, e.g. 0803 123 4567 or +234 803 123 4567.");
+        return;
+      }
+      dest = normalized;
+    } else {
+      dest = raw.toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(dest)) {
+        setNotice("Enter a valid email address.");
+        return;
+      }
     }
     setBusy(true);
     setNotice(null);
     try {
       const res = await requestOtp(otpChannel, dest);
+      setDestination(dest);
       setChallengeId(res.challengeId);
-      setNotice(`Code sent to ${dest}`);
+      setNotice(`Code sent to ${res.destination ?? dest}`);
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "Could not send code.");
     } finally {

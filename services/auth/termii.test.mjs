@@ -1,0 +1,181 @@
+// Test-only: Termii SMS delivery — recipient normalization, payload, channel cascade,
+// failure surfacing, and unconfigured behavior.
+import assert from 'node:assert';
+import {
+  termiiRecipient,
+  otpMessage,
+  sendTermiiSms,
+  createTermiiDelivery,
+} from './termii.mjs';
+
+// 1. Recipients are bare international digits.
+assert.strictEqual(termiiRecipient('+2348031234567'), '2348031234567');
+assert.strictEqual(termiiRecipient('+234 803 123 4567'), '2348031234567');
+assert.strictEqual(termiiRecipient('08031234567'), '08031234567');
+assert.strictEqual(termiiRecipient(''), '');
+
+// 2. OTP message includes the code and the WebOTP origin-bound line.
+const msg = otpMessage('123456');
+assert.ok(msg.includes('123456'));
+assert.ok(msg.includes('@buychat.ng #123456'));
+
+// 3. Send payload uses Termii V3 /api/sms/send with bare recipient and expected fields.
+{
+  const requests = [];
+  const fetchImpl = async (url, init) => {
+    requests.push({ url, init, body: JSON.parse(init.body) });
+    return new Response(JSON.stringify({ message_id: 'mid-1', code: 'ok' }), { status: 200 });
+  };
+  const result = await sendTermiiSms({
+    phone: '+234 803 123 4567',
+    message: msg,
+    apiKey: 'key-123',
+    senderId: 'BuyChat',
+    baseUrl: 'https://example.test/',
+    channel: 'generic',
+    fetchImpl,
+  });
+  assert.deepStrictEqual(result, { messageId: 'mid-1', channel: 'generic' });
+  assert.strictEqual(requests.length, 1);
+  assert.strictEqual(requests[0].url, 'https://example.test/api/sms/send');
+  assert.strictEqual(requests[0].init.method, 'POST');
+  assert.ok(requests[0].init.signal, 'request has a timeout signal');
+  assert.deepStrictEqual(requests[0].body, {
+    api_key: 'key-123',
+    to: '2348031234567',
+    from: 'BuyChat',
+    sms: msg,
+    type: 'plain',
+    channel: 'generic',
+  });
+}
+
+// 4. DND route sends from N-Alert.
+{
+  let body;
+  const fetchImpl = async (_url, init) => {
+    body = JSON.parse(init.body);
+    return new Response(JSON.stringify({ message_id: 'mid-2' }), { status: 200 });
+  };
+  const result = await sendTermiiSms({
+    phone: '+2348031234567',
+    message: msg,
+    apiKey: 'k',
+    channel: 'dnd',
+    fetchImpl,
+  });
+  assert.strictEqual(result.channel, 'dnd');
+  assert.strictEqual(body.from, 'N-Alert');
+  assert.strictEqual(body.channel, 'dnd');
+}
+
+// 5. Provider rejection surfaces a useful error (not a silent success).
+{
+  const fetchImpl = async () =>
+    new Response(JSON.stringify({ message: 'Insufficient balance' }), { status: 400 });
+  await assert.rejects(
+    () => sendTermiiSms({ phone: '+2348031234567', message: msg, apiKey: 'k', fetchImpl }),
+    /Insufficient balance/,
+  );
+}
+
+// 6. HTTP-200 with an error code (no message_id/ok) is still a failure.
+{
+  const fetchImpl = async () =>
+    new Response(JSON.stringify({ code: 'error', message: 'bad sender' }), { status: 200 });
+  await assert.rejects(
+    () => sendTermiiSms({ phone: '+2348031234567', message: msg, apiKey: 'k', fetchImpl }),
+    /bad sender/,
+  );
+}
+
+// 7. Timeout aborts the request instead of hanging sign-in.
+{
+  const fetchImpl = (_url, init) =>
+    new Promise((_, reject) => {
+      // Keep the event loop alive for the unref'd AbortSignal timer in this test.
+      const keepAlive = setTimeout(() => {}, 1000);
+      init.signal.addEventListener('abort', () => {
+        clearTimeout(keepAlive);
+        reject(init.signal.reason ?? new Error('aborted'));
+      });
+    });
+  await assert.rejects(
+    () =>
+      sendTermiiSms({
+        phone: '+2348031234567',
+        message: msg,
+        apiKey: 'k',
+        fetchImpl,
+        timeoutMs: 10,
+      }),
+    /abort|timeout/i,
+  );
+}
+
+// 8. Missing API key fails loudly for phone delivery.
+await assert.rejects(
+  () => sendTermiiSms({ phone: '+2348031234567', message: msg, apiKey: '' }),
+  /not configured/,
+);
+
+// 9. Cascade: dnd failure falls through to generic; both failing aggregates errors.
+{
+  const channels = [];
+  const fetchImpl = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    channels.push(body.channel);
+    if (body.channel === 'dnd') {
+      return new Response(JSON.stringify({ message: 'dnd rejected' }), { status: 400 });
+    }
+    return new Response(JSON.stringify({ message_id: 'mid-3' }), { status: 200 });
+  };
+  const deliver = createTermiiDelivery({
+    apiKey: 'k',
+    channels: ['dnd', 'generic'],
+    fetchImpl,
+  });
+  await deliver({ channel: 'phone', destination: '+2348031234567', code: '111222' });
+  assert.deepStrictEqual(channels, ['dnd', 'generic']);
+}
+
+{
+  const fetchImpl = async () =>
+    new Response(JSON.stringify({ message: 'nope' }), { status: 400 });
+  const deliver = createTermiiDelivery({ apiKey: 'k', channels: ['dnd', 'generic'], fetchImpl });
+  await assert.rejects(
+    () => deliver({ channel: 'phone', destination: '+2348031234567', code: '111222' }),
+    /could not send SMS.*dnd.*generic/,
+  );
+}
+
+// 10. No API key -> phone delivery throws; email stays log-only and never calls Termii.
+{
+  let fetched = 0;
+  const deliver = createTermiiDelivery({
+    apiKey: '',
+    fetchImpl: async () => {
+      fetched += 1;
+      return new Response('{}', { status: 200 });
+    },
+  });
+  await assert.rejects(
+    () => deliver({ channel: 'phone', destination: '+2348031234567', code: '111222' }),
+    /not configured/,
+  );
+  let logged = '';
+  const originalWrite = process.stdout.write.bind(process.stdout);
+  process.stdout.write = (chunk) => {
+    logged += String(chunk);
+    return true;
+  };
+  try {
+    await deliver({ channel: 'email', destination: 'ada@example.com', code: '111222' });
+  } finally {
+    process.stdout.write = originalWrite;
+  }
+  assert.ok(logged.includes('email:ada@example.com: 111222'));
+  assert.strictEqual(fetched, 0);
+}
+
+console.log('termii: OK (recipient + payload + channels + cascade + timeout + unconfigured)');

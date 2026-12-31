@@ -135,3 +135,12 @@ assert.equal(confirmed.status, "ready_to_submit");
 assert.equal(verifyPayload(decodeSignPayload(payloadFromLink(confirmed.signUrl)), { escrow: ESCROW }).ok, true);
 
 console.log("mobile sign-link: OK (decode, hash parity, party roles, args, tamper + escrow rejection)");
+
+// 11. Deep-link route helper keeps the payload through URL encoding.
+import { agentRouteFromLink } from "../src/agreement-link.ts";
+for (const link of [`https://buychat.ng/deal/new#${encoded}`, `openshop://sign#${encoded}`]) {
+  const route = agentRouteFromLink(link);
+  assert.ok(route && route.startsWith("/account/agent?payload="), "routes to approval card");
+  assert.equal(decodeURIComponent(route.split("payload=")[1]), encoded);
+}
+assert.equal(agentRouteFromLink("not a sign link"), null);

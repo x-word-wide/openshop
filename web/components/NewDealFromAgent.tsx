@@ -7,6 +7,7 @@ import { decodeEventLog, type Hex } from "viem";
 import {
   ArrowLeft,
   CheckCircle,
+  DeviceMobile,
   SealCheck,
   ShieldCheck,
   Warning,
@@ -32,6 +33,7 @@ export default function NewDealFromAgent() {
   const { account, isConnected, walletClient, publicClient, ready } = useChain();
   const { openSignIn } = useSignIn();
   const [payload, setPayload] = useState<SignPayload | null>(null);
+  const [rawPayload, setRawPayload] = useState<string | null>(null);
   const [parseError, setParseError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [txHash, setTxHash] = useState<Hex | null>(null);
@@ -46,6 +48,7 @@ export default function NewDealFromAgent() {
       setParseError("The approval link arrived without its payload — the 5-minute window likely closed before it was opened.");
       return;
     }
+    setRawPayload(raw);
     try {
       setPayload(decodeSignPayload(raw));
     } catch {
@@ -344,6 +347,15 @@ export default function NewDealFromAgent() {
                     <Button onClick={sign} disabled={busy || !ready || !isParty || expired}>
                       {busy ? "Signing…" : "Sign & create agreement"}
                     </Button>
+                  )}
+                  {rawPayload && (
+                    <a
+                      href={`openshop://sign#${rawPayload}`}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-accent/30"
+                    >
+                      <DeviceMobile size={14} />
+                      Open in app
+                    </a>
                   )}
                   {isConnected && !isParty && (
                     <span className="text-xs text-negative">

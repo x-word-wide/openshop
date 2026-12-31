@@ -44,9 +44,11 @@ import { verifyMessage } from 'viem';
 import {
   RestoreError,
   loadRestoreStoreFromDisk,
+  normalizePhone,
   phoneHashOf,
   publicProfileView,
 } from '../restore/store.mjs';
+import { createTermiiDelivery } from './termii.mjs';
 
 const PORT = Number(process.env.AUTH_PORT || 3012);
 const HOST = process.env.AUTH_HOST || '127.0.0.1';
@@ -395,8 +397,18 @@ export function createAuthServer({
         const body = await readJson(req);
         const channel = body.channel === 'sms' || body.channel === 'phone' ? 'phone' : body.channel === 'email' ? 'email' : null;
         if (!channel) return send(res, 400, { error: 'channel must be "email" or "phone"' });
-        const destination = String(body.destination || '').trim();
-        if (!destination) return send(res, 400, { error: 'destination required' });
+        const rawDestination = String(body.destination || '').trim();
+        if (!rawDestination) return send(res, 400, { error: 'destination required' });
+        let destination;
+        if (channel === 'phone') {
+          destination = normalizePhone(rawDestination);
+          if (!destination) return send(res, 400, { error: 'enter a valid phone number' });
+        } else {
+          destination = rawDestination.toLowerCase();
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(destination)) {
+            return send(res, 400, { error: 'enter a valid email address' });
+          }
+        }
         const rlDest = store.rateLimit(`otp-dest:${channel}:${destination}`, rateLimits.otpRequestPerDestination);
         if (!rlDest.ok) return send(res, 429, { error: 'rate limited for this destination' });
         const code = generateOtp();
@@ -413,7 +425,7 @@ export function createAuthServer({
         } catch (e) {
           return send(res, 502, { error: `delivery failed: ${e.message}` });
         }
-        return send(res, 200, { challengeId, expiresInMs: 10 * 60 * 1000 });
+        return send(res, 200, { challengeId, expiresInMs: 10 * 60 * 1000, destination });
       }
 
       // -- OTP verify
@@ -580,12 +592,19 @@ async function readJson(req) {
 }
 
 export function start() {
-  const server = createAuthServer();
+  const termiiConfigured = Boolean(process.env.TERMII_API_KEY);
+  const deliver = process.env.TERMII_API_KEY
+    ? createTermiiDelivery()
+    : async ({ channel, destination, code }) => {
+        process.stdout.write(`[openshop-auth] OTP for ${channel}:${destination}: ${code}\n`);
+      };
+  const server = createAuthServer({ deliver });
   server.listen(PORT, HOST, () => {
     const configured = [
       GOOGLE_CLIENT_ID ? 'google' : null, // use env consts directly — `google` is a factory param default, not in scope here 
       TELEGRAM_BOT_TOKEN ? 'telegram' : null,
       'otp',
+      termiiConfigured ? 'sms:termii' : 'sms:log-only',
     ].filter(Boolean);
     process.stdout.write(
       `openshop-auth on http://${HOST}:${PORT} — providers: ${configured.join(', ')}\n`,

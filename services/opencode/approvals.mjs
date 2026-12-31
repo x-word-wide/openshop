@@ -29,6 +29,8 @@ export function approvalNotificationEvent(approval, { ownerAddress } = {}) {
       account,
       summary: approval.summary ?? null,
       expiresAt: approval.expiresAt ?? null,
+      signUrl: approval.signUrl ?? null,
+      appLink: approval.appSignUrl ?? null,
     },
   };
 }

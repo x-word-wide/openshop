@@ -67,6 +67,24 @@ governance registration), then settled it after the 2-hour liveness window. Resu
 - `getAssertionResult` → `true` (assertion held → buyer wins); agreement `REFUNDED`;
   1 USDC bond returned to the vault. The raise → resolve loop is closed.
 
+## 2b. Off-chain service environment
+
+The web bundle is built with Base Sepolia values (`.env.local`):
+`NEXT_PUBLIC_CHAIN_ID=84532`, `NEXT_PUBLIC_RPC_URL=https://sepolia.base.org`, the deployed
+`NEXT_PUBLIC_*` contract addresses and same-origin service URLs (`https://buychat.ng`).
+Rebuild the web app after any change to `NEXT_PUBLIC_*` values — they are baked in.
+
+| Service | Required env |
+|---|---|
+| `services/auth/http.mjs` | `AUTH_WEB_URL=https://buychat.ng`; `TERMII_API_KEY` (64-char Termii key), optional `TERMII_SENDER_ID` (default `BuyChat`), `TERMII_SMS_CHANNELS` (default `dnd,generic`). Without `TERMII_API_KEY` SMS is log-only. |
+| `services/indexer/run.mjs` | `CHAIN=sepolia`, `RPC_URL=https://base-sepolia-rpc.publicnode.com` (50k range), `INDEXER_LOG_RANGE=50000`, `PORT=3007`. Chunks automatically if the RPC caps the range. |
+| `services/notify/run.mjs` | `NOTIFY_PORT=3015` |
+| `services/admin/http.mjs` / `services/kyc/http.mjs` | defaults (or `ADMIN_RPC_URL` / `KYC_RPC_URL` to point at Base Sepolia) |
+| web (`next start -p 3000`) | built `.next/` with the Base Sepolia `.env.local` |
+
+Single canonical tree: `/opt/openshop` — run every process from there; do not create
+duplicate deploy trees.
+
 ## 3. Hand off to auditors
 
 The package is ready in `docs/`:

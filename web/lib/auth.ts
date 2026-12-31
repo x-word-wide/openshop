@@ -93,19 +93,23 @@ export async function verifyTelegram(authData: Record<string, unknown>): Promise
 export async function requestOtp(
   channel: "email" | "phone",
   destination: string,
-): Promise<{ challengeId: string; expiresInMs: number }> {
+): Promise<{ challengeId: string; expiresInMs: number; destination?: string }> {
   const res = await fetch(`${AUTH_URL}/auth/otp/request`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ channel, destination }),
   });
   const json = (await res.json().catch(() => null)) as
-    | { challengeId?: string; expiresInMs?: number; error?: string }
+    | { challengeId?: string; expiresInMs?: number; destination?: string; error?: string }
     | null;
   if (!res.ok || !json?.challengeId) {
     throw new Error(json?.error ?? `otp request failed (${res.status})`);
   }
-  return { challengeId: json.challengeId, expiresInMs: json.expiresInMs ?? 600_000 };
+  return {
+    challengeId: json.challengeId,
+    expiresInMs: json.expiresInMs ?? 600_000,
+    destination: json.destination,
+  };
 }
 
 /// Verify an OTP code. Challenges are single-use server-side.
