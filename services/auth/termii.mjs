@@ -3,14 +3,16 @@
 // Mirrors the proven BuyChat V3 integration:
 //   - always send the recipient as bare international digits (`234…`), never `+…`
 //     (Termii accepts `+` but can silently drop delivery);
-//   - cascade from the DND route (`N-Alert`) to the standard sender ID;
+//   - generic only by default: send on the standard sender ID route —
+//     the DND route is opt-in via TERMII_SMS_CHANNELS (e.g. "dnd,generic");
+//     plain SMS uses dnd only when `from` is the special `N-Alert` sender;
 //   - keep a per-request timeout so a hung Termii route never hangs sign-in;
 //   - surface a concise error to the caller so the client can show a real failure
 //     instead of claiming the code was sent.
 //
 // Env: TERMII_API_KEY, TERMII_SENDER_ID (default "BuyChat"),
 //      TERMII_BASE_URL (default https://v3.api.termii.com),
-//      TERMII_SMS_CHANNELS (default "dnd,generic").
+//      TERMII_SMS_CHANNELS (default "generic" — no DND).
 
 const DEFAULT_BASE_URL = 'https://v3.api.termii.com';
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -71,14 +73,14 @@ export function createTermiiDelivery({
   apiKey = process.env.TERMII_API_KEY || '',
   senderId = process.env.TERMII_SENDER_ID || 'BuyChat',
   baseUrl = process.env.TERMII_BASE_URL || DEFAULT_BASE_URL,
-  channels = (process.env.TERMII_SMS_CHANNELS || 'dnd,generic')
+  channels = (process.env.TERMII_SMS_CHANNELS || 'generic')
     .split(',')
     .map((s) => s.trim())
     .filter((s) => s === 'dnd' || s === 'generic'),
   fetchImpl = fetch,
   timeoutMs = DEFAULT_TIMEOUT_MS,
 } = {}) {
-  const order = channels.length ? channels : ['dnd', 'generic'];
+  const order = channels.length ? channels : ['generic'];
   return async function deliverOtp({ channel, destination, code }) {
     if (channel !== 'phone') {
       // Email delivery is not configured on this instance yet; keep the dev
