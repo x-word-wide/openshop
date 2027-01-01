@@ -39,7 +39,7 @@ const config = createConfig({
     // MetaMask first: EIP-6963 discovery gives it its own connector (`metaMask`)
     // so the sign-in row can be labelled and icon'd by name. `injected` is the
     // legacy `window.ethereum` fallback; WalletConnect covers mobile.
-    metaMask({ shimDisconnect: true }),
+    metaMask(),
     injected({ shimDisconnect: true }),
     walletConnect({ projectId, showQrModal: true }),
   ],
