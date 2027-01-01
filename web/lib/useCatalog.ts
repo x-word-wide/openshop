@@ -51,6 +51,12 @@ export type MigratedProduct = {
 
 const INDEXER_URL = process.env.NEXT_PUBLIC_INDEXER_URL ?? "";
 
+// In-memory stale-while-revalidate cache, keyed by wallet. Instant paint on
+// revisit; background refresh only when the cached snapshot is stale.
+type CatalogSnapshot = { bound: boolean; shop: CatalogShop | null; shops: CatalogShop[]; products: MigratedProduct[] };
+const CACHE_TTL_MS = 60_000;
+const catalogCache = new Map<string, { at: number; snapshot: CatalogSnapshot }>();
+
 function toProductCategory(p: MigratedProduct): Product["category"] {
   const slug = (p.categorySlug ?? "").toLowerCase();
   if (/(fashion|clothing|apparel|wear|shoe|bag|jewel|beauty|cosmetic)/.test(slug)) return "fashion";
@@ -88,14 +94,25 @@ export function toProduct(p: MigratedProduct, shop: CatalogShop | null): Product
 /// wallet claimed a legacy profile by OTP. Anonymous visitors see nothing
 /// migrated; the front shows the sample catalog until verified.
 export function useCatalog(wallet?: string | null) {
-  const [shop, setShop] = useState<CatalogShop | null>(null);
-  const [shops, setShops] = useState<CatalogShop[]>([]);
-  const [products, setProducts] = useState<MigratedProduct[]>([]);
-  const [bound, setBound] = useState(false);
-  const [live, setLive] = useState(false);
+  const cacheKey = wallet ?? "";
+  const cached = catalogCache.get(cacheKey);
+  // Instant paint from the in-memory snapshot on revisits; `live` marks the
+  // data as already usable so skeletons don't flash.
+  const [shop, setShop] = useState<CatalogShop | null>(cached?.snapshot.shop ?? null);
+  const [shops, setShops] = useState<CatalogShop[]>(cached?.snapshot.shops ?? []);
+  const [products, setProducts] = useState<MigratedProduct[]>(cached?.snapshot.products ?? []);
+  const [bound, setBound] = useState(cached?.snapshot.bound ?? false);
+  const [live, setLive] = useState(Boolean(cached));
 
   useEffect(() => {
     if (!INDEXER_URL) return;
+    // Fresh cached snapshot: keep painting it, skip the network entirely.
+    const entry = catalogCache.get(cacheKey);
+    if (entry && Date.now() - entry.at < CACHE_TTL_MS) {
+      setBound(entry.snapshot.bound); setShop(entry.snapshot.shop);
+      setShops(entry.snapshot.shops); setProducts(entry.snapshot.products); setLive(true);
+      return;
+    }
     let cancelled = false;
     (async () => {
       try {
@@ -107,7 +124,9 @@ export function useCatalog(wallet?: string | null) {
           setBound(Boolean(data.bound));
           if (data.bound && data.shop) {
             // Claimed: only this wallet's own business on the front.
-            setShop(data.shop); setShops([data.shop]); setProducts(data.products ?? []); setLive(true);
+            const snapshot: CatalogSnapshot = { bound: true, shop: data.shop, shops: [data.shop], products: data.products ?? [] };
+            catalogCache.set(cacheKey, { at: Date.now(), snapshot });
+            setShop(snapshot.shop); setShops(snapshot.shops); setProducts(snapshot.products); setLive(true);
             return;
           }
         }
@@ -120,16 +139,16 @@ export function useCatalog(wallet?: string | null) {
         const pdata = (await pr.json()) as { products: MigratedProduct[] };
         const sdata = (await sr.json()) as { shops: CatalogShop[] };
         if (cancelled) return;
+        const snapshot: CatalogSnapshot = { bound: false, shop: null, shops: sdata.shops ?? [], products: pdata.products ?? [] };
+        catalogCache.set(cacheKey, { at: Date.now(), snapshot });
         setBound(false); setShop(null);
-        setShops(sdata.shops ?? []);
-        setProducts(pdata.products ?? []);
-        setLive(true);
+        setShops(snapshot.shops); setProducts(snapshot.products); setLive(true);
       } catch {
         if (!cancelled) { setLive(false); setBound(false); setShop(null); setShops([]); setProducts([]); }
       }
     })();
     return () => { cancelled = true; };
-  }, [wallet]);
+  }, [wallet, cacheKey]);
 
   return { shop, shops, products, bound, live };
 }

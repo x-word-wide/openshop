@@ -9,6 +9,9 @@ const nextConfig = {
     // Tree-shake barrel imports so only the icons/animations actually used
     // reach the browser bundle.
     optimizePackageImports: ["@phosphor-icons/react", "framer-motion"],
+    // Client router cache: keep prefetched / visited routes in memory so
+    // back/forward and revisits render instantly instead of re-fetching RSC.
+    staleTimes: { dynamic: 30, static: 300 },
   },
   webpack: (config) => {
     // RainbowKit's Coinbase connector pulls @coinbase/cdp-sdk, which optionally imports
