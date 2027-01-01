@@ -48,7 +48,10 @@ import {
   phoneHashOf,
   publicProfileView,
 } from '../restore/store.mjs';
-import { createTermiiDelivery } from './termii.mjs';
+import {
+  createTermiiDelivery,
+  verifyTermiiManagedOtp,
+} from './termii.mjs';
 
 const PORT = Number(process.env.AUTH_PORT || 3012);
 const HOST = process.env.AUTH_HOST || '127.0.0.1';
@@ -420,10 +423,16 @@ export function createAuthServer({
           destination,
           channel,
         });
+        let delivery;
         try {
-          await deliver({ channel, destination, code });
+          delivery = await deliver({ channel, destination, code });
         } catch (e) {
           return send(res, 502, { error: `delivery failed: ${e.message}` });
+        }
+        // Managed Termii OTP: verify against the provider pinId, not the local code.
+        if (delivery?.pinId) {
+          const entry = store.takeOtpChallenge(challengeId);
+          if (entry) store.putOtpChallenge(challengeId, { ...entry, pinId: delivery.pinId });
         }
         return send(res, 200, { challengeId, expiresInMs: 10 * 60 * 1000, destination });
       }
@@ -435,9 +444,15 @@ export function createAuthServer({
         const body = await readJson(req);
         const challenge = store.takeOtpChallenge(String(body.challengeId || ''));
         if (!challenge) return send(res, 400, { error: 'invalid or already-used challenge' });
-        const ok = verifyOtp(String(body.code || ''), challenge.hash, challenge.salt, {
-          issuedAt: challenge.issuedAt,
-        });
+        const ok = challenge.pinId
+          ? await verifyTermiiManagedOtp({
+              pinId: challenge.pinId,
+              pin: String(body.code || ''),
+              apiKey: process.env.TERMII_API_KEY || '',
+            })
+          : verifyOtp(String(body.code || ''), challenge.hash, challenge.salt, {
+              issuedAt: challenge.issuedAt,
+            });
         if (!ok) return send(res, 401, { error: 'invalid or expired code' });
         const session = store.issueSession({
           method: challenge.channel === 'email' ? 'email' : 'phone',

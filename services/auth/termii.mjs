@@ -3,9 +3,11 @@
 // Mirrors the proven BuyChat V3 integration:
 //   - always send the recipient as bare international digits (`234…`), never `+…`
 //     (Termii accepts `+` but can silently drop delivery);
-//   - generic only by default: send on the standard sender ID route —
-//     the DND route is opt-in via TERMII_SMS_CHANNELS (e.g. "dnd,generic");
-//     plain SMS uses dnd only when `from` is the special `N-Alert` sender;
+//   - managed OTP (/api/sms/otp/send) first, BuyChat-style: the provider
+//     generates the 6-digit pin and returns a pinId to verify against;
+//     plain SMS is the fallback (local code, stored hashed by the auth server);
+//   - generic only by default — the DND route is opt-in via TERMII_SMS_CHANNELS
+//     (e.g. "dnd,generic"); plain DND uses the special `N-Alert` sender;
 //   - keep a per-request timeout so a hung Termii route never hangs sign-in;
 //   - surface a concise error to the caller so the client can show a real failure
 //     instead of claiming the code was sent.
@@ -68,6 +70,66 @@ export async function sendTermiiSms({
   throw new Error(detail);
 }
 
+/// Send a managed Termii OTP (BuyChat's primary method): the provider
+/// generates the pin and returns a pinId. Throws with the provider message.
+export async function sendTermiiManagedOtp({
+  phone,
+  apiKey,
+  senderId = 'BuyChat',
+  baseUrl = DEFAULT_BASE_URL,
+  channel = 'generic',
+  fetchImpl = fetch,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+} = {}) {
+  if (!apiKey) throw new Error('SMS is not configured yet');
+  const to = termiiRecipient(phone);
+  if (!to) throw new Error('enter a valid phone number');
+  const res = await fetchImpl(`${String(baseUrl).replace(/\/+$/, '')}/api/sms/otp/send`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(timeoutMs),
+    body: JSON.stringify({
+      api_key: apiKey,
+      pin_type: 'NUMERIC',
+      to,
+      from: channel === 'dnd' ? 'N-Alert' : senderId,
+      channel,
+      pin_attempts: 3,
+      pin_time_to_live: 10,
+      pin_length: 6,
+      pin_placeholder: '< 123456 >',
+      message_text: 'Your BuyChat verification code is < 123456 >. Valid for 10 minutes.',
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  const pinId = data.pinId ?? data.pin_id;
+  if (res.ok && pinId) return { pinId, channel };
+  throw new Error(
+    (typeof data.message === 'string' && data.message) ||
+      `Termii managed OTP rejected the message (HTTP ${res.status})`,
+  );
+}
+
+/// Verify a code against a Termii-managed pinId. True only on explicit success.
+export async function verifyTermiiManagedOtp({
+  pinId,
+  pin,
+  apiKey,
+  baseUrl = DEFAULT_BASE_URL,
+  fetchImpl = fetch,
+  timeoutMs = DEFAULT_TIMEOUTothyMs,
+} = {}) {
+  if (!apiKey) return false;
+  const res = await fetchImpl(`${String(baseUrl).replace(/\/+$/, '')}/api/sms/otp/verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(timeoutMs),
+    body: JSON.stringify({ api_key: apiKey, pin_id: pinId, pin }),
+  });
+  const data = await res.json().catch(() => ({}));
+  return data.verified === true || data.verified === 'True';
+}
+
 /// Build the OTP deliver function used by the auth server.
 export function createTermiiDelivery({
   apiKey = process.env.TERMII_API_KEY || '',
@@ -92,20 +154,25 @@ export function createTermiiDelivery({
     const message = otpMessage(code);
     const failures = [];
     for (const smsChannel of order) {
-      try {
-        const result = await sendTermiiSms({
-          phone: destination,
-          message,
-          apiKey,
-          senderId,
-          baseUrl,
-          channel: smsChannel,
-          fetchImpl,
-          timeoutMs,
-        });
-        return result;
-      } catch (err) {
-        failures.push(`${smsChannel}: ${err?.message ?? 'failed'}`);
+      // Managed OTP first (BuyChat's primary method): provider-generated pin,
+      // verified server-side against the returned pinId. Plain SMS fallback
+      // carries the local code the auth server stored hashed.
+      for (const attempt of ['managed', 'plain']) {
+        try {
+          if (attempt === 'managed') {
+            const { pinId } = await sendTermiiManagedOtp({
+              phone: destination, apiKey, senderId, baseUrl, channel: smsChannel, fetchImpl, timeoutMs,
+            });
+            return { method: 'managed', pinId, channel: smsChannel };
+          }
+          await sendTermiiSms({
+            phone: destination, message, apiKey, senderId, baseUrl,
+            channel: smsChannel, fetchImpl, timeoutMs,
+          });
+          return { method: 'plain', channel: smsChannel };
+        } catch (err) {
+          failures.push(`${smsChannel} ${attempt}: ${err?.message ?? 'failed'}`);
+        }
       }
     }
     throw new Error(`could not send SMS (${failures.join('; ')})`);

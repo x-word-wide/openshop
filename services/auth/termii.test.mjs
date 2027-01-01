@@ -119,24 +119,25 @@ await assert.rejects(
   /not configured/,
 );
 
-// 9. Cascade: dnd failure falls through to generic; both failing aggregates errors.
+// 9. Managed-first cascade: managed dnd fails, then managed generic wins.
 {
-  const channels = [];
-  const fetchImpl = async (_url, init) => {
+  const calls = [];
+  const fetchImpl = async (url, init) => {
     const body = JSON.parse(init.body);
-    channels.push(body.channel);
+    calls.push(`${url.includes('/otp/send') ? 'managed' : 'plain'}:${body.channel}`);
     if (body.channel === 'dnd') {
       return new Response(JSON.stringify({ message: 'dnd rejected' }), { status: 400 });
     }
-    return new Response(JSON.stringify({ message_id: 'mid-3' }), { status: 200 });
+    return new Response(JSON.stringify({ pinId: 'pin-9' }), { status: 200 });
   };
   const deliver = createTermiiDelivery({
     apiKey: 'k',
     channels: ['dnd', 'generic'],
     fetchImpl,
   });
-  await deliver({ channel: 'phone', destination: '+2348031234567', code: '111222' });
-  assert.deepStrictEqual(channels, ['dnd', 'generic']);
+  const result = await deliver({ channel: 'phone', destination: '+2348031234567', code: '111222' });
+  assert.deepStrictEqual(calls, ['managed:dnd', 'plain:dnd', 'managed:generic']);
+  assert.deepStrictEqual(result, { method: 'managed', pinId: 'pin-9', channel: 'generic' });
 }
 
 {
@@ -145,7 +146,7 @@ await assert.rejects(
   const deliver = createTermiiDelivery({ apiKey: 'k', channels: ['dnd', 'generic'], fetchImpl });
   await assert.rejects(
     () => deliver({ channel: 'phone', destination: '+2348031234567', code: '111222' }),
-    /could not send SMS.*dnd.*generic/,
+    /could not send SMS.*dnd managed.*generic plain/,
   );
 }
 
