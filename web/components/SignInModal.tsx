@@ -447,9 +447,7 @@ export default function SignInModal({
 
       {serverOffline && (
         <p className="mt-3 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs leading-relaxed text-warning">
-          Sign-in server is offline. You can still use a wallet. Start it with{" "}
-          <span className="font-mono">npm run auth:http</span> in{" "}
-          <span className="font-mono">services/</span>.
+          Sign-in server is offline. You can still use a wallet.
         </p>
       )}
 

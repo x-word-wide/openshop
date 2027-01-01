@@ -166,7 +166,7 @@ export default function AppShell({
               </div>
             ) : (
               <Button size="sm" onClick={() => openSignIn()}>
-                Sign in
+                <Wallet size={16} weight="bold" /> Sign in with MetaMask
               </Button>
             )}
           </div>

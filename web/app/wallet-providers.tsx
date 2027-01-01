@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { WagmiProvider, createConfig, http, type Transport } from "wagmi";
 import { injected } from "wagmi/connectors/injected";
+import { metaMask } from "wagmi/connectors/metaMask";
 import { walletConnect } from "wagmi/connectors/walletConnect";
 import { defineChain } from "viem";
 import { baseSepolia } from "viem/chains";
@@ -35,6 +36,10 @@ if (CHAIN_ID !== baseSepolia.id) {
 const config = createConfig({
   chains: [primaryChain, ...(CHAIN_ID === baseSepolia.id ? [] : [baseSepolia])] as const,
   connectors: [
+    // MetaMask first: EIP-6963 discovery gives it its own connector (`metaMask`)
+    // so the sign-in row can be labelled and icon'd by name. `injected` is the
+    // legacy `window.ethereum` fallback; WalletConnect covers mobile.
+    metaMask({ shimDisconnect: true }),
     injected({ shimDisconnect: true }),
     walletConnect({ projectId, showQrModal: true }),
   ],
