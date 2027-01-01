@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="103 119 221 278">
+  <!-- BuyChat mark only (bag handle + speech bubble), white on transparent.
+       For use on dark or terracotta backgrounds. -->
+  <path fill="#FFFFFF" d="M163 200 V172 A53 53 0 0 1 269 172 V200 H254 V172 A38 38 0 0 0 178 172 V200 Z"/>
+  <path fill="#FFFFFF" d="M216 190
+    c64 0 108 40 108 92
+    c0 52 -48 92 -108 92
+    c-10 0 -20 -1 -30 -4
+    l-42 27
+    c-6 4 -13 -1 -11 -8
+    l7 -33
+    c-25 -17 -37 -42 -37 -66
+    c0 -52 46 -90 113 -90 z"/>
+</svg>

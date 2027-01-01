@@ -7,7 +7,6 @@ import {
   Bell,
   Gear,
   Robot,
-  BoundingBox,
   Storefront,
   ChartLineUp,
   CookingPot,
@@ -94,11 +93,15 @@ export default function AppShell({
             className="flex items-center gap-2.5 rounded-xl py-1 pr-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             aria-label="BuyChat home"
           >
-            <span className="grid h-9 w-9 place-items-center rounded-[11px] bg-gradient-to-br from-accent to-gold text-accent-ink shadow-[var(--glow-accent)]">
-              <BoundingBox size={20} weight="bold" />
-            </span>
+            {/* BuyChat brand lockup, copied verbatim from the BuyChat brand kit
+                (outlined wordmark + mark — do not re-typeset or recolor). */}
+            <img
+              src="/brand-lockup-terracotta.svg"
+              alt="BuyChat"
+              height={30}
+              className="block h-[30px] w-auto"
+            />
             <span className="leading-tight">
-              <span className="block text-[15px] font-semibold tracking-[-0.02em] text-ink">BuyChat</span>
               <span className="hidden text-[10px] font-medium uppercase tracking-[0.14em] text-ink-2 sm:block">
                 OpenShop
               </span>
