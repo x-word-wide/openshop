@@ -150,33 +150,38 @@ await assert.rejects(
   );
 }
 
-// 10. No API key -> phone delivery throws; email stays log-only and never calls Termii.
+// 10. No API key -> phone and email delivery throw; email calls Termii when configured.
 {
-  let fetched = 0;
   const deliver = createTermiiDelivery({
     apiKey: '',
     fetchImpl: async () => {
-      fetched += 1;
-      return new Response('{}', { status: 200 });
+      throw new Error('fetch should not be called without a key');
     },
   });
   await assert.rejects(
     () => deliver({ channel: 'phone', destination: '+2348031234567', code: '111222' }),
     /not configured/,
   );
-  let logged = '';
-  const originalWrite = process.stdout.write.bind(process.stdout);
-  process.stdout.write = (chunk) => {
-    logged += String(chunk);
-    return true;
-  };
-  try {
-    await deliver({ channel: 'email', destination: 'ada@example.com', code: '111222' });
-  } finally {
-    process.stdout.write = originalWrite;
-  }
-  assert.ok(logged.includes('email:ada@example.com: 111222'));
-  assert.strictEqual(fetched, 0);
+  await assert.rejects(
+    () => deliver({ channel: 'email', destination: 'ada@example.com', code: '111222' }),
+    /not configured/,
+  );
+}
+{
+  let seen = null;
+  const deliver = createTermiiDelivery({
+    apiKey: 'k',
+    fetchImpl: async (url, opts) => {
+      seen = { url, body: JSON.parse(opts.body) };
+      return new Response(JSON.stringify({ error: false }), { status: 200 });
+    },
+  });
+  const result = await deliver({ channel: 'email', destination: 'ada@example.com', code: '111222' });
+  assert.deepStrictEqual(result, { method: 'email' });
+  assert.strictEqual(seen.url, 'https://v3.api.termii.com/api/email/send');
+  assert.strictEqual(seen.body.email_address, 'ada@example.com');
+  assert.strictEqual(seen.body.api_key, 'k');
+  assert.ok(seen.body.message.includes('111222'));
 }
 
 console.log('termii: OK (recipient + payload + channels + cascade + timeout + unconfigured)');

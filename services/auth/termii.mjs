@@ -130,10 +130,40 @@ export async function verifyTermiiManagedOtp({
   return data.verified === true || data.verified === 'True';
 }
 
+export function emailOtpMessage(code) {
+  return `Your BuyChat verification code is: ${code}. Valid for 10 minutes.\n\n@buychat.ng #${code}`;
+}
+
+/// Send one email via Termii's plain /api/email/send (BuyChat's email path).
+/// Throws with the provider message on failure.
+export async function sendTermiiEmail({
+  email, message, apiKey, from = 'BuyChat <no-reply@buychat.ng>',
+  baseUrl = DEFAULT_BASE_URL, fetchImpl = fetch, timeoutMs = DEFAULT_TIMEOUT_MS,
+}) {
+  const res = await fetchImpl(`${baseUrl}/api/email/send`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(timeoutMs),
+    body: JSON.stringify({
+      api_key: apiKey,
+      email_address: email,
+      subject: 'Your BuyChat sign-in code',
+      message,
+      from,
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data?.error === true) {
+    throw new Error(data?.message || `email send failed (${res.status})`);
+  }
+  return data;
+}
+
 /// Build the OTP deliver function used by the auth server.
 export function createTermiiDelivery({
   apiKey = process.env.TERMII_API_KEY || '',
   senderId = process.env.TERMII_SENDER_ID || 'BuyChat',
+  fromName = process.env.TERMII_EMAIL_FROM || 'BuyChat <no-reply@buychat.ng>',
   baseUrl = process.env.TERMII_BASE_URL || DEFAULT_BASE_URL,
   channels = (process.env.TERMII_SMS_CHANNELS || 'generic')
     .split(',')
@@ -144,9 +174,18 @@ export function createTermiiDelivery({
 } = {}) {
   const order = channels.length ? channels : ['generic'];
   return async function deliverOtp({ channel, destination, code }) {
+    if (channel === 'email') {
+      // BuyChat's email path: plain Termii /api/email/send carrying the local
+      // code (auth server stored it hashed). No Google SMTP credentials needed.
+      if (!apiKey) throw new Error('Email is not configured yet');
+      await sendTermiiEmail({
+        email: destination, message: emailOtpMessage(code),
+        apiKey, from: fromName, baseUrl, fetchImpl, timeoutMs,
+      });
+      return { method: 'email' };
+    }
     if (channel !== 'phone') {
-      // Email delivery is not configured on this instance yet; keep the dev
-      // fallback visible in logs rather than silently failing.
+      // Unknown channel: keep the dev fallback visible in logs rather than silently failing.
       process.stdout.write(`[openshop-auth] OTP for ${channel}:${destination}: ${code}\n`);
       return;
     }
